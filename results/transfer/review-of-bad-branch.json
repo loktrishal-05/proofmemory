@@ -1,0 +1,32 @@
+{
+  "base": "4c7504409e29a5e297a844d1ee39af7e07ddf130",
+  "head": "HEAD",
+  "checked": 2,
+  "findings": [
+    {
+      "id": "PM-573ada7cc5c867e5",
+      "ruleKey": "shop.error-envelope",
+      "claim": "Shop API handlers return errors as { error: { code, message } }, never as a plain string.",
+      "reason": "Clients switch on error.code, and plain strings broke them when the wording changed.",
+      "paths": [
+        "showcase/src/api"
+      ],
+      "provenBy": "claude_code",
+      "sharedInMeko": true,
+      "problem": "customers.js must return { error: { code, message } }"
+    },
+    {
+      "id": "PM-8906035620947ef7",
+      "ruleKey": "shop.trimmed-ids",
+      "claim": "Shop API handlers trim spaces around an id and treat a blank id as missing.",
+      "reason": "Copied ids arrived with spaces and were not found.",
+      "paths": [
+        "showcase/src/api"
+      ],
+      "provenBy": "codex",
+      "sharedInMeko": true,
+      "problem": "Expected values to be strictly deep-equal:"
+    }
+  ],
+  "notTrueAtBase": []
+}
