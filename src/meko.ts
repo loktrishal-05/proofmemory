@@ -1,5 +1,7 @@
 // A small client for the hosted Meko MCP server. There is no local fallback: if Meko fails, this throws.
 // Tool names and arguments follow the live server's schemas, read on 27 Dec 2026.
+import { createHash } from 'node:crypto';
+
 const defaultUrl = 'https://mcp.mekodata.ai/mcp';
 const agentId = 'proofmemory:gate';
 const timeoutMs = 30_000;
@@ -10,6 +12,9 @@ const needed: Record<string, string[]> = {
   memory_get_all: ['conversation_id', 'agent_id', 'datapack_id', 'promoted', 'page', 'page_size'],
   memory_promote: ['conversation_id', 'memory_ids', 'agent_id', 'datapack_id'],
   knowledgebase_search: ['query', 'conversation_id', 'datapack_id', 'agent_id', 'limit'],
+  conversation_add_message: ['conversation_id', 'input', 'output', 'agent_id', 'reasoning', 'seed', 'datapack_id'],
+  knowledgebase_upload_document: ['filename', 'size', 'content_hash', 'content_head_base64', 'conversation_id', 'datapack_id'],
+  knowledgebase_document_status: ['document_key', 'conversation_id', 'datapack_id'],
   artifact_put: ['filename', 'content_base64', 'content_type', 'conversation_id', 'datapack_id', 'agent_id'],
 };
 
@@ -163,10 +168,11 @@ export class Meko {
     let pages = 1;
     while (page <= pages) {
       const list = await this.#call('memory_get_all', { conversation_id: conversation, promoted, page, page_size: 100 });
-      if (!Array.isArray(list.results)) {
-        throw new MekoUnavailable('memory_get_all returned no results list');
+      const rows = promoted ? list.promoted_memories : list.memories;
+      if (!Array.isArray(rows)) {
+        throw new MekoUnavailable('memory_get_all returned no list of memories');
       }
-      const match = list.results.find((row: Json) => JSON.stringify(row).includes(marker));
+      const match = rows.find((row: Json) => JSON.stringify(row).includes(marker));
       if (match) {
         return match as Json;
       }
@@ -194,6 +200,46 @@ export class Meko {
       content_type: 'application/json',
       conversation_id: conversation,
     });
+  }
+
+  // The seed makes a repeated call store the turn once.
+  async addTrace(seed: string, input: string, output: string, reasoning: string) {
+    const conversation = await this.#conversationId();
+    await this.#call('conversation_add_message', { conversation_id: conversation, input, output, reasoning, seed });
+  }
+
+  async uploadDocument(filename: string, bytes: Buffer) {
+    const conversation = await this.#conversationId();
+    const ticket = await this.#call('knowledgebase_upload_document', {
+      filename,
+      size: bytes.length,
+      content_hash: createHash('sha256').update(bytes).digest('hex'),
+      content_head_base64: bytes.subarray(0, 3072).toString('base64'),
+      conversation_id: conversation,
+    });
+    if (ticket.already_uploaded) {
+      return 'already uploaded';
+    }
+    const form = new FormData();
+    for (const [name, value] of Object.entries(ticket.fields)) {
+      form.append(name, String(value));
+    }
+    form.append('file', new Blob([new Uint8Array(bytes)]), filename);
+    const response = await fetch(ticket.url, { method: 'POST', body: form, signal: AbortSignal.timeout(timeoutMs) });
+    if (!response.ok) {
+      throw new MekoUnavailable(`Uploading ${filename} failed with HTTP ${response.status}`);
+    }
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const status = await this.#call('knowledgebase_document_status', { document_key: ticket.key, conversation_id: conversation });
+      if (status.state === 'completed') {
+        return 'indexed';
+      }
+      if (['failed', 'abandoned', 'oversized'].includes(status.state)) {
+        throw new MekoUnavailable(`${filename} was not indexed: ${status.message}`);
+      }
+      await new Promise(resolve => setTimeout(resolve, 2000));
+    }
+    return 'uploaded, still indexing';
   }
 
   async search(query: string, limit: number) {

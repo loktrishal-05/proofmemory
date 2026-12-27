@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { InvalidInput, submit } from './gate.ts';
 import { serve } from './mcp.ts';
 import { Meko, MekoUnavailable } from './meko.ts';
-import { PolicyError, recall, review, revoke, share } from './memory.ts';
+import { memoryText, PolicyError, recall, recordShared, review, revoke, share } from './memory.ts';
 import { repoRoot, runTests } from './run.ts';
 import { audit, receipts } from './store.ts';
 
@@ -16,6 +16,8 @@ const usage = `Usage: proofmemory <command>
   list                            List receipts and their status
   show ID                         Print one receipt with its evidence and test
   share ID --yes                  Put a verified decision in Meko for every agent. Cannot be undone from here
+  share ID --yes --memory-id ID   Record a decision you promoted yourself through an agent's Meko sign-in
+  standards FILE...               Upload style guides, decision records or API rules to Meko's knowledge base
   recall --query TEXT [--ref REF] Find shared rules that still hold at REF
   review --base REF --head REF    Re-run every proven rule against a branch
   revoke ID --reason TEXT         Stop using a decision
@@ -92,6 +94,7 @@ async function main() {
       base: { type: 'string' },
       head: { type: 'string' },
       reason: { type: 'string' },
+      'memory-id': { type: 'string' },
       yes: { type: 'boolean' },
       help: { type: 'boolean' },
     },
@@ -135,16 +138,32 @@ async function main() {
       const found = receipts(repo).get(required(id, 'ID'));
       if (found && !values.yes) {
         print(found);
+        console.error(`Memory text: ${memoryText(found.receipt)}\n`);
         console.error('Read the claim and the test above. Every member of the Meko datapack will see this decision, '
           + 'and it cannot be undone from here. To share it, run the command again with --yes');
         return 2;
       }
+      if (values['memory-id']) {
+        print(recordShared(repo, id!, values['memory-id']));
+        return 0;
+      }
       print(await share(repo, id!, Meko.fromEnvironment()));
       return 0;
     }
-    case 'recall':
-      print(await recall(repo, required(values.query, '--query'), values.ref ?? 'HEAD', Meko.fromEnvironment()));
+    case 'standards': {
+      const files = positionals.slice(1);
+      required(files[0], 'FILE');
+      const meko = Meko.fromEnvironment();
+      for (const file of files) {
+        print({ file, status: await meko.uploadDocument(basename(file), readFileSync(file)) });
+      }
       return 0;
+    }
+    case 'recall': {
+      const answer = await Meko.fromEnvironment().search(required(values.query, '--query'), 20);
+      print(await recall(repo, answer, values.ref ?? 'HEAD'));
+      return 0;
+    }
     case 'review': {
       const report = await review(repo, required(values.base, '--base'), required(values.head, '--head'));
       print(report);

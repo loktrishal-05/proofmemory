@@ -18,13 +18,17 @@ const tools = [
   },
   {
     name: 'recall_decisions',
-    description: 'Find proven team rules in Meko before you design, edit or review code. Each rule was re-tested at the commit you name. '
-      + 'Cite the receipt id of any rule you follow.',
+    description: 'Get proven team rules before you design, edit or review code. Each rule is re-tested at the commit you name. '
+      + 'First call Meko knowledgebase_search and pass its whole answer as mekoAnswer. '
+      + 'Without Meko tools, pass query instead, which needs an API key. Cite the receipt id of any rule you follow.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
-      required: ['query'],
-      properties: { query: text('What you are about to work on.'), ref: text('Commit or branch. Default HEAD.') },
+      properties: {
+        mekoAnswer: { type: 'object', description: 'The whole JSON answer of Meko knowledgebase_search.' },
+        query: text('What you are about to work on.'),
+        ref: text('Commit or branch. Default HEAD.'),
+      },
     },
   },
   {
@@ -39,13 +43,16 @@ async function callTool(repo: string, name: string, args: Json) {
     case 'submit_decision':
       return submit(repo, args);
     case 'recall_decisions': {
-      if (typeof args.query !== 'string' || !args.query.trim()) {
-        throw new Error('query is required');
-      }
       if (args.ref !== undefined && typeof args.ref !== 'string') {
         throw new Error('ref must be text');
       }
-      return recall(repo, args.query, args.ref ?? 'HEAD', Meko.fromEnvironment());
+      if (args.mekoAnswer !== undefined) {
+        return recall(repo, args.mekoAnswer, args.ref ?? 'HEAD');
+      }
+      if (typeof args.query !== 'string' || !args.query.trim()) {
+        throw new Error('mekoAnswer or query is required');
+      }
+      return recall(repo, await Meko.fromEnvironment().search(args.query, 20), args.ref ?? 'HEAD');
     }
     case 'get_receipt': {
       const found = receipts(repo).get(String(args.id));
