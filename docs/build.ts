@@ -11,7 +11,7 @@ const conditions = ['no memory', 'ordinary Meko', 'Meko + ProofMemory'];
 type Run = { round?: number; condition: string; kind: string; finished: boolean; follows: boolean };
 const runs: Run[] = read('results/benchmark/runs.jsonl').trim().split('\n').map(line => JSON.parse(line)).filter((run: Run) => run.finished);
 const summary = read('results/benchmark/summary.md');
-const reached = summary.split('| Ordinary Meko | Gate only')[1]!.split('\n')[2]!.split('|').map(cell => cell.trim()).slice(1, 4);
+const reached = summary.split('| Ordinary Meko | Gate only')[1]!.split('\n')[2]!.split('|').map(cell => cell.trim().replace('/', ' of ')).slice(1, 4);
 const review = JSON.parse(read('results/transfer/review-of-bad-branch.json'));
 const claudeSession = JSON.parse(read('results/transfer/3-claude-uses-codex-rule.json'));
 const ledger = [...receipts(root).values()];
@@ -81,7 +81,7 @@ a{color:var(--fill)}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:.6rem .9rem .6rem 0;border-bottom:1px solid var(--line);vertical-align:top}
-.bars{display:grid;gap:.7rem}
+.bars{display:grid;gap:.7rem;margin:1rem 0 1.5rem}
 .bar{display:grid;grid-template-columns:11.5rem 1fr 6rem;gap:1rem;align-items:center}
 .bar i{background:var(--wash);height:1.4rem}
 .bar b{display:block;height:100%;background:var(--fill)}
@@ -119,6 +119,7 @@ const limits = [
   'A receipt proves only what its test checks. A person reads the test before sharing.',
   'The gate runs code with restricted file access, but the network is open. Use it with repositories and agents you trust.',
   'Only projects that use node:test work today.',
+  'Claude Code shared both decisions on the owner\'s general instruction, before the owner had read the receipts.',
   'Codex had no Meko sign-in when it was recorded, so it received a saved Meko answer. Claude searched Meko itself.',
 ];
 
@@ -136,7 +137,7 @@ const page = `<!doctype html>
 <p>These are all ${ledger.length} decisions, read from the ledger when this page was built. Its ${chain.records.length} linked records passed the audit.</p>
 <div class="receipts">${ledger.map(receiptCard).join('')}</div></section>
 <section><h2>A fresh Claude session follows a rule that Codex proved</h2>
-<p>Claude was asked only for a new endpoint. It searched Meko, had the results re-tested, and ended with this message:</p>
+<p>Claude was asked for a new endpoint and told to follow AGENTS.md, but not told the rules. It searched Meko, had the results tested again, and ended with this message:</p>
 <div class="quote">${escape(claudeSession.finalMessage.replace(/\*\*|`/g, ''))}</div></section>
 <section><h2>A branch that breaks both rules is blocked</h2>
 <p>The change made one endpoint simpler. Each agent had proven one of the rules it broke.</p>
@@ -156,11 +157,11 @@ const rejected = ledger.find(item => item.status === 'rejected')!;
 const lastRound = count(2, conditions[0]!).all ? 2 : 1;
 const slides: [string, string][] = [
   ['Shared memory can be confidently wrong', `<p>We stored an old and a new version of two team rules in Meko and searched for each. The outdated rule came first both times.</p><p>A memory store ranks by relevance. It cannot know which claim is still true.</p>`],
-  ['Memory tools store claims', `<p>An agent says "we always do X", and every other agent believes it. Nothing checks it on the way in, and nothing checks it again after the code changes.</p><p>ProofMemory stores the claim together with the test that proved it.</p>`],
+  ['Memory tools store claims', `<p>An agent says "we always do X", and every other agent reads it. Nothing runs to check it on the way in, or again after the code changes.</p><p>ProofMemory stores the claim together with the test that proved it.</p>`],
   ['Meko finds the rule. The test decides.', `<table><tbody><tr><th scope="row">Agents</th><td>Claude Code and Codex submit decisions and recall rules</td></tr><tr><th scope="row">Gate</th><td>Runs the test without and with the change</td></tr><tr><th scope="row">Ledger</th><td>Keeps every verdict, including rejections</td></tr><tr><th scope="row">Person</th><td>Reads the receipt and shares it</td></tr><tr><th scope="row">Meko</th><td>Datapack, standards, collective memory, search, traces, artifacts</td></tr></tbody></table>`],
-  ['A claim that proves nothing stops at the gate', `${receiptCard({ ...rejected, receipt: { ...rejected.receipt, tests: [] } })}<p>Codex submitted this. It stays in the ledger with its reason, and it was never sent to Meko.</p>`],
+  ['A claim that proves nothing stops at the gate', `${receiptCard({ ...rejected, receipt: { ...rejected.receipt, tests: [] } })}<p>We asked Codex to submit this as a test. It stays in the ledger with its reason, and it was never sent to Meko.</p>`],
   ['The receipt carries its own test', `${receiptCard({ ...shared, receipt: { ...shared.receipt, tests: [] } })}<p>Claude found this rule through Meko in a new session and followed it.</p>`],
-  ['What we measured', `<p>Runs that followed the current rule${lastRound === 2 ? ', when most of the code still has the old style' : ''}:</p>${bars(lastRound)}<p>Bad claims reached the agent in ${escape(reached[0])} tasks with ordinary Meko, and in ${escape(reached[2])} with ProofMemory.${lastRound === 2 ? ` In round 1, where the code itself showed the rule, the results were ${conditions.map(name => `${count(1, name).good}/${count(1, name).all}`).join(', ')}.` : ''}</p>`],
+  ['What we measured', `<p>Runs that followed the current rule${lastRound === 2 ? ', when most of the code still has the old style' : ''}:</p>${bars(lastRound)}<p>Bad claims reached the agent in ${escape(reached[0])} tasks with ordinary Meko, and in ${escape(reached[2])} with ProofMemory.${lastRound === 2 ? ` In round 1, where the code itself showed the rule, the results were ${conditions.map(name => `${count(1, name).good}/${count(1, name).all} with ${name}`).join(', ')}.` : ''}</p>`],
   ['What production needs', `<ul><li>A container without network access for each test run</li><li>Receipts signed with a key that agents cannot read</li><li>Other test runners, not only node:test</li><li>Branch review as a required check in CI</li></ul>`],
   ['Shared memory you can re-run', `<p>One Meko memory for every coding agent, and only decisions with proof get in.</p><p>github.com/loktrishal-05/proofmemory</p>`],
 ];
