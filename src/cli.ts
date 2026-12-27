@@ -1,0 +1,186 @@
+#!/usr/bin/env node
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { InvalidInput, submit } from './gate.ts';
+import { serve } from './mcp.ts';
+import { Meko, MekoUnavailable } from './meko.ts';
+import { PolicyError, recall, review, revoke, share } from './memory.ts';
+import { repoRoot, runTests } from './run.ts';
+import { audit, receipts } from './store.ts';
+
+const usage = `Usage: proofmemory <command>
+
+  submit --file decision.json     Test a decision and write a receipt
+  list                            List receipts and their status
+  show ID                         Print one receipt with its evidence and test
+  share ID --yes                  Put a verified decision in Meko for every agent. Cannot be undone from here
+  recall --query TEXT [--ref REF] Find shared rules that still hold at REF
+  review --base REF --head REF    Re-run every proven rule against a branch
+  revoke ID --reason TEXT         Stop using a decision
+  audit                           Check the receipt chain
+  doctor                          Check Node, Git, the test limits and Meko
+  mcp                             Start the MCP server for agents
+
+Exit codes: 0 ok, 1 error, 2 bad input, 3 rejected or rule broken, 4 Meko unavailable, 5 inconclusive`;
+
+const verdictCodes = { verified: 0, rejected: 3, inconclusive: 5 };
+
+function print(value: unknown) {
+  console.log(JSON.stringify(value, null, 2));
+}
+
+function required(value: string | undefined, name: string) {
+  if (!value) {
+    throw new InvalidInput(`${name} is required\n\n${usage}`);
+  }
+  return value;
+}
+
+// Runs a real test that tries to break out, instead of trusting that the flags exist.
+async function checkLimits() {
+  const parent = realpathSync.native(mkdtempSync(join(tmpdir(), 'proofmemory-doctor-')));
+  try {
+    writeFileSync(join(parent, 'probe.test.mjs'), `
+      import { test } from 'node:test';
+      import assert from 'node:assert/strict';
+      import { readFileSync, writeFileSync } from 'node:fs';
+      import { spawnSync } from 'node:child_process';
+      const denied = { code: 'ERR_ACCESS_DENIED' };
+      test('limits', () => {
+        assert.throws(() => readFileSync(process.execPath), denied);
+        assert.throws(() => writeFileSync('x', 'x'), denied);
+        assert.throws(() => spawnSync(process.execPath), denied);
+      });`);
+    const run = await runTests(parent, ['probe.test.mjs']);
+    return run.outcome === 'pass' ? 'ok' : `failed: ${run.detail}`;
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+}
+
+async function doctor(repo: string) {
+  const chain = audit(repo);
+  const report: Record<string, string> = {
+    node: process.version,
+    repository: 'ok',
+    ledger: chain.ok ? `ok, ${chain.records.length} records` : `failed at line ${chain.firstBadSeq}: ${chain.reason}`,
+    testLimits: await checkLimits(),
+  };
+  let code = chain.ok && report.testLimits === 'ok' ? 0 : 1;
+  try {
+    const problems = await Meko.fromEnvironment().checkTools();
+    report.meko = problems.length === 0 ? 'ok' : `failed: ${problems.join('; ')}`;
+  } catch (error) {
+    report.meko = `failed: ${(error as Error).message}`;
+  }
+  if (report.meko !== 'ok') {
+    code ||= 4;
+  }
+  print(report);
+  return code;
+}
+
+async function main() {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      file: { type: 'string' },
+      query: { type: 'string' },
+      ref: { type: 'string' },
+      base: { type: 'string' },
+      head: { type: 'string' },
+      reason: { type: 'string' },
+      yes: { type: 'boolean' },
+      help: { type: 'boolean' },
+    },
+  });
+  const [command, id] = positionals;
+  if (values.help || !command) {
+    console.log(usage);
+    return values.help ? 0 : 2;
+  }
+  const repo = await repoRoot(process.cwd());
+  if (existsSync(join(repo, '.env'))) {
+    process.loadEnvFile(join(repo, '.env'));
+  }
+  switch (command) {
+    case 'submit': {
+      const file = readFileSync(required(values.file, '--file'), 'utf8');
+      let decision: unknown;
+      try {
+        decision = JSON.parse(file);
+      } catch {
+        throw new InvalidInput('The decision file is not valid JSON');
+      }
+      const { tests, ...receipt } = await submit(repo, decision);
+      print({ ...receipt, tests: tests.map(test => test.path) });
+      return verdictCodes[receipt.verdict];
+    }
+    case 'list':
+      print([...receipts(repo).values()].map(({ receipt, status }) => (
+        { id: receipt.id, status, ruleKey: receipt.ruleKey, claim: receipt.claim, detail: receipt.detail }
+      )));
+      return 0;
+    case 'show': {
+      const found = receipts(repo).get(required(id, 'ID'));
+      if (!found) {
+        throw new PolicyError(`No receipt ${id} in this project`);
+      }
+      print(found);
+      return 0;
+    }
+    case 'share': {
+      const found = receipts(repo).get(required(id, 'ID'));
+      if (found && !values.yes) {
+        print(found);
+        console.error('Read the claim and the test above. Every member of the Meko datapack will see this decision, '
+          + 'and it cannot be undone from here. To share it, run the command again with --yes');
+        return 2;
+      }
+      print(await share(repo, id!, Meko.fromEnvironment()));
+      return 0;
+    }
+    case 'recall':
+      print(await recall(repo, required(values.query, '--query'), values.ref ?? 'HEAD', Meko.fromEnvironment()));
+      return 0;
+    case 'review': {
+      const report = await review(repo, required(values.base, '--base'), required(values.head, '--head'));
+      print(report);
+      return report.findings.length === 0 ? 0 : 3;
+    }
+    case 'revoke':
+      print(revoke(repo, required(id, 'ID'), required(values.reason, '--reason')));
+      return 0;
+    case 'audit': {
+      const { ok, firstBadSeq, reason, records, droppedTail } = audit(repo);
+      print({ ok, firstBadSeq, reason, records: records.length, droppedTail });
+      return ok ? 0 : 1;
+    }
+    case 'doctor':
+      return doctor(repo);
+    case 'mcp':
+      await serve(repo);
+      return 0;
+    default:
+      throw new InvalidInput(`Unknown command: ${command}\n\n${usage}`);
+  }
+}
+
+function exitCode(error: unknown) {
+  if (error instanceof InvalidInput || (error as NodeJS.ErrnoException).code?.startsWith('ERR_PARSE_ARGS')) {
+    return 2;
+  }
+  if (error instanceof PolicyError) {
+    return 3;
+  }
+  return error instanceof MekoUnavailable ? 4 : 1;
+}
+
+try {
+  process.exitCode = await main();
+} catch (error) {
+  console.error((error as Error).message);
+  process.exitCode = exitCode(error);
+}
