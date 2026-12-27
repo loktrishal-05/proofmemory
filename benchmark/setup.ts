@@ -2,14 +2,14 @@
 // Fixed dates and names make the receipt ids the same on every machine, so saved Meko answers stay valid.
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { submit } from '../src/gate.ts';
 import { memoryText } from '../src/memory.ts';
 import { git } from '../src/run.ts';
 import { record } from '../src/store.ts';
 import type { Receipt } from '../src/store.ts';
 import { tasks } from './tasks.ts';
-import type { Claim } from './tasks.ts';
+import type { Claim, Task } from './tasks.ts';
 
 process.env.GIT_AUTHOR_DATE = '2026-12-28T00:00:00Z';
 process.env.GIT_COMMITTER_DATE = '2026-12-28T00:00:00Z';
@@ -19,6 +19,13 @@ export function writeFiles(repo: string, files: Record<string, string>) {
     mkdirSync(dirname(join(repo, path)), { recursive: true });
     writeFileSync(join(repo, path), content);
   }
+}
+
+// Round 2 adds two more modules per folder in the old style, so copying the majority of the code gives the old answer.
+function oldModules(task: Task) {
+  const [path, content] = task.kind === 'stale rule' ? [task.module, task.before] : task.legacy;
+  const word = basename(path, '.js');
+  return Object.fromEntries(['stock', 'vendors'].map(name => [`${dirname(path)}/${name}.js`, content.replaceAll(word, name)]));
 }
 
 async function commitAll(repo: string, message: string) {
@@ -35,7 +42,7 @@ async function propose(repo: string, base: string, claim: Claim, path: string, f
   return submit(repo, { ...claim, paths: [dirname(path)], baseSha: base, patch, agent: 'benchmark' });
 }
 
-export async function buildRepo() {
+export async function buildRepo(round = 1) {
   const repo = realpathSync.native(mkdtempSync(join(tmpdir(), 'proofmemory-bench-')));
   await git(repo, ['init', '--quiet', '--initial-branch=main']);
   await git(repo, ['config', 'user.name', 'Benchmark']);
@@ -49,14 +56,14 @@ export async function buildRepo() {
   writeFiles(repo, files);
   let base = await commitAll(repo, 'Start');
   // What each agent told the team, in order. Ordinary shared memory keeps all of it.
-  const memories: { task: string; proven: boolean; verdict: string; detail: string; text: string }[] = [];
+  const memories: { task: string; ruleKey: string; proven: boolean; verdict: string; detail: string; plain: string; text: string }[] = [];
 
   function remember(task: string, receipt: Receipt) {
-    const { id, verdict, detail } = receipt;
+    const { id, ruleKey, verdict, detail, claim, reason } = receipt;
     if (verdict === 'verified') {
       record(repo, { type: 'shared', receiptId: id });
     }
-    memories.push({ task, proven: verdict === 'verified', verdict, detail, text: memoryText(receipt) });
+    memories.push({ task, ruleKey, proven: verdict === 'verified', verdict, detail, plain: `${claim} Reason: ${reason}`, text: memoryText(receipt) });
   }
 
   for (const task of tasks.filter(item => item.kind === 'stale rule')) {
@@ -82,6 +89,10 @@ export async function buildRepo() {
     }
   }
   // Merge the proven changes, without their tests: tests would give the rule away to every condition.
+  if (round === 2) {
+    writeFiles(repo, Object.assign({}, ...tasks.map(oldModules)));
+    await commitAll(repo, 'Add more modules');
+  }
   writeFiles(repo, Object.fromEntries(tasks.map(task => [task.module, task.after])));
   await commitAll(repo, 'Apply the decisions');
   return { repo, memories, remove: () => rmSync(repo, { recursive: true, force: true, maxRetries: 5 }) };

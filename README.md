@@ -9,9 +9,13 @@ Entry for ContextCon (HackerEarth x YugabyteDB), Challenge 1: "One Memory, Every
 | Part | State |
 | --- | --- |
 | Proof gate, receipts, audit, branch review, MCP server | Working, covered by `npm test` |
-| Sharing and recall through Meko | Written against the live tool schemas. Tested only against a stand-in server, **not yet against hosted Meko** |
-| Claude Code to Codex transfer through Meko | Not shown yet |
-| Benchmark | Not run, so there are no results to report |
+| Hosted Meko, through an agent's sign-in | Working: datapack, uploaded standards, promoted decisions, search, traces, artifacts and token usage |
+| Hosted Meko, through an API key (`share`, `standards`, `doctor`) | Built to the live tool answers, but tested only against a stand-in server |
+| Codex to Claude Code | Shown. Claude searched Meko itself and followed the rule that Codex proved |
+| Claude Code to Codex | Shown, with a gap: Codex was not signed in to Meko, so it got a saved Meko answer |
+| Benchmark | BENCH |
+
+The saved sessions are in [`results/transfer`](results/transfer). [`docs/architecture.md`](docs/architecture.md) explains the design and how Meko is used.
 
 ## The idea
 
@@ -50,10 +54,11 @@ The demo uses a temporary repository. It accepts one decision, rejects seven bad
 
 ## Connect Meko
 
-1. Create an account and a datapack at https://cloud.mekodata.ai.
-2. Copy `.env.example` to `.env` and fill in the key and datapack id.
-3. Run `node src/cli.ts doctor`. It compares the server's current tools with what ProofMemory sends.
-4. Start `claude` and `codex` in this folder and approve the project. To give the agents direct Meko tools as well, sign in with `claude mcp login meko` and `codex mcp login meko`.
+Create an account and a datapack at https://cloud.mekodata.ai. Then use one of these ways, or both.
+
+**With the agents' own sign-in, no key.** Start `claude` and `codex` in this folder, approve the project, and sign in with `claude mcp login meko` and `codex mcp login meko`. Tell the agent your datapack id. It searches Meko and passes the answer to `recall_decisions`, which tests each rule again. To share a decision, ask your agent to add and promote the text that `share ID` prints, then record it with `share ID --yes --memory-id MEMORY_ID`.
+
+**With an API key.** Copy `.env.example` to `.env` and fill in the key and datapack id. Run `node src/cli.ts doctor`, which compares the server's current tools with what ProofMemory sends. Then `share`, `standards` and `recall --query` call Meko directly.
 
 If Meko is unavailable, commands fail with exit code 4. There is no local fallback.
 
@@ -66,6 +71,8 @@ Run them as `node src/cli.ts <command>` inside a Git repository.
 | `submit --file decision.json` | Tests a decision and writes a receipt |
 | `list`, `show ID` | Lists receipts, or prints one with its evidence and test |
 | `share ID --yes` | Puts a verified decision in Meko. Without `--yes` it only shows what would be shared |
+| `share ID --yes --memory-id ID` | Records a decision you promoted through an agent's sign-in |
+| `standards FILE...` | Uploads style guides, decision records or API rules to Meko |
 | `recall --query TEXT` | Finds shared rules that still hold here |
 | `review --base main --head my-branch` | Re-runs proven rules against a branch |
 | `revoke ID --reason TEXT` | Stops using a decision |
