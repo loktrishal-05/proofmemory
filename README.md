@@ -15,7 +15,7 @@ Entry for ContextCon (HackerEarth x YugabyteDB), Challenge 1: "One Memory, Every
 | Claude Code to Codex | Shown, with a gap: Codex was not signed in to Meko, so it got a saved Meko answer |
 | Benchmark | BENCH |
 
-The saved sessions are in [`results/transfer`](results/transfer). [`docs/architecture.md`](docs/architecture.md) explains the design and how Meko is used.
+The saved sessions, and what they do not show, are in [`results/transfer`](results/transfer/README.md). [`docs/architecture.md`](docs/architecture.md) explains the design and how Meko is used.
 
 ## The idea
 

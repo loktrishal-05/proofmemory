@@ -50,7 +50,7 @@ sequenceDiagram
   P-->>H: broken receipts, or none
 ```
 
-This happened for real in this repository. The saved sessions are in [`results/transfer`](../results/transfer).
+This flow ran in this repository, with one difference: Claude Code did the promotion on the owner's general instruction, before the owner had read the receipts. The saved sessions are in [`results/transfer`](../results/transfer).
 
 ## How Meko is used
 

@@ -44,10 +44,11 @@ function shareable(repo: string, id: string) {
   return found;
 }
 
-// For projects without an API key: a person promotes the memory through an agent's own Meko sign-in, then records it here.
+// For projects without an API key: the memory was promoted through an agent's own Meko sign-in.
+// 'reported' means that nothing here checked it.
 export function recordShared(repo: string, id: string, memoryId: string) {
   if (shareable(repo, id).status === 'verified') {
-    record(repo, { type: 'shared', receiptId: id, memoryId, confirmedBy: 'person', at: new Date().toISOString() });
+    record(repo, { type: 'shared', receiptId: id, memoryId, confirmedBy: 'reported', at: new Date().toISOString() });
   }
   return { id, status: 'shared', note: 'Recorded as reported. ProofMemory did not check Meko' };
 }
