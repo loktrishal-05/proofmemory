@@ -1,0 +1,28 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Read-only FlakeLedger reference clone
+.reference/
+
+# Dependencies and output
+node_modules/
+coverage/
+*.log
+
+# Temporary worktrees made by the proof gate
+.worktrees/
+
+# Local agent settings
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Operating system and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

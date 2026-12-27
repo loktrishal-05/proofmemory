@@ -1,0 +1,5 @@
+# Codex loads this file only when the project is trusted.
+[mcp_servers.meko]
+url = "https://mcp.mekodata.ai/mcp"
+bearer_token_env_var = "MEKO_API_KEY"
+http_headers = { "User-Agent" = "meko-mcp-installer/1.0" }
