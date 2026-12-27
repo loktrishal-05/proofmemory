@@ -28,11 +28,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # The ledger and the code come from the base branch, so a pull request cannot weaken its own review.
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: git fetch --quiet origin refs/pull/${{ github.event.number }}/head
       # Exit code 3 means the pull request breaks a proven rule.
       - run: node src/cli.ts review --base ${{ github.event.pull_request.base.sha }} --head ${{ github.event.pull_request.head.sha }}
