@@ -2,3 +2,7 @@
 # Sign in with: codex mcp login meko
 [mcp_servers.meko]
 url = "https://mcp.mekodata.ai/mcp"
+
+[mcp_servers.proofmemory]
+command = "node"
+args = ["src/cli.ts", "mcp"]

@@ -1,0 +1,17 @@
+{
+  "name": "proofmemory",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "proofmemory": "src/cli.ts"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.ts\"",
+    "demo": "node demo/demo.ts"
+  }
+}

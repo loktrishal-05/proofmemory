@@ -1,0 +1,12 @@
+ProofMemory
+Copyright 2026 Loktrishal k
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It includes files from FlakeLedger, Copyright 2026 Loktrishal k, Apache License 2.0:
+  src/vendor/ledger.ts
+  src/vendor/safe-path.ts
+  src/vendor/security/redact.ts
+  src/vendor/security/entropy.ts
+Source: https://github.com/loktrishal-05/flakeledger
+Commit: 8b18ea0e1cf1e5013eef312578b6496c168b67a9

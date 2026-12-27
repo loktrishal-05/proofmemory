@@ -3,6 +3,10 @@
     "meko": {
       "type": "http",
       "url": "https://mcp.mekodata.ai/mcp"
+    },
+    "proofmemory": {
+      "command": "node",
+      "args": ["src/cli.ts", "mcp"]
     }
   }
 }
