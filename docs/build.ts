@@ -127,14 +127,14 @@ summary{cursor:pointer;min-height:2rem}
 footer{padding-block:2rem 4rem;color:var(--soft)}
 `;
 
-const firstShares = 'Claude Code promoted the first two shared receipts before the owner read them.';
+const firstShares = 'Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026.';
 const limits = [
   'Hostile tests can fake their own output. A person must read the test before sharing.',
   'ProofMemory does not verify that standards text supplied by an agent came from Meko.',
   'The gate runs code with restricted file access, but the network is open. Use it with repositories and agents you trust.',
   'Only projects that use node:test work today.',
   firstShares,
-  'Codex had no Meko sign-in when it was recorded, so it received a saved Meko answer. Claude searched Meko itself.',
+  'Both agents searched Meko themselves in the saved sessions. The existing endpoints already followed the rules, so an agent could also have copied them.',
 ];
 
 const hasRound2 = runs.some(run => run.round === 2);
