@@ -112,6 +112,17 @@ A test that fails for another reason, such as a missing import, is **inconclusiv
 - The hash chain can reveal edits. Removing whole records from the end or rebuilding the chain can go undetected. Commit `.proofmemory/` so Git keeps an independent copy. Other machines also need that file to recall rules.
 - After `revoke`, delete Meko's copy in the portal under Collective Memory. Meko's tools cannot delete a promoted memory.
 
+## Results and documents
+
+| Where | What |
+| --- | --- |
+| [`results/benchmark`](results/benchmark/summary.md) | The benchmark summary, every run and the memories the agents received |
+| [`results/transfer`](results/transfer/README.md) | The saved Claude Code and Codex sessions, and what they do not show |
+| [`docs/architecture.md`](docs/architecture.md) | The design and how Meko is used |
+| [`docs/site`](docs/site) | The demo page and slides. Open the HTML files in a browser |
+
+`node benchmark/run.ts --report` rebuilds the summary from the saved runs, and `node docs/build.ts` rebuilds the page and slides. Neither calls an agent. Without `--report`, the benchmark spends Claude and Codex usage.
+
 ## Related work
 
 Checking a lesson before reuse is not new. [S-Code](https://arxiv.org/abs/2612.07455) turns an agent's failing-then-passing check into a lesson that is reused after approval. ProofMemory's focus is different: it re-runs the test itself at recall and in branch review, across agents from different vendors, on top of Meko.
