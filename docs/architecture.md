@@ -91,3 +91,5 @@ Hostile test code can fake its own test output. A person must read the test befo
 | `src/mcp.ts`, `src/cli.ts` | What agents and people call |
 | `benchmark/` | Tasks, repository builder and runner |
 | `showcase/` | The small app the agents worked on |
+| `results/` | Saved benchmark runs and agent sessions |
+| `docs/build.ts` | Builds the demo page and slides from the saved results |
