@@ -37,5 +37,5 @@ Follow `AGENTS.md`. It holds the memory rules for every coding agent.
 
 ## Next step
 1. Optional: put `MEKO_API_KEY` and `MEKO_DATAPACK_ID` in `.env` and run `node src/cli.ts doctor`, to test the API-key path on hosted Meko.
-2. The user records the video (`docs/video-script.md`), decides on making the repository public and publishing `docs/site`, then adds both links to `docs/submission.md` and submits. Three merge commits hold the user's personal email address: ask before going public.
+2. The repository is public and `docs/site` deploys to https://loktrishal-05.github.io/proofmemory/ on every push to `main`, both since 28 Dec 2026. The user records the video (`docs/video-script.md`), adds its link to `docs/submission.md` and submits. Anything committed is public.
 3. Ask before running the benchmark again: it spends Claude and Codex usage.
