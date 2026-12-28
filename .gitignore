@@ -11,6 +11,7 @@
 # Dependencies and output
 node_modules/
 coverage/
+node-compile-cache/
 *.log
 
 # Temporary worktrees made by the proof gate
