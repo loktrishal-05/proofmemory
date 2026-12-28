@@ -26,6 +26,8 @@ In the [intended workflow](https://github.com/loktrishal-05/proofmemory/blob/mai
 
 Each agent passes the full hybrid search response from `knowledgebase_search` to `recall_decisions`. Meko selects relevant receipts. The ledger supplies their wording and tests. Decision traces record why a decision was accepted. Artifacts hold receipts or review results.
 
+Meko's self-learning check found weak matches for four questions a developer has before writing an endpoint. We added a short [agent guide](https://github.com/loktrishal-05/proofmemory/blob/main/docs/agent-guide.md) to the knowledge base and replayed them: strong matches went from [none](https://github.com/loktrishal-05/proofmemory/blob/main/results/meko/self-learning-before.json) to [three, with one partial](https://github.com/loktrishal-05/proofmemory/blob/main/results/meko/self-learning-after.json). The guide was written to answer those questions, so this shows the loop works, not how good search is in general.
+
 Two separate datapacks hold the benchmark, so planted wrong claims never mix with project memory. The [saved search rankings](https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/meko-order.json) keep the order hosted Meko returned for each task.
 
 In the [recorded sessions](https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/README.md), Claude Code promoted both rules before the owner read them. The initial records incorrectly indicate prior human confirmation. The owner reviewed and accepted both on 28 December 2026.
@@ -41,7 +43,9 @@ In the [recorded sessions](https://github.com/loktrishal-05/proofmemory/blob/mai
 
 [Benchmark](https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/summary.md) · Five of eight small synthetic tasks contained a planted wrong or outdated claim. Bad claims reached prompts in **5 of 8** tasks with ordinary Meko and **0 of 8** with ProofMemory. The saved search rankings show that **2 of 8** would have reached prompts with the gate alone. We did not run agents in that condition.
 
-All 144 round one runs finished, 50 of them on a retry after Codex reached its usage limit. Agents followed the current rule in **48/48** runs with ordinary Meko, **48/48** with ProofMemory and **43/48** without memory. We measured no gain in rule-following over ordinary Meko. Round two is incomplete with no finished Codex runs.
+All 144 round 1 runs finished, 50 of them on a retry after Codex reached its usage limit. Agents followed the current rule in **48/48** runs with ordinary Meko, **48/48** with ProofMemory and **43/48** without memory. We measured no gain in rule-following over ordinary Meko. Agents could read the Git history, where the decided changes come last.
+
+Round 2 is incomplete. No Codex runs finished. The results cover Claude only, so we draw no conclusion. Of 48 planned runs, 37 were saved and 20 finished. We matched runs by task, agent and repeat across all three conditions. Claude followed the rule in **2/4** matched runs without memory, **4/4** with ordinary Meko and **4/4** with ProofMemory.
 
 ## Limits
 

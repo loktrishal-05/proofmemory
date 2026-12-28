@@ -65,13 +65,14 @@ In the [saved sessions](../results/transfer), Claude Code promoted the first two
 | Conversations and traces | Each agent session has a conversation. Sharing stores why the decision was accepted |
 | Artifacts | The receipt, or a review result |
 | Token usage | Recorded per agent session |
+| Self-learning | Weak searches showed what the knowledge base lacked. An [agent guide](agent-guide.md) was added and the [searches replayed](../results/meko/self-learning-after.json) |
 
 `memory_search` reads all private memories of one user, whichever agent wrote them. An unproven candidate stored there would leak to the other agent, so candidates never leave the ledger.
 
 ## Two ways to reach Meko
 
 1. **The agent's own sign-in (OAuth).** The agent calls `knowledgebase_search` and passes the answer to `recall_decisions`. No key is stored.
-2. **An API key in `.env`.** ProofMemory calls Meko itself. `share`, `standards` and `doctor` use this way.
+2. **An API key in `.env`.** ProofMemory calls Meko itself for `share ID --yes`, `standards`, `doctor` and `recall --query`. The MCP tool `recall_decisions` also uses the key when given a `query` without a `mekoAnswer`.
 
 Both paths use receipt IDs to look up rules in the ledger. ProofMemory does not verify that standards text passed in by an agent came from Meko.
 
