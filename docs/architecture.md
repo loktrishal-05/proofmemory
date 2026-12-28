@@ -1,11 +1,11 @@
 # Architecture
 
-## Who decides what
+## Who decides what in the intended flow
 
 | Question | Decided by | Not decided by |
 | --- | --- | --- |
 | Is this decision proven? | A test that fails without the change and passes with it | The agent, or any model |
-| May the team see it? | A person who read the receipt | The agent |
+| May the team see it? | A person who read the receipt and test | The agent |
 | Which decisions matter for this task? | Meko's search | |
 | What does the rule say? | The receipt in the ledger | The text in Meko |
 | Is it still true here? | The same test, run again at this commit | The date of the memory |
@@ -38,7 +38,8 @@ sequenceDiagram
   participant C as Claude Code
   X->>P: submit_decision (change + test)
   P->>P: run the test without and with the change
-  P-->>X: receipt PM-8906...
+  P-->>X: receipt PM-8906035620947ef7
+  H->>P: read the receipt and test
   H->>M: add and promote the memory
   C->>M: knowledgebase_search
   M-->>C: memories and approved standards
@@ -50,7 +51,7 @@ sequenceDiagram
   P-->>H: broken receipts, or none
 ```
 
-This flow ran in this repository, with one difference: Claude Code did the promotion on the owner's general instruction, before the owner had read the receipts. The saved sessions are in [`results/transfer`](../results/transfer).
+In the [saved sessions](../results/transfer), Claude Code promoted the first two shared receipts before the owner read them. The gate rejected another receipt because its patch changed only tests.
 
 ## How Meko is used
 
@@ -72,7 +73,11 @@ This flow ran in this repository, with one difference: Claude Code did the promo
 1. **The agent's own sign-in (OAuth).** The agent calls `knowledgebase_search` and passes the answer to `recall_decisions`. No key is stored.
 2. **An API key in `.env`.** ProofMemory calls Meko itself. `share`, `standards` and `doctor` use this way.
 
-Both end in the same code, which trusts only receipt ids from the answer.
+Both paths use receipt IDs to look up rules in the ledger. ProofMemory does not verify that standards text passed in by an agent came from Meko.
+
+## Limits
+
+Hostile test code can fake its own test output. A person must read the test before sharing. The hash chain can reveal edits, but removing whole records from the end or rebuilding the chain can go undetected.
 
 ## Files
 

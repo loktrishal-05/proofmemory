@@ -21,9 +21,24 @@ export async function replay(repo: string, ref: string, list: Receipt[]) {
   }
   const commit = await resolveCommit(repo, ref);
   // Each receipt gets a clean checkout, so one receipt's test files cannot affect another's result.
-  const runs = await mapLimit(list, receipt => withWorktree(repo, commit, dir => {
+  const runs = await mapLimit(list, receipt => withWorktree<TestRun>(repo, commit, async dir => {
     writeTests(dir, receipt.tests);
-    return runTests(dir, receipt.tests.map(test => test.path));
+    const files = receipt.tests.map(test => test.path);
+    const seeds = receipt.flaky ? receipt.evidence?.withChange as { seed: number }[] : [{ seed: 1 }];
+    if (!seeds?.length) {
+      return { outcome: 'error', tests: 0, skipped: 0, detail: 'No recorded seeds' };
+    }
+    let run!: TestRun;
+    for (const { seed } of seeds) {
+      run = await runTests(dir, files, seed);
+      if (run.outcome === 'pass' && run.skipped > 0) {
+        return { ...run, outcome: 'error', detail: 'The proof test skips cases' };
+      }
+      if (run.outcome !== 'pass') {
+        return run;
+      }
+    }
+    return run;
   }));
   return new Map(list.map((receipt, index) => [receipt.id, runs[index]!]));
 }
@@ -44,12 +59,16 @@ function shareable(repo: string, id: string) {
   return found;
 }
 
+function savePromotion(repo: string, id: string, memoryId: string, confirmedBy: 'reported' | 'meko') {
+  const event = { type: 'shared', receiptId: id, memoryId, confirmedBy, at: new Date().toISOString() };
+  // Recheck under the ledger lock in case someone revoked the receipt while Meko was responding.
+  record(repo, event, () => shareable(repo, id).status === 'verified');
+}
+
 // For projects without an API key: the memory was promoted through an agent's own Meko sign-in.
 // 'reported' means that nothing here checked it.
 export function recordShared(repo: string, id: string, memoryId: string) {
-  if (shareable(repo, id).status === 'verified') {
-    record(repo, { type: 'shared', receiptId: id, memoryId, confirmedBy: 'reported', at: new Date().toISOString() });
-  }
+  savePromotion(repo, id, memoryId, 'reported');
   return { id, status: 'shared', note: 'Recorded as reported. ProofMemory did not check Meko' };
 }
 
@@ -59,27 +78,29 @@ export async function share(repo: string, id: string, meko: Meko) {
     return { id, status, note: 'Already shared' };
   }
   // Look before writing: an earlier try may have reached Meko before its reply was lost.
-  let promoted = await meko.findMemory(id, true);
+  const text = memoryText(receipt);
+  const find = (promoted: boolean) => meko.findMemory(text, id, receipt.hash, promoted);
+  let promoted = await find(true);
   if (!promoted) {
-    let memory = await meko.findMemory(id, false);
+    let memory = await find(false);
     if (!memory) {
       const file = canonicalJson(receipt);
       await meko.putArtifact(`${id}.json`, file);
-      await meko.addMemory(memoryText(receipt), { receiptId: id, ruleKey: receipt.ruleKey, receiptHash: receipt.hash, artifactHash: digest(file) });
-      memory = await meko.findMemory(id, false);
+      await meko.addMemory(text, { receiptId: id, ruleKey: receipt.ruleKey, receiptHash: receipt.hash, artifactHash: digest(file) });
+      memory = await find(false);
     }
     if (!memory?.id) {
       throw new PolicyError(`Meko does not list ${id} yet. Nothing was shared. Run the same command again`);
     }
     const failure = String(receipt.evidence?.failure);
-    await meko.addTrace(id, `Share ${id}`, memoryText(receipt), `Without the change its test failed: ${failure}. With the change it passed.`);
+    await meko.addTrace(id, `Share ${id}`, text, `Without the change its test failed: ${failure}. With the change it passed.`);
     await meko.promote(String(memory.id));
-    promoted = await meko.findMemory(id, true);
+    promoted = await find(true);
     if (!promoted) {
       throw new PolicyError(`Meko has not confirmed ${id} as shared. Run the same command again`);
     }
   }
-  record(repo, { type: 'shared', receiptId: id, memoryId: promoted.id, confirmedBy: 'meko', at: new Date().toISOString() });
+  savePromotion(repo, id, promoted.id, 'meko');
   return { id, status: 'shared', note: 'Confirmed in Meko' };
 }
 
@@ -106,8 +127,11 @@ export async function recall(repo: string, answer: unknown, ref: string, limit =
       ignored++;
     }
   }
-  const list = [...ids].slice(0, limit).map(id => known.get(id)!.receipt);
-  const runs = await replay(repo, ref, list);
+  const suggested = [...ids].slice(0, limit).map(id => known.get(id)!.receipt);
+  const runs = await replay(repo, ref, suggested);
+  // Tests take time. Someone may have revoked or replaced a rule meanwhile.
+  const current = receipts(repo);
+  const list = suggested.filter(({ id }) => current.get(id)?.status === 'shared');
   const holds = list.filter(receipt => runs.get(receipt.id)!.outcome === 'pass');
   const doesNotHold = list.filter(receipt => runs.get(receipt.id)!.outcome !== 'pass');
   return {

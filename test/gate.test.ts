@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { badChanges, commit, createShop, decide, goodChange } from '../demo/fixture.ts';
 import { InvalidInput, submit } from '../src/gate.ts';
-import { git, readTap } from '../src/run.ts';
+import { git, readTap, runTests } from '../src/run.ts';
 import { audit } from '../src/store.ts';
 
 let shop: Awaited<ReturnType<typeof createShop>>;
@@ -43,6 +45,22 @@ for (const [name, files] of Object.entries(badChanges)) {
     assert.deepEqual(receipt.tests, []);
   });
 }
+
+test('dash-prefixed test paths are literal to Node and rejected by the gate', async () => {
+  const name = '--test-name-pattern=x.test.js';
+  const source = "import { test } from 'node:test';\ntest('literal', () => {});\n";
+  for (const path of [name, 'test/-nested/example.test.js']) {
+    const decision = await decide(shop.repo, shop.base, { ...goodChange, [path]: source });
+    const receipt = await submit(shop.repo, decision);
+    assert.equal(receipt.verdict, 'rejected');
+    assert.match(receipt.detail, /dash/);
+  }
+  writeFileSync(join(shop.repo, name), source);
+  const run = await runTests(shop.repo, [name]);
+  assert.equal(run.outcome, 'pass', run.detail);
+  assert.equal(run.skipped, 0);
+  assert.equal(run.tests, 1);
+});
 
 test('a missing import is inconclusive, not proof', async () => {
   const files = {

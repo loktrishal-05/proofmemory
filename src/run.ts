@@ -95,6 +95,7 @@ export async function runTests(dir: string, files: string[], seed = 1): Promise<
     '--test',
     '--test-isolation=none',
     '--test-reporter=tap',
+    '--',
     ...files,
   ];
   const options = {
@@ -122,10 +123,10 @@ export async function runTests(dir: string, files: string[], seed = 1): Promise<
 }
 
 // Four at a time keeps a laptop responsive.
-export async function mapLimit<T, R>(items: T[], work: (item: T) => Promise<R>) {
+export async function mapLimit<T, R>(items: T[], work: (item: T) => Promise<R>, limit = 4) {
   const results: R[] = [];
-  for (let start = 0; start < items.length; start += 4) {
-    results.push(...await Promise.all(items.slice(start, start + 4).map(work)));
+  for (let start = 0; start < items.length; start += limit) {
+    results.push(...await Promise.all(items.slice(start, start + limit).map(work)));
   }
   return results;
 }

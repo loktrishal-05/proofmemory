@@ -8,10 +8,13 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 const escape = (text: unknown) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const conditions = ['no memory', 'ordinary Meko', 'Meko + ProofMemory'];
-type Run = { round?: number; condition: string; kind: string; finished: boolean; follows: boolean };
-const runs: Run[] = read('results/benchmark/runs.jsonl').trim().split('\n').map(line => JSON.parse(line)).filter((run: Run) => run.finished);
+type Run = { key: string; round?: number; condition: string; kind: string; finished: boolean; follows: boolean };
+const attempts: Run[] = read('results/benchmark/runs.jsonl').trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
+const saved = [...new Map(attempts.map(run => [run.key, run])).values()];
+const runs = saved.filter(run => run.finished);
 const summary = read('results/benchmark/summary.md');
 const reached = summary.split('| Ordinary Meko | Gate only')[1]!.split('\n')[2]!.split('|').map(cell => cell.trim().replace('/', ' of ')).slice(1, 4);
+const exposure = `Bad claims reached the agent in ${escape(reached[0])} tasks with ordinary Meko, ${escape(reached[1])} with the gate alone (no re-test) and ${escape(reached[2])} with ProofMemory.`;
 const review = JSON.parse(read('results/transfer/review-of-bad-branch.json'));
 const claudeSession = JSON.parse(read('results/transfer/3-claude-uses-codex-rule.json'));
 const ledger = [...receipts(root).values()];
@@ -25,10 +28,19 @@ function count(round: number, condition: string, kind?: string) {
   return { good: list.filter(run => run.follows).length, all: list.length };
 }
 
+function progress(round: number) {
+  const list = saved.filter(run => (run.round ?? 1) === round);
+  const finished = list.filter(run => run.finished).length;
+  return `Round ${round}${finished < list.length ? ' (partial)' : ''} — ${finished} of ${list.length} saved runs finished.`;
+}
+
 function bars(round: number) {
   const rows = conditions.map(condition => {
     const { good, all } = count(round, condition);
-    const share = all ? (100 * good) / all : 0;
+    if (!all) {
+      return `<div>${escape(condition)} — no finished runs</div>`;
+    }
+    const share = (100 * good) / all;
     return `<div class="bar"><span>${escape(condition)}</span><i><b style="width:${share}%"></b></i><strong>${good} of ${all}</strong></div>`;
   });
   return `<div class="bars">${rows.join('')}</div>`;
@@ -42,7 +54,7 @@ function kinds(round: number) {
   };
   const rows = Object.entries(names).map(([kind, name]) => `<tr><th scope="row">${name}</th>${conditions.map(condition => {
     const { good, all } = count(round, condition, kind);
-    return `<td>${good}/${all}</td>`;
+    return all ? `<td>${good}/${all}</td>` : '<td>—</td>';
   }).join('')}</tr>`);
   return `<div class="scroll"><table><thead><tr><th scope="col">Runs that followed the rule</th>${conditions.map(name => `<th scope="col">${name}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 }
@@ -115,14 +127,26 @@ summary{cursor:pointer;min-height:2rem}
 footer{padding-block:2rem 4rem;color:var(--soft)}
 `;
 
+const firstShares = 'Claude Code promoted the first two shared receipts before the owner read them.';
 const limits = [
-  'A receipt proves only what its test checks. A person reads the test before sharing.',
+  'Hostile tests can fake their own output. A person must read the test before sharing.',
+  'ProofMemory does not verify that standards text supplied by an agent came from Meko.',
   'The gate runs code with restricted file access, but the network is open. Use it with repositories and agents you trust.',
   'Only projects that use node:test work today.',
-  'Claude Code shared both decisions on the owner\'s general instruction, before the owner had read the receipts.',
+  firstShares,
   'Codex had no Meko sign-in when it was recorded, so it received a saved Meko answer. Claude searched Meko itself.',
 ];
 
+const hasRound2 = runs.some(run => run.round === 2);
+const matched = summary.split('## Round 2')[1]?.split('| Matched runs |')[1]?.split('|').slice(0, 3).map(cell => cell.trim());
+const round2Caution = matched
+  ? `<p>The bars cover different tasks. Matching the task, agent and repeat across all three conditions gives a fairer comparison. In chart order, the scores are ${escape(matched.join(', '))}.</p>`
+  : '';
+const ordinary = count(1, 'ordinary Meko');
+const proof = count(1, 'Meko + ProofMemory');
+const comparison = ordinary.all && proof.all && ordinary.good / ordinary.all === proof.good / proof.all
+  ? '<p>In round 1 we measured no gain in rule-following over ordinary Meko.</p>'
+  : '';
 const page = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ProofMemory</title><meta name="description" content="Claude Code and Codex share one Meko memory. A decision gets in only with a test that proves it.">
@@ -144,9 +168,10 @@ const page = `<!doctype html>
 <div class="scroll"><table><thead><tr><th scope="col">Broken receipt</th><th scope="col">Proven by</th><th scope="col">Rule</th></tr></thead><tbody>
 ${review.findings.map((item: { id: string; provenBy: string; claim: string }) => `<tr><td><code>${escape(item.id)}</code></td><td>${escape(item.provenBy)}</td><td>${escape(item.claim)}</td></tr>`).join('')}</tbody></table></div></section>
 <section><h2>What the benchmark found</h2>
-<p>A wrong or outdated claim reached the agent in ${escape(reached[0])} tasks with ordinary shared memory, and in ${escape(reached[2])} with ProofMemory.</p>
-<h3>Round 1: the code is split between two styles</h3>${bars(1)}${kinds(1)}
-${count(2, conditions[0]!).all ? `<h3>Round 2: most of the code still has the old style</h3><p>We designed this round after seeing round 1, where agents often found the rule from the code alone.</p>${bars(2)}${kinds(2)}` : ''}
+<p>${exposure}</p>
+<p>The charts show how often agents followed the rule in finished runs. A dash means no runs finished in that group.</p>
+<h3>${progress(1)}</h3><p>The code is split between two styles.</p>${bars(1)}${comparison}${kinds(1)}
+${hasRound2 ? `<h3>${progress(2)}</h3><p>Most of the code still has the old style. We designed this round after seeing the first results.</p>${bars(2)}${round2Caution}${kinds(2)}` : ''}
 <p>All tasks are synthetic and small, and the bad claims were planted. The full table, every run and every limit are in results/benchmark.</p></section>
 <section><h2>Limits</h2><ul>${limits.map(text => `<li>${escape(text)}</li>`).join('')}</ul></section>
 </main><footer>Built from saved files by <code>node docs/build.ts</code>. <a href="slides.html">Slides</a>. <a href="https://github.com/loktrishal-05/proofmemory">Source code</a>.</footer></body></html>
@@ -154,14 +179,14 @@ ${count(2, conditions[0]!).all ? `<h3>Round 2: most of the code still has the ol
 
 const shared = ledger.filter(item => item.status === 'shared').at(-1)!;
 const rejected = ledger.find(item => item.status === 'rejected')!;
-const lastRound = count(2, conditions[0]!).all ? 2 : 1;
 const slides: [string, string][] = [
   ['Shared memory can be confidently wrong', `<p>We stored an old and a new version of two team rules in Meko and searched for each. The outdated rule came first both times.</p><p>A memory store ranks by relevance. It cannot know which claim is still true.</p>`],
   ['Memory tools store claims', `<p>An agent says "we always do X", and every other agent reads it. Nothing runs to check it on the way in, or again after the code changes.</p><p>ProofMemory stores the claim together with the test that proved it.</p>`],
-  ['Meko finds the rule. The test decides.', `<table><tbody><tr><th scope="row">Agents</th><td>Claude Code and Codex submit decisions and recall rules</td></tr><tr><th scope="row">Gate</th><td>Runs the test without and with the change</td></tr><tr><th scope="row">Ledger</th><td>Keeps every verdict, including rejections</td></tr><tr><th scope="row">Person</th><td>Reads the receipt and shares it</td></tr><tr><th scope="row">Meko</th><td>Datapack, standards, collective memory, search, traces, artifacts</td></tr></tbody></table>`],
-  ['A claim that proves nothing stops at the gate', `${receiptCard({ ...rejected, receipt: { ...rejected.receipt, tests: [] } })}<p>We asked Codex to submit this as a test. It stays in the ledger with its reason, and it was never sent to Meko.</p>`],
+  ['Meko finds the rule. The test decides.', `<table><tbody><tr><th scope="row">Agents</th><td>Claude Code and Codex submit decisions and recall rules</td></tr><tr><th scope="row">Gate</th><td>Runs the test without and with the change</td></tr><tr><th scope="row">Ledger</th><td>Keeps every verdict, including rejections</td></tr><tr><th scope="row">Person</th><td>Should read the receipt and test before sharing</td></tr><tr><th scope="row">Meko</th><td>Datapack, standards, collective memory, search, traces, artifacts</td></tr></tbody></table><p>${firstShares}</p>`],
+  ['The gate rejected a patch that changed only tests', `${receiptCard({ ...rejected, receipt: { ...rejected.receipt, tests: [] } })}<p>We asked Codex to submit this as a test. It stays in the ledger with its reason, and it was never sent to Meko.</p>`],
   ['The receipt carries its own test', `${receiptCard({ ...shared, receipt: { ...shared.receipt, tests: [] } })}<p>Claude found this rule through Meko in a new session and followed it.</p>`],
-  ['What we measured', `<p>Runs that followed the current rule${lastRound === 2 ? ', when most of the code still has the old style' : ''}:</p>${bars(lastRound)}<p>Bad claims reached the agent in ${escape(reached[0])} tasks with ordinary Meko, and in ${escape(reached[2])} with ProofMemory.${lastRound === 2 ? ` In round 1, where the code itself showed the rule, the results were ${conditions.map(name => `${count(1, name).good}/${count(1, name).all} with ${name}`).join(', ')}.` : ''}</p>`],
+  ['What we measured', `<p>${exposure}</p><p>${progress(1)} The bars show how often agents followed the rule.</p>${bars(1)}${comparison}`],
+  ...(hasRound2 ? [['Round 2 with more old code', `<p>${progress(2)}</p><p>We designed this round after seeing round 1. The bars show how often agents followed the rule in finished runs.</p>${bars(2)}${round2Caution}`] as [string, string]] : []),
   ['What production needs', `<ul><li>A container without network access for each test run</li><li>Receipts signed with a key that agents cannot read</li><li>Other test runners, not only node:test</li><li>Branch review as a required check in CI</li></ul>`],
   ['Shared memory you can re-run', `<p>One Meko memory for every coding agent, and only decisions with proof get in.</p><p>github.com/loktrishal-05/proofmemory</p>`],
 ];
@@ -196,4 +221,4 @@ addEventListener('keydown', event => {
 mkdirSync(new URL('site/', import.meta.url), { recursive: true });
 writeFileSync(new URL('site/index.html', import.meta.url), page);
 writeFileSync(new URL('site/slides.html', import.meta.url), deck);
-console.log(`Built docs/site from ${ledger.length} receipts and ${runs.length} runs`);
+console.log(`Built docs/site from ${ledger.length} receipts. ${progress(1)} ${progress(2)}`);

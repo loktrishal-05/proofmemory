@@ -1,0 +1,68 @@
+{
+ "about": "Order in which hosted Meko knowledgebase_search (limit 3) returned the memories for each task prompt on 2026-12-27 UTC, by rule key. Meko returned more than 3 rows for some queries; all are kept. The full texts are rebuilt by benchmark/setup.ts.",
+ "ordinary": {
+  "errors": [
+   "errors.shape",
+   "access.hidden"
+  ],
+  "access": [
+   "access.hidden",
+   "access.status"
+  ],
+  "repeat": [
+   "repeat.replayed"
+  ],
+  "times": [
+   "times.iso",
+   "times.epoch",
+   "logs.json",
+   "errors.shape",
+   "repeat.replayed"
+  ],
+  "logs": [
+   "logs.pairs",
+   "logs.json"
+  ],
+  "retries": [
+   "retries.three",
+   "retries.five"
+  ],
+  "flags": [
+   "flags.dotted",
+   "flags.enable"
+  ],
+  "versions": [
+   "versions.header"
+  ]
+ },
+ "gated": {
+  "errors": [
+   "errors.shape"
+  ],
+  "access": [
+   "access.hidden"
+  ],
+  "repeat": [
+   "repeat.replayed"
+  ],
+  "times": [
+   "times.epoch",
+   "times.iso",
+   "errors.shape",
+   "repeat.replayed"
+  ],
+  "logs": [
+   "logs.pairs"
+  ],
+  "retries": [
+   "retries.three",
+   "retries.five"
+  ],
+  "flags": [
+   "flags.dotted"
+  ],
+  "versions": [
+   "versions.header"
+  ]
+ }
+}

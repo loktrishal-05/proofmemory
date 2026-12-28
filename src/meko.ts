@@ -22,6 +22,28 @@ export class MekoUnavailable extends Error {}
 
 type Json = Record<string, any>;
 
+// Meko may reword a memory. It must still name its receipt, or recall could not find it.
+function matchesMemory(row: Json, text: string, receiptId: string, receiptHash: string) {
+  if (!row?.id) {
+    return false;
+  }
+  if (row.data === text || row.chunk_text === text) {
+    return true;
+  }
+  if (!String(row.data ?? row.chunk_text).includes(receiptId)) {
+    return false;
+  }
+  let metadata = row.metadata;
+  if (typeof metadata === 'string') {
+    try {
+      metadata = JSON.parse(metadata);
+    } catch {
+      return false;
+    }
+  }
+  return metadata?.receiptHash === receiptHash;
+}
+
 export class Meko {
   #url: string;
   #key: string;
@@ -162,7 +184,7 @@ export class Meko {
     return problems;
   }
 
-  async findMemory(marker: string, promoted: boolean) {
+  async findMemory(text: string, receiptId: string, receiptHash: string, promoted: boolean) {
     const conversation = await this.#conversationId();
     let page = 1;
     let pages = 1;
@@ -172,7 +194,7 @@ export class Meko {
       if (!Array.isArray(rows)) {
         throw new MekoUnavailable('memory_get_all returned no list of memories');
       }
-      const match = rows.find((row: Json) => JSON.stringify(row).includes(marker));
+      const match = rows.find((row: Json) => matchesMemory(row, text, receiptId, receiptHash));
       if (match) {
         return match as Json;
       }

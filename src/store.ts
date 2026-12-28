@@ -1,5 +1,5 @@
 // The receipt ledger: append-only and hash-chained, kept in the project at .proofmemory/ledger.jsonl.
-import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { appendLine, loadLines, verifyChain } from './vendor/ledger.ts';
 import type { LedgerRecord } from './vendor/ledger.ts';
@@ -34,6 +34,17 @@ export function ledgerPath(repo: string) {
 export function audit(repo: string) {
   const { records, droppedTail } = loadLines(ledgerPath(repo));
   const chain = verifyChain(records);
+  if (chain.ok && droppedTail) {
+    // The vendor reader drops any unterminated line. Only torn JSON is safe to discard.
+    const data = readFileSync(ledgerPath(repo), 'utf8');
+    const tail = data.slice(data.lastIndexOf('\n') + 1);
+    try {
+      JSON.parse(tail);
+    } catch {
+      return { ...chain, records, droppedTail };
+    }
+    return { ok: false, firstBadSeq: records.length + 1, reason: 'Complete ledger record missing its final newline', records, droppedTail };
+  }
   return { ...chain, records, droppedTail };
 }
 
@@ -66,11 +77,15 @@ function lock(path: string) {
   }
 }
 
-export function record(repo: string, entry: object) {
+export function record(repo: string, entry: object, shouldAppend?: () => boolean) {
   const path = ledgerPath(repo);
   mkdirSync(join(repo, '.proofmemory'), { recursive: true });
   lock(`${path}.lock`);
   try {
+    readRecords(repo);
+    if (shouldAppend && !shouldAppend()) {
+      return;
+    }
     return appendLine(path, entry);
   } finally {
     rmSync(`${path}.lock`, { force: true });
@@ -93,7 +108,7 @@ export function receipts(repo: string) {
     if (entry.type === 'revoked') {
       target.status = 'revoked';
     }
-    if (entry.type === 'shared') {
+    if (entry.type === 'shared' && (target.status === 'verified' || target.status === 'shared')) {
       for (const other of found.values()) {
         if (other.status === 'shared' && other.receipt.ruleKey === target.receipt.ruleKey) {
           other.status = 'superseded';

@@ -114,12 +114,14 @@ function savedRuns(): Run[] {
   if (!existsSync(runsFile)) {
     return [];
   }
-  return readFileSync(runsFile, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
+  const lines = readFileSync(runsFile, 'utf8').trim().split('\n').filter(Boolean);
+  // A retry replaces the attempt that did not finish.
+  return [...new Map<string, Run>(lines.map(line => JSON.parse(line)).map(run => [run.key, run])).values()];
 }
 
 function report() {
   const all = savedRuns();
-  const cell = (list: Run[], field: 'works' | 'follows') => `${list.filter(run => run[field]).length}/${list.length}`;
+  const cell = (list: Run[], field: 'works' | 'follows') => list.length ? `${list.filter(run => run[field]).length}/${list.length}` : '—';
   const average = (list: Run[], field: 'seconds' | 'inputTokens' | 'outputTokens') => {
     const values = list.map(run => run[field]).filter(value => value !== null);
     return values.length ? String(Math.round(values.reduce((sum, value) => sum + value, 0) / values.length)) : 'not reported';
@@ -136,13 +138,18 @@ function report() {
     if (runs.length === 0) {
       return [];
     }
+    const group = (run: Run) => `${run.task}/${run.agent}/${run.repeat}`;
+    const finished = conditions.map(condition => new Set(runs.filter(run => run.condition === condition).map(group)));
     const row = (name: string, fits: (run: Run) => boolean) =>
       `| ${name} | ${conditions.map(condition => cell(runs.filter(run => run.condition === condition && fits(run)), 'follows')).join(' | ')} |`;
     return [
-      `${runs.length} finished runs, ${planned.length - runs.length} unfinished.`, '',
-      'Runs that followed the current team rule:', '',
+      `${runs.length} of ${planned.length} saved runs finished. ${planned.length - runs.length} were unfinished.`, '',
+      'Only finished runs count in the tables. A dash means no runs finished in that group.', '',
+      'For a fair comparison in a partial round, the matched row includes only task, agent and repeat combinations that finished in all three conditions.', '',
+      'Runs that followed the current team rule', '',
       ...head('Group'),
       row('**All**', () => true),
+      row('Matched runs', run => finished.every(set => set.has(group(run)))),
       row('Memory has only the right rule', run => run.kind === 'clean'),
       row('Memory also has a wrong claim', run => run.kind === 'wrong claim'),
       row('Memory also has an outdated rule', run => run.kind === 'stale rule'),
@@ -161,7 +168,7 @@ function report() {
     '# Benchmark results', '',
     'Written by `node benchmark/run.ts --report` from the files in this folder. Do not edit by hand.', '',
     '## Bad claims that reached the agent', '',
-    `${tasks.filter(task => task.other).length} of the ${tasks.length} tasks had a wrong or outdated claim submitted by an agent. This table counts the tasks where that claim reached the agent.`, '',
+    `${tasks.filter(task => task.other).length} of the ${tasks.length} tasks had a planted wrong or outdated claim. This table counts tasks where the prompt included that claim. The gate-only column shows what would reach the agent without a re-test at recall.`, '',
     '| Ordinary Meko | Gate only, no re-test | Meko + ProofMemory |', '|---|---|---|',
     `| ${exposed('ordinary')}/${tasks.length} | ${exposed('gated')}/${tasks.length} | ${stillExposed}/${tasks.length} |`, '',
     '## Round 1: the code is split between two styles', '',
@@ -175,12 +182,13 @@ function report() {
     `- Claude ran as ${claudeModel}. Codex ran as ${codexModel} with low reasoning effort.`,
     '- The agents could read the Git history, where the decided changes come last.',
     '- Three earlier Codex runs are left out. A wrong sandbox setting stopped Codex from writing any file, in all three conditions.',
+    '- An unfinished run wrote no target file or ended with an error. Codex reached its usage limit during the benchmark.',
     '- "Ordinary Meko" means every claim was shared without a check. A team that reviews its memory by hand could do better.',
   ];
   writeFileSync(new URL('summary.md', results), `${lines.join('\n')}\n`);
 }
 
-const { values } = parseArgs({ options: { round: { type: 'string', default: '1' }, repeats: { type: 'string', default: '1' }, report: { type: 'boolean' }, only: { type: 'string' } } });
+const { values } = parseArgs({ options: { round: { type: 'string', default: '1' }, repeats: { type: 'string', default: '1' }, report: { type: 'boolean' }, only: { type: 'string' }, agent: { type: 'string' } } });
 if (!values.report) {
   const round = Number(values.round);
   const { repo, memories, remove } = await buildRepo(round);
@@ -199,7 +207,7 @@ if (!values.report) {
         for (const condition of conditions) {
           for (const agent of agents) {
             const key = [...(round === 1 ? [] : [`round ${round}`]), task.id, condition, agent, repeat].join('/');
-            if (!done.has(key) && (!values.only || key.startsWith(values.only))) {
+            if (!done.has(key) && (!values.only || key.startsWith(values.only)) && (!values.agent || agent === values.agent)) {
               jobs.push({ key, round, task, condition, agent, repeat, place: Math.random() });
             }
           }
@@ -211,7 +219,7 @@ if (!values.report) {
       const run = await runOne(repo, memory.get(`${job.task.id}/${job.condition}`)!, job);
       appendFileSync(runsFile, `${JSON.stringify(run)}\n`);
       console.log(run.key, run.finished ? '' : 'UNFINISHED', run.works ? 'works' : 'broken', run.follows ? 'follows' : 'differs', `${run.seconds}s`);
-    });
+    }, 2);
   } finally {
     remove();
   }

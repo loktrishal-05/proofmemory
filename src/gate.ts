@@ -162,6 +162,9 @@ async function checkChanges(dir: string, changes: Change[], paths: string[]) {
       sourceChanges++;
       continue;
     }
+    if (path.split('/').some(part => part.startsWith('-'))) {
+      throw new Rejected(`${path} has a test path segment starting with a dash`);
+    }
     if (status === 'D') {
       throw new Rejected(`${path} is deleted`);
     }
