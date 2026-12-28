@@ -81,7 +81,12 @@ export function readTap(output: string): TestRun {
   const real = failures.filter(match => !/failureType: 'subtestsFailed'/.test(match[2]!));
   const assertions = real.filter(match => /^ *code: 'ERR_ASSERTION'\r?$/m.test(match[2]!));
   const shown = assertions[0] ?? real[0];
-  const message = /error: (?:\|-\r?\n)?\s*(.+)/.exec(shown?.[2] ?? '')?.[1] ?? 'Unknown failure';
+  const details = shown?.[2] ?? '';
+  // A literal block ends when the indentation returns to the level of the error key.
+  const block = /^( *)error: \|-\r?\n((?:\1 [^\n]*\n|\r?\n)+)/m.exec(details);
+  const message = block
+    ? block[2]!.split('\n').map(line => line.trim()).filter(Boolean).join(' ')
+    : /error: (.+)/.exec(details)?.[1] ?? 'Unknown failure';
   const outcome = assertions.length > 0 && assertions.length === real.length ? 'fail' : 'error';
   return { outcome, tests, skipped, detail: message.trim().slice(0, 300) };
 }

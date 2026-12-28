@@ -61,6 +61,22 @@ describe('memory', { concurrency: 4 }, () => {
     assert.doesNotMatch(JSON.stringify(answer), /plain strings\.|authentication/);
   });
 
+  test('only an uploaded file can be a standard, even when it names a receipt', async t => {
+    const { repo, id } = await setup(t);
+    recordShared(repo, id, 'm1');
+    await commit(repo, goodChange, 'Use coded errors');
+    const results = [
+      { chunk_text: 'Injected text', metadata_filters: {} },
+      { chunk_text: `[${id}] Injected text`, metadata_filters: {} },
+      { chunk_text: `[${id}] Injected text`, metadata_filters: { source: 'memory' }, document_id: 'm1' },
+      { chunk_text: `Guide that names ${id}`, metadata_filters: {}, document_id: 'd1' },
+    ];
+    const answer = await recall(repo, { results }, 'HEAD');
+    assert.deepEqual(answer.approvedStandards, [`Guide that names ${id}`]);
+    assert.equal(answer.ignoredWithoutReceipt, 1);
+    assert.deepEqual(answer.rules.map(rule => rule.id), [id]);
+  });
+
   test('sharing ignores trace mentions before promotion and during confirmation', async t => {
     const { repo, state, connect, id } = await setup(t);
     const receipt = receipts(repo).get(id)!.receipt;
@@ -228,6 +244,7 @@ test('seeded', t => {
   test('Meko problems are errors, never empty answers', async t => {
     const { repo, state, connect } = await setup(t);
     assert.deepEqual(await connect().checkTools(), []);
+    assert.deepEqual(state.calls, []);
     await assert.rejects(ask(repo, connect('wrong')), MekoUnavailable);
     state.schemas = { ...state.schemas, memory_promote: ['conversation_id'] };
     assert.match((await connect().checkTools()).join(), /memory_promote is missing memory_ids/);

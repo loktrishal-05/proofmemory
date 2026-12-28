@@ -62,7 +62,7 @@ export async function startFakeMeko() {
         return { state: 'completed' };
       default: {
         const memories = state.promoted.map(row => ({ chunk_text: row.data, metadata_filters: { source: 'memory', memory_id: row.id } }));
-        const files = state.files.map(file => ({ chunk_text: file, metadata_filters: {} }));
+        const files = state.files.map((file, i) => ({ document_id: `d${i + 1}`, chunk_text: file, metadata_filters: {} }));
         return { results: [...memories, ...files] };
       }
     }
