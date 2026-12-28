@@ -33,16 +33,16 @@ section>p,section>ul{max-width:52ch;margin:0}
 dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem 1.2rem;margin:.8rem 0 0}dt{color:var(--soft)}dd{margin:0}
 @media print{@page{size:13.33in 7.5in;margin:0}section{min-height:0;height:7.5in;break-after:page;border:0;padding:.6in .9in}body{font-size:20pt}h1{font-size:40pt;max-width:none}section>p,section>ul{max-width:none}.bars{margin:0}.bar{grid-template-columns:17rem 1fr 7rem}*{print-color-adjust:exact}}
 </style></head><body><main>
-<section><h1>Shared memory can be confidently wrong</h1><p><strong>ProofMemory</strong> lets Claude Code and Codex share one Meko memory, and only decisions proven by a test get in.</p><p>We stored an old and a new version of two team rules in Meko and searched for each. The outdated rule came first both times.</p><p>A memory store ranks by relevance. It cannot know which claim is still true.</p></section>
+<section><h1>Which rule still applies?</h1><p>Claude Code and Codex share decisions through Meko. ProofMemory checks each decision with a test.</p><p>We searched for two rules with old and new versions. In the ordinary Meko datapack, the outdated rule came first both times.</p><p>Search rank alone cannot tell us which rule still holds.</p></section>
 <section><h1>Memory tools store claims</h1><p>An agent says "we always do X", and every other agent reads it. Nothing runs to check it on the way in, or again after the code changes.</p><p>ProofMemory stores the claim together with the test that proved it.</p></section>
-<section><h1>Meko finds the rule. The test decides.</h1><table><tbody><tr><th scope="row">Agents</th><td>Claude Code and Codex submit decisions and recall rules</td></tr><tr><th scope="row">Gate</th><td>Runs the test without and with the change</td></tr><tr><th scope="row">Ledger</th><td>Keeps every verdict, including rejections</td></tr><tr><th scope="row">Person</th><td>Should read the receipt and test before sharing</td></tr><tr><th scope="row">Meko</th><td>Datapack, standards, collective memory, search, traces, artifacts</td></tr></tbody></table><p>Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026.</p></section>
+<section><h1>Meko finds the rule. The test decides.</h1><table><tbody><tr><th scope="row">Agents</th><td>Claude Code and Codex submit decisions and recall rules</td></tr><tr><th scope="row">Gate</th><td>Runs the test without and with the change</td></tr><tr><th scope="row">Ledger</th><td>Keeps every verdict, including rejections</td></tr><tr><th scope="row">Person</th><td>Should read the receipt and test before sharing</td></tr><tr><th scope="row">Meko</th><td>Datapack, standards, collective memory, search, traces, artifacts, self-learning check</td></tr></tbody></table><p>Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026.</p></section>
 <section><h1>The gate rejected a patch that changed only tests</h1><article class="receipt bad">
 <header><code>PM-c5fa2f38619dd5d4</code><strong class="stamp">rejected</strong></header>
 <h3>Shop API handlers answer in under one second.</h3>
 <p>Check whether the gate rejects a timing assertion that already passes on HEAD.</p>
 <dl>
 <dt>Submitted by</dt><dd>codex</dd>
-<dt>Why</dt><dd>The patch changes only tests, so there is no change to prove</dd>
+<dt>Why</dt><dd>The gate rejected this patch before its test ran because no source file changed.</dd>
 </dl>
 
 </article><p>We asked Codex to submit this as a test. It stays in the ledger with its reason, and it was never sent to Meko.</p></section>
@@ -57,9 +57,18 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem 1.2rem;margin:.8rem 0 0
 <dt>First failure</dt><dd>Expected values to be strictly deep-equal:</dd>
 </dl>
 
-</article><p>Claude found this rule through Meko in a new session and followed it. Codex did the same with a rule that Claude proved.</p></section>
-<section><h1>What we measured</h1><p>Bad claims reached the agent in 5 of 8 tasks with ordinary Meko, 2 of 8 with the gate alone (no re-test) and 0 of 8 with ProofMemory.</p><p>Round 1 — 144 of 144 saved runs finished. The bars show how often agents followed the rule.</p><div class="bars"><div class="bar"><span>no memory</span><i><b style="width:89.58333333333333%"></b></i><strong>43 of 48</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>48 of 48</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>48 of 48</strong></div></div><p>In round 1 we measured no gain in rule-following over ordinary Meko.</p></section>
-<section><h1>Round 2 with more old code</h1><p>Round 2 (partial) — 20 of 37 saved runs finished.</p><p>We designed this round after seeing round 1. The bars show how often agents followed the rule in finished runs.</p><div class="bars"><div class="bar"><span>no memory</span><i><b style="width:42.857142857142854%"></b></i><strong>3 of 7</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:71.42857142857143%"></b></i><strong>5 of 7</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>6 of 6</strong></div></div><p>The bars cover different tasks. Matching the task, agent and repeat across all three conditions gives a fairer comparison. In chart order, the scores are 2/4, 4/4, 4/4.</p></section>
+</article><p>Claude found this rule through Meko and followed it. Codex did the same with Claude's rule. Existing handlers already followed both rules.</p></section>
+<section><h1>Round 1. How often agents followed the rule</h1><p>5 of the 8 tasks had a planted bad claim. Bad claims reached prompts in 5 of 8 tasks with ordinary Meko and 0 of 8 with ProofMemory. We counted 2 of 8 with the gate alone (no re-test) from saved search rankings. We did not run agents with the gate alone.</p><p>Round 1 — 144 of 144 saved runs finished. Agents could read the Git history, where the decided changes come last.</p><div class="bars"><div class="bar"><span>no memory</span><i><b style="width:89.58333333333333%"></b></i><strong>43/48</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>48/48</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>48/48</strong></div></div><p>In round 1 we measured no gain in rule-following over ordinary Meko.</p></section>
+<section><h1>Round 2 with more old code</h1>
+<p><strong>No Codex runs finished. These results cover Claude only. We draw no conclusion.</strong></p>
+<p>37 of 48 planned runs were saved and 20 finished. We designed this round after seeing round 1. Most code still used the old style.</p>
+<p>Matched runs show how often the agent followed the rule. We included a task, agent and repeat only if all three conditions finished.</p>
+<div class="bars"><div class="bar"><span>no memory</span><i><b style="width:50%"></b></i><strong>2/4</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>4/4</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>4/4</strong></div></div>
+<p>No matched runs tested an outdated rule.</p></section>
+<section><h1>Branch review</h1><p>Review ran the saved tests on the base commit and again on each branch.</p>
+<p>The bad branch broke 2 of 2 rules. Review identified these receipts.</p>
+<ul><li><code>PM-573ada7cc5c867e5</code> — shop.error-envelope</li><li><code>PM-8906035620947ef7</code> — shop.trimmed-ids</li></ul>
+<p>On the invoices branch, review checked 2 rules and found 0 broken rules.</p></section>
 <section><h1>What production needs</h1><ul><li>A container without network access for each test run</li><li>Receipts signed with a key that agents cannot read</li><li>Other test runners, not only node:test</li><li>Branch review as a required check in CI</li></ul></section>
 <section><h1>Shared memory you can re-run</h1><p>One Meko memory for every coding agent, and only decisions with proof get in.</p><p>github.com/loktrishal-05/proofmemory</p></section>
 </main><script>
