@@ -37,5 +37,5 @@ Follow `AGENTS.md`. It holds the memory rules for every coding agent.
 
 ## Next step
 1. Optional: put `MEKO_API_KEY` and `MEKO_DATAPACK_ID` in `.env` and run `node src/cli.ts doctor`, to test the API-key path on hosted Meko.
-2. The user records the video (`docs/video-script.md`), then decides on making the repository public and publishing `docs/site`.
+2. The user records the video (`docs/video-script.md`), decides on making the repository public and publishing `docs/site`, then adds both links to `docs/submission.md` and submits. Three merge commits hold the user's personal email address: ask before going public.
 3. Ask before running the benchmark again: it spends Claude and Codex usage.
