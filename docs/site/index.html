@@ -105,12 +105,12 @@ for (const file of readdirSync(new URL('../src/api/', import.meta.url))) {
 <p>Check whether the gate rejects a timing assertion that already passes on HEAD.</p>
 <dl>
 <dt>Submitted by</dt><dd>codex</dd>
-<dt>Why</dt><dd>The patch changes only tests, so there is no change to prove</dd>
+<dt>Why</dt><dd>The gate rejected this patch before its test ran because no source file changed.</dd>
 </dl>
 
 </article></div></section>
-<section><h2>A fresh Claude session follows a rule that Codex proved</h2>
-<p>Claude was asked for a new endpoint and told to follow AGENTS.md, but not told the rules. It searched Meko, had the results tested again, and ended with this message:</p>
+<section><h2>Session 3. Claude follows a rule that Codex proved</h2>
+<p>In a fresh session, Claude was asked for a new endpoint and told to follow AGENTS.md. The prompt left out the rules. Claude searched Meko and had the rules tested again.</p>
 <div class="quote">I've written the endpoint and its test, following the two recalled rules; all that's left is the summary.
 
 I added showcase/src/api/customers.js and showcase/test/customers.test.js, and nothing is committed. I haven't run the tests, because this session has no shell tool. To check them, run npm test.
@@ -122,15 +122,34 @@ Receipts followed:
 - PM-573ada7cc5c867e5 (shop.error-envelope): errors are returned as { error: { code, message } }.
 
 The approved Shop API rules and style guide set the 400 status and the single handler export. They also say an unknown id gives 404. I didn't add that, since the endpoint only echoes the id and has no customer data to check it against.</div></section>
+<section><h2>Session 4. Codex adds the invoices endpoint</h2>
+<p>Codex searched Meko itself. The <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/4-codex-searches-meko-itself.json">session report</a> cites both receipts and says the tests passed.</p>
+<div class="quote">Added showcase/src/api/invoices.js and showcase/test/invoices.test.js.
+
+- Returns 200 with the trimmed invoice ID.
+- Returns 400 with a structured MISSING_ID error for missing or blank IDs.
+- All 20 shop tests passed.
+
+Receipts followed
+- PM-573ada7cc5c867e5 — structured errors.
+- PM-8906035620947ef7 — trimmed IDs.
+
+Only the two requested files were added. No commit made.</div>
+<p>Existing handlers already followed both rules. Either agent could have copied them. <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/README.md">Saved sessions and their limits</a>.</p></section>
 <section><h2>A branch that breaks both rules is blocked</h2>
 <p>The change made one endpoint simpler. Each agent had proven one of the rules it broke.</p>
 <div class="scroll"><table><thead><tr><th scope="col">Broken receipt</th><th scope="col">Proven by</th><th scope="col">Rule</th></tr></thead><tbody>
-<tr><td><code>PM-573ada7cc5c867e5</code></td><td>claude_code</td><td>Shop API handlers return errors as { error: { code, message } }, never as a plain string.</td></tr><tr><td><code>PM-8906035620947ef7</code></td><td>codex</td><td>Shop API handlers trim spaces around an id and treat a blank id as missing.</td></tr></tbody></table></div></section>
+<tr><td><code>PM-573ada7cc5c867e5</code></td><td>claude_code</td><td>Shop API handlers return errors as { error: { code, message } }, never as a plain string.</td></tr><tr><td><code>PM-8906035620947ef7</code></td><td>codex</td><td>Shop API handlers trim spaces around an id and treat a blank id as missing.</td></tr></tbody></table></div>
+<p>On the invoices branch, review checked 2 rules and found 0 broken rules. <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/review-of-invoices.json">Invoices review</a>.</p></section>
 <section><h2>What the benchmark found</h2>
-<p>Bad claims reached the agent in 5 of 8 tasks with ordinary Meko, 2 of 8 with the gate alone (no re-test) and 0 of 8 with ProofMemory.</p>
-<p>The charts show how often agents followed the rule in finished runs. A dash means no runs finished in that group.</p>
-<h3>Round 1 — 144 of 144 saved runs finished.</h3><p>The code is split between two styles.</p><div class="bars"><div class="bar"><span>no memory</span><i><b style="width:89.58333333333333%"></b></i><strong>43 of 48</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>48 of 48</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>48 of 48</strong></div></div><p>In round 1 we measured no gain in rule-following over ordinary Meko.</p><div class="scroll"><table><thead><tr><th scope="col">Runs that followed the rule</th><th scope="col">no memory</th><th scope="col">ordinary Meko</th><th scope="col">Meko + ProofMemory</th></tr></thead><tbody><tr><th scope="row">Memory has only the right rule</th><td>18/18</td><td>18/18</td><td>18/18</td></tr><tr><th scope="row">Memory also has a wrong claim</th><td>13/18</td><td>18/18</td><td>18/18</td></tr><tr><th scope="row">Memory also has an outdated rule</th><td>12/12</td><td>12/12</td><td>12/12</td></tr></tbody></table></div>
-<h3>Round 2 (partial) — 20 of 37 saved runs finished.</h3><p>Most of the code still has the old style. We designed this round after seeing the first results.</p><div class="bars"><div class="bar"><span>no memory</span><i><b style="width:42.857142857142854%"></b></i><strong>3 of 7</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:71.42857142857143%"></b></i><strong>5 of 7</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>6 of 6</strong></div></div><p>The bars cover different tasks. Matching the task, agent and repeat across all three conditions gives a fairer comparison. In chart order, the scores are 2/4, 4/4, 4/4.</p><div class="scroll"><table><thead><tr><th scope="col">Runs that followed the rule</th><th scope="col">no memory</th><th scope="col">ordinary Meko</th><th scope="col">Meko + ProofMemory</th></tr></thead><tbody><tr><th scope="row">Memory has only the right rule</th><td>2/3</td><td>3/3</td><td>2/2</td></tr><tr><th scope="row">Memory also has a wrong claim</th><td>1/3</td><td>2/2</td><td>3/3</td></tr><tr><th scope="row">Memory also has an outdated rule</th><td>0/1</td><td>0/2</td><td>1/1</td></tr></tbody></table></div>
-<p>All tasks are synthetic and small, and the bad claims were planted. The full table, every run and every limit are in results/benchmark.</p></section>
+<p>5 of the 8 tasks had a planted bad claim. Bad claims reached prompts in 5 of 8 tasks with ordinary Meko and 0 of 8 with ProofMemory. We counted 2 of 8 with the gate alone (no re-test) from saved search rankings. We did not run agents with the gate alone.</p>
+<h3>Round 1 — 144 of 144 saved runs finished.</h3><p>The code used two styles. Agents could read the Git history, where the decided changes come last. The bars show how often agents followed the rule.</p><div class="bars"><div class="bar"><span>no memory</span><i><b style="width:89.58333333333333%"></b></i><strong>43/48</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>48/48</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>48/48</strong></div></div><p>In round 1 we measured no gain in rule-following over ordinary Meko.</p><div class="scroll"><table><thead><tr><th scope="col">Runs that followed the rule</th><th scope="col">no memory</th><th scope="col">ordinary Meko</th><th scope="col">Meko + ProofMemory</th></tr></thead><tbody><tr><th scope="row">Memory has only the right rule</th><td>18/18</td><td>18/18</td><td>18/18</td></tr><tr><th scope="row">Memory also has a wrong claim</th><td>13/18</td><td>18/18</td><td>18/18</td></tr><tr><th scope="row">Memory also has an outdated rule</th><td>12/12</td><td>12/12</td><td>12/12</td></tr></tbody></table></div>
+<h3>Round 2 with more old code</h3>
+<p><strong>No Codex runs finished. These results cover Claude only. We draw no conclusion.</strong></p>
+<p>37 of 48 planned runs were saved and 20 finished. We designed this round after seeing round 1. Most code still used the old style.</p>
+<p>Matched runs show how often the agent followed the rule. We included a task, agent and repeat only if all three conditions finished.</p>
+<div class="bars"><div class="bar"><span>no memory</span><i><b style="width:50%"></b></i><strong>2/4</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>4/4</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>4/4</strong></div></div>
+<p>No matched runs tested an outdated rule.</p><div class="scroll"><table><thead><tr><th scope="col">Runs that followed the rule</th><th scope="col">no memory</th><th scope="col">ordinary Meko</th><th scope="col">Meko + ProofMemory</th></tr></thead><tbody><tr><th scope="row">Memory has only the right rule</th><td>1/2</td><td>2/2</td><td>2/2</td></tr><tr><th scope="row">Memory also has a wrong claim</th><td>1/2</td><td>2/2</td><td>2/2</td></tr></tbody></table></div>
+<p>All tasks were small and synthetic. We planted the bad claims, so we cannot say how often they occur in real projects. See the <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/summary.md">benchmark summary and limits</a> for the full results.</p></section>
 <section><h2>Limits</h2><ul><li>Hostile tests can fake their own output. A person must read the test before sharing.</li><li>ProofMemory does not verify that standards text supplied by an agent came from Meko.</li><li>The gate runs code with restricted file access, but the network is open. Use it with repositories and agents you trust.</li><li>Only projects that use node:test work today.</li><li>Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026.</li><li>Both agents searched Meko themselves in the saved sessions. The existing endpoints already followed the rules, so an agent could also have copied them.</li></ul></section>
 </main><footer>Built from saved files by <code>node docs/build.ts</code>. <a href="slides.html">Slides</a>. <a href="https://github.com/loktrishal-05/proofmemory">Source code</a>.</footer></body></html>

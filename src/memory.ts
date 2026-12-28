@@ -120,7 +120,8 @@ export async function recall(repo: string, answer: unknown, ref: string, limit =
     const shared = mentioned.filter(id => known.get(id)?.status === 'shared');
     shared.forEach(id => ids.add(id));
     // Only an owner or maintainer can upload a file, so files are approved. They are still not proven.
-    const isFile = result?.metadata_filters && result.metadata_filters.source !== 'memory';
+    const isFile = result?.metadata_filters && result.metadata_filters.source !== 'memory'
+      && typeof result.document_id === 'string' && result.document_id.trim() !== '';
     if (isFile && typeof result.chunk_text === 'string') {
       standards.push(result.chunk_text);
     } else if (shared.length === 0) {

@@ -1,0 +1,52 @@
+{
+  "source": "selflearning_verify on the project datapack, after docs/agent-guide.md was uploaded as a knowledge base file",
+  "at": "2026-12-28",
+  "highBefore": 0,
+  "highAfter": 3,
+  "searches": [
+    {
+      "query": "Why was my decision rejected by the proof gate, and what must its test do?",
+      "before": {
+        "band": "low",
+        "bestScore": 0.1795
+      },
+      "after": {
+        "band": "mid",
+        "bestScore": 0.7436
+      }
+    },
+    {
+      "query": "What shape does an error response have in the shop API?",
+      "before": {
+        "band": "low",
+        "bestScore": 0.2494
+      },
+      "after": {
+        "band": "high",
+        "bestScore": 0.8377
+      }
+    },
+    {
+      "query": "Which steps and files are needed to add a new endpoint to the shop API?",
+      "before": {
+        "band": "mid",
+        "bestScore": 0.6992
+      },
+      "after": {
+        "band": "high",
+        "bestScore": 0.7625
+      }
+    },
+    {
+      "query": "How do I run the ProofMemory review on my branch before merging?",
+      "before": {
+        "band": "low",
+        "bestScore": 0.4172
+      },
+      "after": {
+        "band": "high",
+        "bestScore": 0.8048
+      }
+    }
+  ]
+}

@@ -155,6 +155,23 @@ test('broken', () => assert.ok(false));
   }
 });
 
+test('a deepEqual failure keeps the multiline diff in the detail', async () => {
+  const source = `import { test } from 'node:test';
+import assert from 'node:assert/strict';
+test('colors', () => assert.deepEqual({ color: 'red' }, { color: 'blue' }));
+`;
+  writeFileSync(join(shop.repo, 'colors.test.js'), source);
+  const run = await runTests(shop.repo, ['colors.test.js']);
+  assert.equal(run.outcome, 'fail');
+  assert.match(run.detail, /deep-equal: .*'red' .*'blue' \}$/);
+  // The assertion message may hold a line separator, which `.` does not match.
+  writeFileSync(join(shop.repo, 'separator.test.js'), `import { test } from 'node:test';
+import assert from 'node:assert/strict';
+test('separator', () => assert.equal('a', 'b', '\\u2028'));
+`);
+  assert.match((await runTests(shop.repo, ['separator.test.js'])).detail, /'a' !== 'b'/);
+});
+
 test('a run without a summary or without tests is an error', () => {
   assert.equal(readTap('').outcome, 'error');
   assert.equal(readTap('# tests 0\n# pass 0\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n').outcome, 'error');

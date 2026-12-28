@@ -9,18 +9,24 @@ Entry for ContextCon (HackerEarth x YugabyteDB), Challenge 1: "One Memory, Every
 | Part | State |
 | --- | --- |
 | Proof gate, receipts, audit, branch review, MCP server | Working, covered by `npm test` |
-| Hosted Meko, through an agent's sign-in | Working: datapack, uploaded standards, promoted decisions, search, traces, artifacts and token usage |
+| Hosted Meko, through an agent's sign-in | Working: datapack, uploaded standards, promoted decisions, search, a decision trace, an artifact, token usage and one self-learning fix ([saved records](results/meko/README.md)) |
 | Hosted Meko, through an API key (`share`, `standards`, `doctor`) | Built to the live tool answers, but tested only against a stand-in server |
-| Codex to Claude Code | Shown. Claude searched Meko itself and followed the rule that Codex proved |
-| Claude Code to Codex | Shown. Codex searched Meko itself and followed the rule that Claude Code proved |
-| [Benchmark](results/benchmark/summary.md) | Bad claims reached the agent in 5 of 8 tasks with ordinary Meko, 2 of 8 with the gate alone and 0 of 8 with ProofMemory. |
+| Codex to Claude Code | Claude searched Meko itself and followed Codex's rule. Existing handlers already followed both rules. |
+| Claude Code to Codex | Codex searched Meko itself and followed Claude's rule. Existing handlers already followed both rules. |
+| [Benchmark](results/benchmark/summary.md) | Five of the eight tasks had a planted bad claim. Bad claims reached prompts in 5 of 8 tasks with ordinary Meko and 0 of 8 with ProofMemory. |
+
+The gate alone would have let bad claims through in 2 of 8 tasks without a re-test at recall.
+We counted this from saved search rankings. We did not run agents with the gate alone.
 
 **Round 1 is complete.** 144 of 144 runs finished.
 Agents followed the rule in 43/48 runs without memory, 48/48 with ordinary Meko and 48/48 with ProofMemory.
 Every miss without memory was a Claude run.
 We measured no gain in rule-following over ordinary Meko in round 1.
-The gate alone was a check of which claims reached the prompt, without a re-test at recall.
-[Round 2](results/benchmark/summary.md) is still partial, with no finished Codex runs, so we draw no conclusion from it.
+Agents could read the Git history, where the decided changes come last.
+
+**[Round 2](results/benchmark/summary.md) is incomplete.** No Codex runs finished. The results cover Claude only, so we draw no conclusion.
+Of 48 planned runs, 37 were saved and 20 finished. We matched runs by task, agent and repeat across all three conditions.
+Claude followed the rule in 2/4 matched runs without memory, 4/4 with ordinary Meko and 4/4 with ProofMemory.
 
 In the [saved sessions](results/transfer/README.md), Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026. The gate rejected a third because its patch changed only tests.
 [`docs/architecture.md`](docs/architecture.md) explains the intended flow.
@@ -80,8 +86,8 @@ Run them as `node src/cli.ts <command>` inside a Git repository.
 | `list`, `show ID` | Lists receipts, or prints one with its evidence and test |
 | `share ID --yes` | Puts a verified decision in Meko. Without `--yes` it only shows what would be shared |
 | `share ID --yes --memory-id ID` | Records a decision you promoted through an agent's sign-in |
-| `standards FILE...` | Uploads style guides, decision records or API rules to Meko |
-| `recall --query TEXT` | Finds shared rules that still hold here |
+| `standards FILE...` | Uploads style guides, decision records or API rules to Meko. Requires an API key. |
+| `recall --query TEXT [--ref REF]` | Checks shared rules at a branch or commit (default `HEAD`). Returns at most 5 rules and 5 approved standards. |
 | `review --base main --head my-branch` | Re-runs proven rules against a branch |
 | `revoke ID --reason TEXT` | Stops using a decision |
 | `audit` | Checks the receipt chain |
@@ -90,7 +96,8 @@ Run them as `node src/cli.ts <command>` inside a Git repository.
 
 A decision file has `ruleKey`, `claim`, `reason`, `paths`, `baseSha` (full commit), `patch` (from `git diff --binary`), `agent` and optionally `flaky`.
 
-Exit codes: 0 ok, 1 error, 2 bad input, 3 rejected or rule broken, 4 Meko unavailable, 5 inconclusive.
+Exit codes are 0 for success, 1 for an error, 2 for bad input, 3 for rejection or a broken rule, 4 when Meko is unavailable and 5 for an inconclusive result.
+`share ID` without `--yes` only previews the decision and also returns 2.
 
 ## What the gate rejects
 
@@ -98,7 +105,7 @@ Exit codes: 0 ok, 1 error, 2 bad input, 3 rejected or rule broken, 4 Meko unavai
 - Deleted, skipped or isolated tests, and removed assertions or test cases.
 - A change that breaks a project test that passed before.
 - Files outside the declared paths, links, submodules and protected files.
-- Anything that looks like a secret. It is refused before a receipt is written.
+- Anything that looks like a secret or a home folder path. The gate rejects it before writing a receipt.
 
 A test that fails for another reason, such as a missing import, is **inconclusive**, not proof. Each side runs 3 times, or with 20 recorded `FLAKE_SEED` values for flaky failures.
 

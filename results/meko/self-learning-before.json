@@ -1,0 +1,36 @@
+{
+  "at": "2026-12-28T15:21:53Z",
+  "source": "selflearning_status and selflearning_shortfalls on the project datapack",
+  "quality": {
+    "searches": 4,
+    "high": 0,
+    "pct": 0
+  },
+  "openFix": "add_context",
+  "searches": [
+    {
+      "query": "Why was my decision rejected by the proof gate, and what must its test do?",
+      "band": "low",
+      "bestScore": 0.1795,
+      "reason": "weak_match"
+    },
+    {
+      "query": "What shape does an error response have in the shop API?",
+      "band": "low",
+      "bestScore": 0.2494,
+      "reason": "weak_match"
+    },
+    {
+      "query": "Which steps and files are needed to add a new endpoint to the shop API?",
+      "band": "mid",
+      "bestScore": 0.6992,
+      "reason": "partial_match"
+    },
+    {
+      "query": "How do I run the ProofMemory review on my branch before merging?",
+      "band": "low",
+      "bestScore": 0.4172,
+      "reason": "weak_match"
+    }
+  ]
+}

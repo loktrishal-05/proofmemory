@@ -180,7 +180,6 @@ export class Meko {
         problems.push(`${name} is missing ${missing.join(', ')}`);
       }
     }
-    await this.#conversationId();
     return problems;
   }
 

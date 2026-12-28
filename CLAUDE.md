@@ -27,7 +27,7 @@ Follow `AGENTS.md`. It holds the memory rules for every coding agent.
 - There is nothing to install. Keep it that way unless the user agrees.
 
 ## Meko
-- Project datapack: `9d500457-0b1d-455b-9e5f-710379cf660d`. The two benchmark datapacks hold wrong claims on purpose. Never recall from them for real work.
+- Project datapack: `9d500457-0b1d-455b-9e5f-710379cf660d`. It holds `docs/agent-guide.md`; upload it again if the code it describes changes. The two benchmark datapacks hold wrong claims on purpose. Never recall from them for real work.
 - Claude Code and Codex (the main `codex` account) are both signed in, since 28 Dec 2026.
 - The user accepted `PM-573ada7cc5c867e5` and `PM-8906035620947ef7` on 28 Dec 2026. Both had been shared before a person read them.
 

@@ -1,0 +1,43 @@
+{
+  "readBackFromHostedMeko": "2026-12-28",
+  "datapack": {
+    "collectiveMemories": 2,
+    "knowledgeBaseFiles": 3,
+    "learningsAwaitingADecision": 1
+  },
+  "decisionTrace": {
+    "at": "2026-12-27T18:54:39Z",
+    "agent": "claude_code:proofmemory",
+    "input": "Review the branch that simplifies the customers endpoint.",
+    "output": "Blocked. The branch breaks PM-573ada7cc5c867e5 (shop.error-envelope) and PM-8906035620947ef7 (shop.trimmed-ids).",
+    "reasoning": "The tests stored in both receipts pass on the base commit and fail on the branch. No model decided the outcome."
+  },
+  "artifact": {
+    "filename": "review-of-bad-branch.json",
+    "sha256": "5eb9f72e6fac31763ff7b6a13c3df54ca16d50fc7b20479a5abf14d923358481",
+    "content": {
+      "result": "blocked",
+      "brokenReceipts": [
+        "PM-573ada7cc5c867e5",
+        "PM-8906035620947ef7"
+      ]
+    }
+  },
+  "tokenUsageSent": {
+    "note": "Meko answered recorded: true. These two rows were not read back.",
+    "rows": [
+      {
+        "name": "Codex uses the Claude rule",
+        "model": "gpt-6.2-sol",
+        "inputTokens": 211666,
+        "outputTokens": 600
+      },
+      {
+        "name": "Claude uses the Codex rule",
+        "model": "claude-sonnet-5-6",
+        "inputTokens": 125787,
+        "outputTokens": 3235
+      }
+    ]
+  }
+}
