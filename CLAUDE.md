@@ -23,11 +23,20 @@ Follow `AGENTS.md`. It holds the memory rules for every coding agent.
 
 ## Checks
 - `npm test` runs all tests. `npm run demo` shows the gate on a temporary repository.
+- `node benchmark/run.ts --report` rewrites the benchmark summary, and `node docs/build.ts` rebuilds the demo page and slides. Neither spends usage.
 - There is nothing to install. Keep it that way unless the user agrees.
 
+## Meko
+- Project datapack: `9d500457-0b1d-455b-9e5f-710379cf660d`. The two benchmark datapacks hold wrong claims on purpose. Never recall from them for real work.
+- Claude Code is signed in. Codex is not: its sign-in timed out on 28 Dec 2026.
+
+## Benchmark
+- Round 1 is complete: 144 of 144 runs. Round 2 is partial and has no finished Codex runs, so draw no conclusion from it.
+- ProofMemory showed no gain in rule-following over ordinary Meko in round 1. Always say so next to the bad-claim result.
+
 ## Next step
-Phase 0 is still open. On 27 Dec 2026 the OAuth sign-in worked, but Meko answered "No Meko account found" for that sign-in.
-1. The user finishes sign-up at https://cloud.mekodata.ai with the same account and creates a datapack. If creation fails (https://github.com/yugabyte/meko/issues/590), stop and tell the user.
-2. The user puts `MEKO_API_KEY` and `MEKO_DATAPACK_ID` in `.env`. Run `node src/cli.ts doctor` until it exits 0.
-3. Share one receipt from Claude Code and recall it from Codex in a new session. Save the output.
-4. Ask before running the benchmark: it spends Claude and Codex usage.
+1. The user reads `PM-573ada7cc5c867e5` and `PM-8906035620947ef7`, which were shared before a person had read them. Revoke any that they do not accept.
+2. The user runs `codex mcp login meko` and approves it. Then repeat the Claude to Codex session with Codex searching Meko itself, and save it in `results/transfer`.
+3. Optional: put `MEKO_API_KEY` and `MEKO_DATAPACK_ID` in `.env` and run `node src/cli.ts doctor`, to test the API-key path on hosted Meko.
+4. The user records the video (`docs/video-script.md`), then decides on making the repository public and publishing `docs/site`.
+5. Ask before running the benchmark again: it spends Claude and Codex usage.

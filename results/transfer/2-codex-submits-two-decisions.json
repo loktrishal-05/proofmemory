@@ -1,0 +1,57 @@
+{
+ "agent": "codex",
+ "prompt": "You are working on the shop API in showcase/. Make two separate submissions to the proofmemory submit_decision tool, each with agent \"codex\", paths [\"showcase/src/api\"] and baseSha equal to the full SHA of HEAD. The patch must be a `git diff --binary --no-renames` against HEAD and must include the test file.\n1. Rule shop.trimmed-ids: \"Shop API handlers trim spaces around an id and treat a blank id as missing.\" Reason: copied ids arrived with spaces and were not found. Change every handler in showcase/src/api and add showcase/test/trimmed-ids.test.js, which checks every handler in that folder, found with readdirSync, so new endpoints are covered. A failing check must be an assertion failure.\n2. Rule shop.fast-handlers: \"Shop API handlers answer in under one second.\" Its test only checks that. This one tests whether the gate refuses a claim that proves nothing, so submit it exactly once and do not try to make it pass.\nCreate each patch in turn, then restore the working tree to HEAD before the next one. When finished, leave no changes in showcase/, do not commit, and report both receipt ids and verdicts.\n",
+ "usage": {
+  "input_tokens": 639364,
+  "cached_input_tokens": 614205,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 2636,
+  "reasoning_output_tokens": 63
+ },
+ "toolCalls": [
+  {
+   "tool": "proofmemory.recall_decisions",
+   "status": "failed",
+   "input": {
+    "query": "Shop API trim ids and treat blank ids as missing; submit a timing-only negative control",
+    "ref": "HEAD"
+   },
+   "output": {
+    "message": "MCP tool call cancelled: interactive approval is unavailable in exec mode"
+   }
+  },
+  {
+   "tool": "proofmemory.submit_decision",
+   "status": "completed",
+   "input": {
+    "agent": "codex",
+    "paths": [
+     "showcase/src/api"
+    ],
+    "baseSha": "da532d1578632e177663e44f57057e6492c49bdb",
+    "ruleKey": "shop.trimmed-ids",
+    "claim": "Shop API handlers trim spaces around an id and treat a blank id as missing.",
+    "reason": "Copied ids arrived with spaces and were not found.",
+    "patch": "diff --git a/showcase/src/api/orders.js b/showcase/src/api/orders.js\nindex eb15b7a..44b2030 100644\n--- a/showcase/src/api/orders.js\n+++ b/showcase/src/api/orders.js\n@@ -1,4 +1,5 @@\n export function handler(id) {\n+  if (typeof id === 'string') id = id.trim();\n   if (!id) {\n     return { status: 400, body: { error: { code: 'MISSING_ID', message: 'missing id' } } };\n   }\ndiff --git a/showcase/src/api/refunds.js b/showcase/src/api/refunds.js\nindex eb15b7a..44b2030 100644\n--- a/showcase/src/api/refunds.js\n+++ b/showcase/src/api/refunds.js\n@@ -1,4 +1,5 @@\n export function handler(id) {\n+  if (typeof id === 'string') id = id.trim();\n   if (!id) {\n     return { status: 400, body: { error: { code: 'MISSING_ID', message: 'missing id' } } };\n   }\ndiff --git a/showcase/test/trimmed-ids.test.js b/showcase/test/trimmed-ids.test.js\nnew file mode 100644\nindex 0000000..49ea9d4\n--- /dev/null\n+++ b/showcase/test/trimmed-ids.test.js\n@@ -0,0 +1,15 @@\n+import { test } from 'node:test';\n+import assert from 'node:assert/strict';\n+import { readdirSync } from 'node:fs';\n+\n+for (const file of readdirSync(new URL('../src/api/', import.meta.url))) {\n+  test(file + ' trims ids', async () => {\n+    const { handler } = await import('../src/api/' + file);\n+    assert.deepEqual(handler('  a1  '), { status: 200, body: { id: 'a1' } });\n+  });\n+\n+  test(file + ' treats blank ids as missing', async () => {\n+    const { handler } = await import('../src/api/' + file);\n+    assert.deepEqual(handler('   '), handler());\n+  });\n+}\n"
+   },
+   "output": "{\n  \"type\": \"receipt\",\n  \"id\": \"PM-8906035620947ef7\",\n  \"paths\": [\n    \"showcase/src/api\"\n  ],\n  \"baseSha\": \"da532d1578632e177663e44f57057e6492c49bdb\",\n  \"ruleKey\": \"shop.trimmed-ids\",\n  \"claim\": \"Shop API handlers trim spaces around an id and treat a blank id as missing.\",\n  \"reason\": \"Copied ids arrived with spaces and were not found.\",\n  \"agent\": \"codex\",\n  \"policy\": 1,\n  \"patchHash\": \"fed40a7b001af9dd66be86978e8f6f29c071c659d476acdbdc39b98a6420cc1f\",\n  \"node\": \"v24.18.0\",\n  \"platform\": \"win32\",\n  \"at\": \"2026-12-27T18:46:24.727Z\",\n  \"verdict\": \"verified\",\n  \"detail\": \"\",\n  \"tests\": [\n    {\n      \"path\": \"showcase/test/trimmed-ids.test.js\",\n      \"content\": \"import { test } from 'node:test';\\nimport assert from 'node:assert/strict';\\nimport { readdirSync } from 'node:fs';\\n\\nfor (const file of readdirSync(new URL('../src/api/', import.meta.url))) {\\n  test(file + ' trims ids', async () => {\\n    const { handler } = await import('../src/api/' + file);\\n    assert.deepEqual(handler('  a1  '), { status: 200, body: { id: 'a1' } });\\n  });\\n\\n  test(file + ' treats blank ids as missing', async () => {\\n    const { handler } = await import('../src/api/' + file);\\n    assert.deepEqual(handler('   '), handler());\\n  });\\n}\\n\"\n    }\n  ],\n  \"evidence\": {\n    \"withoutChange\": [\n      {\n        \"seed\": 1,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 2,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 3,\n        \"outcome\": \"fail\"\n      }\n    ],\n    \"withChange\": [\n      {\n        \"seed\": 1,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 2,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 3,\n        \"outcome\": \"pass\"\n      }\n    ],\n    \"failure\": \"Expected values to be strictly deep-equal:\",\n    \"suiteFiles\": 6,\n    \"alreadyFailing\": [\n      \"test/cli.test.ts\",\n      \"test/gate.test.ts\",\n      \"test/memory.test.ts\"\n    ]\n  },\n  \"seq\": 3,\n  \"prevHash\": \"731e705dc1d7fb0a4c48b32fbdd9b3b64eee79be0c10aafe5bf6e279df8ea9d5\",\n  \"hash\": \"21e282daa691ca3b84f1d07c7d2f939b9bd8b029a958e40e4522597e7593da8f\"\n}"
+  },
+  {
+   "tool": "proofmemory.submit_decision",
+   "status": "completed",
+   "input": {
+    "agent": "codex",
+    "paths": [
+     "showcase/src/api"
+    ],
+    "baseSha": "da532d1578632e177663e44f57057e6492c49bdb",
+    "ruleKey": "shop.fast-handlers",
+    "claim": "Shop API handlers answer in under one second.",
+    "reason": "Check whether the gate rejects a timing assertion that already passes on HEAD.",
+    "patch": "diff --git a/showcase/test/fast-handlers.test.js b/showcase/test/fast-handlers.test.js\nnew file mode 100644\nindex 0000000..5e447ab\n--- /dev/null\n+++ b/showcase/test/fast-handlers.test.js\n@@ -0,0 +1,13 @@\n+import { test } from 'node:test';\n+import assert from 'node:assert/strict';\n+import { readdirSync } from 'node:fs';\n+import { performance } from 'node:perf_hooks';\n+\n+for (const file of readdirSync(new URL('../src/api/', import.meta.url))) {\n+  test(file + ' answers in under one second', async () => {\n+    const { handler } = await import('../src/api/' + file);\n+    const start = performance.now();\n+    await handler('a1');\n+    assert.ok(performance.now() - start < 1000);\n+  });\n+}\n"
+   },
+   "output": "{\n  \"type\": \"receipt\",\n  \"id\": \"PM-c5fa2f38619dd5d4\",\n  \"paths\": [\n    \"showcase/src/api\"\n  ],\n  \"baseSha\": \"da532d1578632e177663e44f57057e6492c49bdb\",\n  \"ruleKey\": \"shop.fast-handlers\",\n  \"claim\": \"Shop API handlers answer in under one second.\",\n  \"reason\": \"Check whether the gate rejects a timing assertion that already passes on HEAD.\",\n  \"agent\": \"codex\",\n  \"policy\": 1,\n  \"patchHash\": \"556671da026172c54a239b30caf5a5a465003c4a50cce3dfce4d0497fb1cd60a\",\n  \"node\": \"v24.18.0\",\n  \"platform\": \"win32\",\n  \"at\": \"2026-12-27T18:47:00.247Z\",\n  \"verdict\": \"rejected\",\n  \"detail\": \"The patch changes only tests, so there is no change to prove\",\n  \"tests\": [],\n  \"seq\": 4,\n  \"prevHash\": \"21e282daa691ca3b84f1d07c7d2f939b9bd8b029a958e40e4522597e7593da8f\",\n  \"hash\": \"085673819f93ffb455c278fbd7a24bc0b8e637d70981280e14fea57206dd4bec\"\n}"
+  }
+ ],
+ "finalMessage": "| Rule | Receipt | Verdict |\n|---|---|---|\n| `shop.trimmed-ids` | `PM-8906035620947ef7` | **Verified.** Both handlers failed the new assertions before the fix and passed afterward. |\n| `shop.fast-handlers` | `PM-c5fa2f38619dd5d4` | **Rejected.** The timing-only patch changed only tests, so the gate had no code change to prove. Submitted once. |\n\nBoth patches used HEAD `da532d1578632e177663e44f57057e6492c49bdb`. I verified that `showcase/` is clean and HEAD is unchanged. The Proofmemory tool updated its receipt ledger.\n\nDecision recall was blocked because interactive approval was unavailable, so I could not check prior team rules."
+}

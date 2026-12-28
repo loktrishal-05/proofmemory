@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { after, before, test } from 'node:test';
 import { createShop, decide, goodChange } from '../demo/fixture.ts';
-import { audit, ledgerPath, record } from '../src/store.ts';
+import { audit, ledgerPath, receipts, record } from '../src/store.ts';
 
 const cli = resolve('src/cli.ts');
 let shop: Awaited<ReturnType<typeof createShop>>;
@@ -77,6 +77,19 @@ test('the MCP server offers no way to share', async () => {
   } finally {
     child.kill();
   }
+});
+
+test('a complete revocation missing its newline blocks reads and appends', async t => {
+  const other = await createShop();
+  t.after(other.remove);
+  const file = ledgerPath(other.repo);
+  record(other.repo, { type: 'receipt', id: 'r1', verdict: 'verified' });
+  record(other.repo, { type: 'revoked', receiptId: 'r1' });
+  const unterminated = readFileSync(file, 'utf8').slice(0, -1);
+  writeFileSync(file, unterminated);
+  assert.throws(() => receipts(other.repo), /newline/);
+  assert.throws(() => record(other.repo, { type: 'note' }), /newline/);
+  assert.equal(readFileSync(file, 'utf8'), unterminated);
 });
 
 test('the ledger survives a torn last line and parallel writers, and shows edits', async () => {

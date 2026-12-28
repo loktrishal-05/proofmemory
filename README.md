@@ -9,9 +9,21 @@ Entry for ContextCon (HackerEarth x YugabyteDB), Challenge 1: "One Memory, Every
 | Part | State |
 | --- | --- |
 | Proof gate, receipts, audit, branch review, MCP server | Working, covered by `npm test` |
-| Sharing and recall through Meko | Written against the live tool schemas. Tested only against a stand-in server, **not yet against hosted Meko** |
-| Claude Code to Codex transfer through Meko | Not shown yet |
-| Benchmark | Not run, so there are no results to report |
+| Hosted Meko, through an agent's sign-in | Working: datapack, uploaded standards, promoted decisions, search, traces, artifacts and token usage |
+| Hosted Meko, through an API key (`share`, `standards`, `doctor`) | Built to the live tool answers, but tested only against a stand-in server |
+| Codex to Claude Code | Shown. Claude searched Meko itself and followed the rule that Codex proved |
+| Claude Code to Codex | Shown, with a gap: Codex was not signed in to Meko, so it got a saved Meko answer |
+| [Benchmark](results/benchmark/summary.md) | Bad claims reached the agent in 5 of 8 tasks with ordinary Meko, 2 of 8 with the gate alone and 0 of 8 with ProofMemory. |
+
+**Round 1 is complete.** 144 of 144 runs finished.
+Agents followed the rule in 43/48 runs without memory, 48/48 with ordinary Meko and 48/48 with ProofMemory.
+Every miss without memory was a Claude run.
+We measured no gain in rule-following over ordinary Meko in round 1.
+The gate alone was a check of which claims reached the prompt, without a re-test at recall.
+[Round 2](results/benchmark/summary.md) is still partial, with no finished Codex runs, so we draw no conclusion from it.
+
+In the [saved sessions](results/transfer/README.md), Claude Code promoted the first two shared receipts before the owner read them. The gate rejected a third because its patch changed only tests.
+[`docs/architecture.md`](docs/architecture.md) explains the intended flow.
 
 ## The idea
 
@@ -25,7 +37,7 @@ Memory tools store what an agent claims. ProofMemory stores a claim together wit
 flowchart LR
   A[Claude Code / Codex] -->|submit_decision| G[Proof gate]
   G -->|every verdict| L[(Receipt ledger)]
-  L -->|verified, then a human runs share| M[(Meko datapack)]
+  L -->|a person reads the receipt and test before sharing| M[(Meko datapack)]
   A -->|recall_decisions| R[Recall]
   M -->|which receipts match| R
   L -->|rule text and test| R
@@ -50,10 +62,11 @@ The demo uses a temporary repository. It accepts one decision, rejects seven bad
 
 ## Connect Meko
 
-1. Create an account and a datapack at https://cloud.mekodata.ai.
-2. Copy `.env.example` to `.env` and fill in the key and datapack id.
-3. Run `node src/cli.ts doctor`. It compares the server's current tools with what ProofMemory sends.
-4. Start `claude` and `codex` in this folder and approve the project. To give the agents direct Meko tools as well, sign in with `claude mcp login meko` and `codex mcp login meko`.
+Create an account and a datapack at https://cloud.mekodata.ai. Then use one of these ways, or both.
+
+**With the agents' own sign-in, no key.** Start `claude` and `codex` in this folder, approve the project, and sign in with `claude mcp login meko` and `codex mcp login meko`. Tell the agent your datapack id. It searches Meko and passes the answer to `recall_decisions`, which tests each rule again. Read the receipt and test with `share ID`. If you approve, ask your agent to add and promote the printed text, then record it with `share ID --yes --memory-id MEMORY_ID`.
+
+**With an API key.** Copy `.env.example` to `.env` and fill in the key and datapack id. Run `node src/cli.ts doctor`, which compares the server's current tools with what ProofMemory sends. Then `share`, `standards` and `recall --query` call Meko directly.
 
 If Meko is unavailable, commands fail with exit code 4. There is no local fallback.
 
@@ -66,6 +79,8 @@ Run them as `node src/cli.ts <command>` inside a Git repository.
 | `submit --file decision.json` | Tests a decision and writes a receipt |
 | `list`, `show ID` | Lists receipts, or prints one with its evidence and test |
 | `share ID --yes` | Puts a verified decision in Meko. Without `--yes` it only shows what would be shared |
+| `share ID --yes --memory-id ID` | Records a decision you promoted through an agent's sign-in |
+| `standards FILE...` | Uploads style guides, decision records or API rules to Meko |
 | `recall --query TEXT` | Finds shared rules that still hold here |
 | `review --base main --head my-branch` | Re-runs proven rules against a branch |
 | `revoke ID --reason TEXT` | Stops using a decision |
@@ -89,12 +104,24 @@ A test that fails for another reason, such as a missing import, is **inconclusiv
 
 ## Limits
 
-- A receipt proves only what its test checks. That is why a human reads the test before sharing.
+- Hostile test code can fake its own test output. A person must read the test before sharing.
+- ProofMemory does not verify that standards text supplied by an agent came from Meko.
 - Tests run with Node's permission flags: no writes, no child processes, no reads outside the checkout. The network is **not** blocked, and Node does not promise that these flags stop hostile code. Use only repositories and agents you trust.
 - Only `node:test` projects work, and tests cannot use `node_modules`.
 - The gate cannot stop an agent that writes to Meko directly, or one with a shell that runs `share` or edits the ledger. Recall ignores the first. `AGENTS.md` forbids the rest.
-- A hash chain shows edits, but someone could rewrite the whole file. Commit `.proofmemory/` so Git history keeps an independent copy. Other machines also need that file to recall rules.
+- The hash chain can reveal edits. Removing whole records from the end or rebuilding the chain can go undetected. Commit `.proofmemory/` so Git keeps an independent copy. Other machines also need that file to recall rules.
 - After `revoke`, delete Meko's copy in the portal under Collective Memory. Meko's tools cannot delete a promoted memory.
+
+## Results and documents
+
+| Where | What |
+| --- | --- |
+| [`results/benchmark`](results/benchmark/summary.md) | The benchmark summary, every run and the memories the agents received |
+| [`results/transfer`](results/transfer/README.md) | The saved Claude Code and Codex sessions, and what they do not show |
+| [`docs/architecture.md`](docs/architecture.md) | The design and how Meko is used |
+| [`docs/site`](docs/site) | The demo page and slides. Open the HTML files in a browser |
+
+`node benchmark/run.ts --report` rebuilds the summary from the saved runs, and `node docs/build.ts` rebuilds the page and slides. Neither calls an agent. Without `--report`, the benchmark spends Claude and Codex usage.
 
 ## Related work
 
