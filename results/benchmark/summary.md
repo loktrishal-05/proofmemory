@@ -91,5 +91,5 @@ Seconds and tokens are averages per run. Input tokens include cached ones.
 - Claude ran as claude-sonnet-5-6. Codex ran as gpt-6.2-sol with low reasoning effort.
 - The agents could read the Git history, where the decided changes come last.
 - Three earlier Codex runs are left out. A wrong sandbox setting stopped Codex from writing any file, in all three conditions.
-- An unfinished run wrote no target file or ended with an error. Codex reached its usage limit during the benchmark.
+- An unfinished run wrote no target file or ended with an error. Codex reached its usage limit during the benchmark. A later retry replaces an unfinished run, and runs.jsonl keeps both.
 - "Ordinary Meko" means every claim was shared without a check. A team that reviews its memory by hand could do better.

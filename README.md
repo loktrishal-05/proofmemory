@@ -119,7 +119,9 @@ A test that fails for another reason, such as a missing import, is **inconclusiv
 | [`results/benchmark`](results/benchmark/summary.md) | The benchmark summary, every run and the memories the agents received |
 | [`results/transfer`](results/transfer/README.md) | The saved Claude Code and Codex sessions, and what they do not show |
 | [`docs/architecture.md`](docs/architecture.md) | The design and how Meko is used |
-| [`docs/site`](docs/site) | The demo page and slides. Open the HTML files in a browser |
+| [`docs/submission.md`](docs/submission.md) | ContextCon Challenge 1 submission and evidence |
+| [`docs/video-script.md`](docs/video-script.md) | Recording checklist, timed narration and live Claude prompt |
+| [`docs/site`](docs/site), [`docs/slides.pdf`](docs/slides.pdf) | The demo page and slides. Open the HTML files in a browser |
 
 `node benchmark/run.ts --report` rebuilds the summary from the saved runs, and `node docs/build.ts` rebuilds the page and slides. Neither calls an agent. Without `--report`, the benchmark spends Claude and Codex usage.
 

@@ -8,6 +8,7 @@ Recorded on 28 December 2026 (IST). Each session was new and headless. Paths and
 | `2-codex-submits-two-decisions.json` | Codex proved `PM-8906035620947ef7`. Its claim `PM-c5fa2f38619dd5d4` was rejected |
 | `3-claude-uses-codex-rule.json` | Claude searched hosted Meko itself, wrote the customers endpoint and cited both receipts |
 | `4-codex-searches-meko-itself.json` | Codex searched hosted Meko itself, wrote the invoices endpoint and cited both receipts |
+| `review-of-invoices.json` | `review` re-tested both rules on the invoices branch of pull request 3 and found nothing broken. GitHub's check printed this at 07:14 UTC on 28 December, and the merge followed at 07:15 |
 | `review-of-bad-branch.json` | `review` blocked a branch that broke both rules |
 | `meko-answer-1.json` | The Meko answer that Codex received in session 1, without the scores |
 
