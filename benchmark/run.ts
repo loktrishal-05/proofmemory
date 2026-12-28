@@ -182,7 +182,7 @@ function report() {
     `- Claude ran as ${claudeModel}. Codex ran as ${codexModel} with low reasoning effort.`,
     '- The agents could read the Git history, where the decided changes come last.',
     '- Three earlier Codex runs are left out. A wrong sandbox setting stopped Codex from writing any file, in all three conditions.',
-    '- An unfinished run wrote no target file or ended with an error. Codex reached its usage limit during the benchmark.',
+    '- An unfinished run wrote no target file or ended with an error. Codex reached its usage limit during the benchmark. A later retry replaces an unfinished run, and runs.jsonl keeps both.',
     '- "Ordinary Meko" means every claim was shared without a check. A team that reviews its memory by hand could do better.',
   ];
   writeFileSync(new URL('summary.md', results), `${lines.join('\n')}\n`);
