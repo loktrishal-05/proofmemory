@@ -4,6 +4,8 @@
 
 Entry for ContextCon (HackerEarth x YugabyteDB), Challenge 1: "One Memory, Every Coding Agent".
 
+**[Live demo page](https://loktrishal-05.github.io/proofmemory/)** · [Slides](docs/slides.pdf)
+
 ## Status
 
 | Part | State |
@@ -128,7 +130,7 @@ A test that fails for another reason, such as a missing import, is **inconclusiv
 | [`docs/architecture.md`](docs/architecture.md) | The design and how Meko is used |
 | [`docs/submission.md`](docs/submission.md) | ContextCon Challenge 1 submission and evidence |
 | [`docs/video-script.md`](docs/video-script.md) | Recording checklist, timed narration and live Claude prompt |
-| [`docs/site`](docs/site), [`docs/slides.pdf`](docs/slides.pdf) | The demo page and slides. Open the HTML files in a browser |
+| [`docs/site`](docs/site), [`docs/slides.pdf`](docs/slides.pdf) | The [demo page](https://loktrishal-05.github.io/proofmemory/) and slides |
 
 `node benchmark/run.ts --report` rebuilds the summary from the saved runs, and `node docs/build.ts` rebuilds the page and slides. Neither calls an agent. Without `--report`, the benchmark spends Claude and Codex usage.
 

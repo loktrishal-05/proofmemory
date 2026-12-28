@@ -23,6 +23,10 @@
       ]
     }
   },
+  "rejectedClaimCheck": {
+    "note": "PM-c5fa2f38619dd5d4 was rejected by the gate. Listing the project datapack memories on 2026-12-28 found two promoted memories, one for each shared receipt, and one private memory about a branch review. None holds the rejected claim.",
+    "promotedReceipts": ["PM-573ada7cc5c867e5", "PM-8906035620947ef7"]
+  },
   "tokenUsageSent": {
     "note": "Meko answered recorded: true. These two rows were not read back.",
     "rows": [
