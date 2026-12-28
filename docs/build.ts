@@ -134,7 +134,7 @@ const limits = [
   'The gate runs code with restricted file access, but the network is open. Use it with repositories and agents you trust.',
   'Only projects that use node:test work today.',
   firstShares,
-  'Codex had no Meko sign-in when it was recorded, so it received a saved Meko answer. Claude searched Meko itself.',
+  'Both agents searched Meko themselves in the saved sessions. The existing endpoints already followed the rules, so an agent could also have copied them.',
 ];
 
 const hasRound2 = runs.some(run => run.round === 2);

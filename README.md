@@ -12,7 +12,7 @@ Entry for ContextCon (HackerEarth x YugabyteDB), Challenge 1: "One Memory, Every
 | Hosted Meko, through an agent's sign-in | Working: datapack, uploaded standards, promoted decisions, search, traces, artifacts and token usage |
 | Hosted Meko, through an API key (`share`, `standards`, `doctor`) | Built to the live tool answers, but tested only against a stand-in server |
 | Codex to Claude Code | Shown. Claude searched Meko itself and followed the rule that Codex proved |
-| Claude Code to Codex | Shown, with a gap: Codex was not signed in to Meko, so it got a saved Meko answer |
+| Claude Code to Codex | Shown. Codex searched Meko itself and followed the rule that Claude Code proved |
 | [Benchmark](results/benchmark/summary.md) | Bad claims reached the agent in 5 of 8 tasks with ordinary Meko, 2 of 8 with the gate alone and 0 of 8 with ProofMemory. |
 
 **Round 1 is complete.** 144 of 144 runs finished.
@@ -64,7 +64,7 @@ The demo uses a temporary repository. It accepts one decision, rejects seven bad
 
 Create an account and a datapack at https://cloud.mekodata.ai. Then use one of these ways, or both.
 
-**With the agents' own sign-in, no key.** Start `claude` and `codex` in this folder, approve the project, and sign in with `claude mcp login meko` and `codex mcp login meko`. Tell the agent your datapack id. It searches Meko and passes the answer to `recall_decisions`, which tests each rule again. Read the receipt and test with `share ID`. If you approve, ask your agent to add and promote the printed text, then record it with `share ID --yes --memory-id MEMORY_ID`.
+**With the agents' own sign-in, no key.** Start `claude` and `codex` in this folder, approve the project, and sign in with `claude mcp login meko` and `codex mcp login meko`. If Codex says there is no server named `meko`, it does not trust this folder yet. Add `-c mcp_servers.meko.url=https://mcp.mekodata.ai/mcp` to the login command. Tell the agent your datapack id. It searches Meko and passes the answer to `recall_decisions`, which tests each rule again. Read the receipt and test with `share ID`. If you approve, ask your agent to add and promote the printed text, then record it with `share ID --yes --memory-id MEMORY_ID`.
 
 **With an API key.** Copy `.env.example` to `.env` and fill in the key and datapack id. Run `node src/cli.ts doctor`, which compares the server's current tools with what ProofMemory sends. Then `share`, `standards` and `recall --query` call Meko directly.
 
