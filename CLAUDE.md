@@ -30,6 +30,10 @@ Follow `AGENTS.md`. It holds the memory rules for every coding agent.
 - Project datapack: `9d500457-0b1d-455b-9e5f-710379cf660d`. The two benchmark datapacks hold wrong claims on purpose. Never recall from them for real work.
 - Claude Code is signed in. Codex is not: its sign-in timed out on 28 Dec 2026.
 
+## Benchmark
+- Round 1 is complete: 144 of 144 runs. Round 2 is partial and has no finished Codex runs, so draw no conclusion from it.
+- ProofMemory showed no gain in rule-following over ordinary Meko in round 1. Always say so next to the bad-claim result.
+
 ## Next step
 1. The user reads `PM-573ada7cc5c867e5` and `PM-8906035620947ef7`, which were shared before a person had read them. Revoke any that they do not accept.
 2. The user runs `codex mcp login meko` and approves it. Then repeat the Claude to Codex session with Codex searching Meko itself, and save it in `results/transfer`.
