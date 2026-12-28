@@ -6,7 +6,7 @@ Claude Code and Codex share decisions through Meko, and ProofMemory reruns each 
 
 **Video** [PASTE VIDEO LINK HERE]
 
-**Demo** [PASTE DEMO LINK HERE]
+**Demo** https://loktrishal-05.github.io/proofmemory/
 
 [Repository](https://github.com/loktrishal-05/proofmemory) · [Slides (PDF)](https://github.com/loktrishal-05/proofmemory/blob/main/docs/slides.pdf)
 
