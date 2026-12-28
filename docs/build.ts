@@ -97,7 +97,7 @@ th,td{text-align:left;padding:.6rem .9rem .6rem 0;border-bottom:1px solid var(--
 .bar{display:grid;grid-template-columns:11.5rem 1fr 6rem;gap:1rem;align-items:center}
 .bar i{background:var(--wash);height:1.4rem}
 .bar b{display:block;height:100%;background:var(--fill)}
-.bar strong{font-variant-numeric:tabular-nums}
+.bar strong{font-variant-numeric:tabular-nums;white-space:nowrap}
 .stamp{text-transform:uppercase;font-size:.85rem;border:2px solid;padding:.1rem .5rem;color:var(--good)}
 .bad .stamp{color:var(--bad)}
 .mark{font-size:.85rem;color:var(--good)}
@@ -180,11 +180,11 @@ ${hasRound2 ? `<h3>${progress(2)}</h3><p>Most of the code still has the old styl
 const shared = ledger.filter(item => item.status === 'shared').at(-1)!;
 const rejected = ledger.find(item => item.status === 'rejected')!;
 const slides: [string, string][] = [
-  ['Shared memory can be confidently wrong', `<p>We stored an old and a new version of two team rules in Meko and searched for each. The outdated rule came first both times.</p><p>A memory store ranks by relevance. It cannot know which claim is still true.</p>`],
+  ['Shared memory can be confidently wrong', `<p><strong>ProofMemory</strong> lets Claude Code and Codex share one Meko memory, and only decisions proven by a test get in.</p><p>We stored an old and a new version of two team rules in Meko and searched for each. The outdated rule came first both times.</p><p>A memory store ranks by relevance. It cannot know which claim is still true.</p>`],
   ['Memory tools store claims', `<p>An agent says "we always do X", and every other agent reads it. Nothing runs to check it on the way in, or again after the code changes.</p><p>ProofMemory stores the claim together with the test that proved it.</p>`],
   ['Meko finds the rule. The test decides.', `<table><tbody><tr><th scope="row">Agents</th><td>Claude Code and Codex submit decisions and recall rules</td></tr><tr><th scope="row">Gate</th><td>Runs the test without and with the change</td></tr><tr><th scope="row">Ledger</th><td>Keeps every verdict, including rejections</td></tr><tr><th scope="row">Person</th><td>Should read the receipt and test before sharing</td></tr><tr><th scope="row">Meko</th><td>Datapack, standards, collective memory, search, traces, artifacts</td></tr></tbody></table><p>${firstShares}</p>`],
   ['The gate rejected a patch that changed only tests', `${receiptCard({ ...rejected, receipt: { ...rejected.receipt, tests: [] } })}<p>We asked Codex to submit this as a test. It stays in the ledger with its reason, and it was never sent to Meko.</p>`],
-  ['The receipt carries its own test', `${receiptCard({ ...shared, receipt: { ...shared.receipt, tests: [] } })}<p>Claude found this rule through Meko in a new session and followed it.</p>`],
+  ['The receipt carries its own test', `${receiptCard({ ...shared, receipt: { ...shared.receipt, tests: [] } })}<p>Claude found this rule through Meko in a new session and followed it. Codex did the same with a rule that Claude proved.</p>`],
   ['What we measured', `<p>${exposure}</p><p>${progress(1)} The bars show how often agents followed the rule.</p>${bars(1)}${comparison}`],
   ...(hasRound2 ? [['Round 2 with more old code', `<p>${progress(2)}</p><p>We designed this round after seeing round 1. The bars show how often agents followed the rule in finished runs.</p>${bars(2)}${round2Caution}`] as [string, string]] : []),
   ['What production needs', `<ul><li>A container without network access for each test run</li><li>Receipts signed with a key that agents cannot read</li><li>Other test runners, not only node:test</li><li>Branch review as a required check in CI</li></ul>`],
@@ -200,7 +200,7 @@ section>p,section>ul{max-width:52ch;margin:0}
 .receipt header{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 .receipt h3{margin:.6rem 0}.receipt p{margin:0}
 dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem 1.2rem;margin:.8rem 0 0}dt{color:var(--soft)}dd{margin:0}
-@media print{@page{size:13.33in 7.5in;margin:0}section{min-height:0;height:7.5in;break-after:page;border:0;padding:.6in .9in}body{font-size:20pt}h1{font-size:40pt}*{print-color-adjust:exact}}
+@media print{@page{size:13.33in 7.5in;margin:0}section{min-height:0;height:7.5in;break-after:page;border:0;padding:.6in .9in}body{font-size:20pt}h1{font-size:40pt;max-width:none}section>p,section>ul{max-width:none}.bars{margin:0}.bar{grid-template-columns:17rem 1fr 7rem}*{print-color-adjust:exact}}
 `;
 const deck = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ProofMemory slides</title>
