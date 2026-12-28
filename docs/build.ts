@@ -127,7 +127,7 @@ summary{cursor:pointer;min-height:2rem}
 footer{padding-block:2rem 4rem;color:var(--soft)}
 `;
 
-const firstShares = 'Claude Code promoted the first two shared receipts before the owner read them.';
+const firstShares = 'Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026.';
 const limits = [
   'Hostile tests can fake their own output. A person must read the test before sharing.',
   'ProofMemory does not verify that standards text supplied by an agent came from Meko.',

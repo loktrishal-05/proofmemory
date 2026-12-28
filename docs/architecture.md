@@ -51,7 +51,7 @@ sequenceDiagram
   P-->>H: broken receipts, or none
 ```
 
-In the [saved sessions](../results/transfer), Claude Code promoted the first two shared receipts before the owner read them. The gate rejected another receipt because its patch changed only tests.
+In the [saved sessions](../results/transfer), Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026. The gate rejected another receipt because its patch changed only tests.
 
 ## How Meko is used
 

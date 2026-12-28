@@ -22,7 +22,7 @@ We measured no gain in rule-following over ordinary Meko in round 1.
 The gate alone was a check of which claims reached the prompt, without a re-test at recall.
 [Round 2](results/benchmark/summary.md) is still partial, with no finished Codex runs, so we draw no conclusion from it.
 
-In the [saved sessions](results/transfer/README.md), Claude Code promoted the first two shared receipts before the owner read them. The gate rejected a third because its patch changed only tests.
+In the [saved sessions](results/transfer/README.md), Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026. The gate rejected a third because its patch changed only tests.
 [`docs/architecture.md`](docs/architecture.md) explains the intended flow.
 
 ## The idea

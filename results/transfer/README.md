@@ -14,7 +14,8 @@ Recorded on 28 December 2026 (IST). Each session was new and headless. Paths and
 ## What these files do not show
 
 - Codex was not signed in to Meko in session 1, so it received a saved answer from a search that Claude Code ran. It was signed in for session 4, where it could only open a conversation and search.
-- Claude Code promoted both decisions in Meko on the owner's general instruction. The owner had not read the receipts first, as the normal flow requires. The two `shared` ledger records say `confirmedBy: "person"`, which is wrong. The ledger is append-only, so they stay, and newer records say `reported`.
+- Claude Code promoted both decisions in Meko on the owner's general instruction. The owner had not read the receipts first, as the normal flow requires. The two `shared` ledger records say `confirmedBy: "person"`, which is wrong. The ledger is append-only, so they stay, and newer records say `reported`. The owner reviewed and accepted both on 28 December 2026.
+- The test of `PM-573ada7cc5c867e5` checks `error.code` when the id is missing. It does not check `message` or other errors.
 - The rejected claim was requested on purpose, to test the gate.
 - The existing endpoints already followed the rules, so an agent could also have copied them. The benchmark compares runs with and without memory.
 - Three tries are not included: one Codex session that stopped because its tool calls had no approval, and two one-file checks of the Codex sandbox.

@@ -29,13 +29,13 @@ Follow `AGENTS.md`. It holds the memory rules for every coding agent.
 ## Meko
 - Project datapack: `9d500457-0b1d-455b-9e5f-710379cf660d`. The two benchmark datapacks hold wrong claims on purpose. Never recall from them for real work.
 - Claude Code and Codex (the main `codex` account) are both signed in, since 28 Dec 2026.
+- The user accepted `PM-573ada7cc5c867e5` and `PM-8906035620947ef7` on 28 Dec 2026. Both had been shared before a person read them.
 
 ## Benchmark
 - Round 1 is complete: 144 of 144 runs. Round 2 is partial and has no finished Codex runs, so draw no conclusion from it.
 - ProofMemory showed no gain in rule-following over ordinary Meko in round 1. Always say so next to the bad-claim result.
 
 ## Next step
-1. The user reads `PM-573ada7cc5c867e5` and `PM-8906035620947ef7`, which were shared before a person had read them. Revoke any that they do not accept.
-2. Optional: put `MEKO_API_KEY` and `MEKO_DATAPACK_ID` in `.env` and run `node src/cli.ts doctor`, to test the API-key path on hosted Meko.
-3. The user records the video (`docs/video-script.md`), then decides on making the repository public and publishing `docs/site`.
-4. Ask before running the benchmark again: it spends Claude and Codex usage.
+1. Optional: put `MEKO_API_KEY` and `MEKO_DATAPACK_ID` in `.env` and run `node src/cli.ts doctor`, to test the API-key path on hosted Meko.
+2. The user records the video (`docs/video-script.md`), then decides on making the repository public and publishing `docs/site`.
+3. Ask before running the benchmark again: it spends Claude and Codex usage.
