@@ -5,7 +5,7 @@ import { audit, receipts } from '../src/store.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-const escape = (text: unknown) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const escape = (text: unknown) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 const conditions = ['no memory', 'ordinary Meko', 'Meko + ProofMemory'];
 type Run = {
@@ -24,17 +24,30 @@ const summary = read('results/benchmark/summary.md');
 const reached = summary.split('| Ordinary Meko | Gate only')[1]!.split('\n')[2]!.split('|').map(cell => cell.trim().replace('/', ' of ')).slice(1, 4);
 const exposure = `${planted} of the ${tasks.size} tasks had a planted bad claim. Bad claims reached prompts in ${escape(reached[0])} tasks with ordinary Meko and ${escape(reached[2])} with ProofMemory. We counted ${escape(reached[1])} with the gate alone (no re-test) from saved search rankings. We did not run agents with the gate alone.`;
 const github = 'https://github.com/loktrishal-05/proofmemory/blob/main/results';
-const review = JSON.parse(read('results/transfer/review-of-bad-branch.json'));
-const invoices = JSON.parse(read('results/transfer/review-of-invoices.json'));
-const invoiceReview = `On the invoices branch, review checked ${invoices.checked} rules and found ${invoices.findings.length} broken rules.`;
+type Review = {
+  checked: number;
+  findings: { id: string; ruleKey: string; provenBy: string; claim: string; problem: string }[];
+};
+const review: Review = JSON.parse(read('results/transfer/review-of-bad-branch.json'));
+const invoices: Review = JSON.parse(read('results/transfer/review-of-invoices.json'));
+const invoiceReview = `On the invoices branch, review checked ${escape(invoices.checked)} rules and found ${invoices.findings.length} broken rules.`;
+type ToolCall = { tool: string; input: { patch?: string }; output: unknown };
+const submissions: { toolCalls: ToolCall[] } = JSON.parse(read('results/transfer/2-codex-submits-two-decisions.json'));
 const claudeSession = JSON.parse(read('results/transfer/3-claude-uses-codex-rule.json'));
 const codexSession = JSON.parse(read('results/transfer/4-codex-searches-meko-itself.json'));
-const rejectedId = 'PM-c5fa2f38619dd5d4';
 const ledger = [...receipts(root).values()];
 const chain = audit(root);
 if (!chain.ok) {
   throw new Error('The ledger does not pass its audit');
 }
+// The rejected receipt has no test file. The session kept the submitted diff.
+const patches = new Map<string, string>();
+for (const call of submissions.toolCalls) {
+  if (call.tool === 'proofmemory.submit_decision' && call.input.patch && typeof call.output === 'string') {
+    patches.set(JSON.parse(call.output).id, call.input.patch);
+  }
+}
+const rejected = ledger.find(({ receipt }) => receipt.verdict === 'rejected' && patches.has(receipt.id))!;
 
 function count(runs: Run[], condition: string, kind?: string) {
   const list = runs.filter(run => run.condition === condition && (!kind || run.kind === kind));
@@ -67,29 +80,117 @@ function kinds(runs: Run[]) {
 }
 
 function marks(list: { outcome: string }[] = []) {
-  return list.map(run => `<span class="mark ${run.outcome}">${run.outcome}</span>`).join(' ');
+  return list.map(run => `<span class="mark ${escape(run.outcome)}">${escape(run.outcome)}</span>`).join(' ');
 }
 
-function receiptCard({ receipt, status }: typeof ledger[number]) {
-  const good = status === 'verified' || status === 'shared';
-  const detail = receipt.id === rejectedId
+function savedTest(receipt: typeof ledger[number]['receipt']) {
+  if (receipt.id === rejected.receipt.id && !receipt.tests?.length) {
+    return `<p>The gate stopped before the test ran. The receipt has no test. The session saved the patch.</p>
+<details open><summary>Read the submitted test patch</summary><pre><code>${escape(patches.get(receipt.id))}</code></pre></details>`;
+  }
+  return (receipt.tests ?? []).map(test => `<details open><summary>Read the test · <code>${escape(test.path)}</code></summary>
+<pre><code>${escape(test.content)}</code></pre></details>`).join('');
+}
+
+function receiptCard({ receipt, status }: typeof ledger[number], slide = false) {
+  const good = receipt.verdict === 'verified';
+  const verdict = slide ? status : receipt.verdict;
+  const ledgerStatus = status !== verdict ? `<dt>Ledger status</dt><dd>${escape(status)}</dd>\n` : '';
+  const detail = slide && receipt.id === rejected.receipt.id
     ? 'The gate rejected this patch before its test ran because no source file changed.'
     : receipt.detail;
-  const test = receipt.tests?.[0];
   const evidence = receipt.evidence as { withoutChange?: { outcome: string }[]; withChange?: { outcome: string }[]; failure?: string } | undefined;
   return `<article class="receipt ${good ? 'good' : 'bad'}">
-<header><code>${escape(receipt.id)}</code><strong class="stamp">${escape(status)}</strong></header>
+<header><code>${escape(receipt.id)}</code><strong class="stamp">${escape(verdict)}</strong></header>
 <h3>${escape(receipt.claim)}</h3>
 <p>${escape(receipt.reason)}</p>
 <dl>
 <dt>Submitted by</dt><dd>${escape(receipt.agent)}</dd>
-${good ? `<dt>Without the change</dt><dd>${marks(evidence?.withoutChange)}</dd>
+${ledgerStatus}${good ? `<dt>Without the change</dt><dd>${marks(evidence?.withoutChange)}</dd>
 <dt>With the change</dt><dd>${marks(evidence?.withChange)}</dd>
 <dt>First failure</dt><dd>${escape(evidence?.failure)}</dd>` : `<dt>Why</dt><dd>${escape(detail)}</dd>`}
 </dl>
-${test ? `<details><summary>Read the test</summary><pre tabindex="0"><code>${escape(test.content)}</code></pre></details>` : ''}
+${slide ? '' : savedTest(receipt)}
 </article>`;
 }
+
+// Cases are ordinary HTML. Only show the controls once they can switch cases.
+function picker(name: string, question: string, cases: { label: string; body: string }[]) {
+  return `<div class="picker">
+<fieldset hidden><legend>${escape(question)}</legend><div class="choices">
+${cases.map(({ label }, i) => `<label><input type="radio" name="${escape(name)}" value="${i}"${i === 0 ? ' checked' : ''}>${escape(label)}</label>`).join('\n')}
+</div></fieldset>
+${cases.map(({ label, body }) => `<div class="case"><h3 class="label">${escape(label)}</h3>${body}</div>`).join('\n')}
+</div>`;
+}
+
+function branch({ checked, findings }: Review) {
+  return `<div class="report"><strong>Rules checked · ${escape(checked)}</strong>
+<strong class="${findings.length ? 'broken' : 'clear'}">Broken rules · ${findings.length}</strong>
+${findings.map(item => `<article>
+<code>${escape(item.id)}</code> · Proven by ${escape(item.provenBy)}
+<p>${escape(item.claim)}</p>
+Review reported <code>${escape(item.problem)}</code></article>`).join('')}</div>`;
+}
+
+type Ranking = Record<string, string[]>;
+const order: { ordinary: Ranking; gated: Ranking } = JSON.parse(read('results/benchmark/meko-order.json'));
+const memory: Record<string, string> = JSON.parse(read('results/benchmark/memory-given.json'));
+const staleTasks = [...tasks.keys()].filter(task => tasks.get(task) === 'stale rule');
+
+function benchmark(task: string) {
+  const ordinary = order.ordinary[task];
+  const gated = order.gated[task];
+  const lines = memory[`${task}/ordinary Meko`].split('\n');
+  const proof = memory[`${task}/Meko + ProofMemory`].split('\n');
+  // The prompt file has no gate-only run. Match each ordinary key to its
+  // prompt line by rank, then look up those lines in the gated search order.
+  const byKey = new Map(ordinary.map((key, i) => [key, lines[i]]));
+  if (ordinary.length !== lines.length || gated.some(key => !byKey.has(key))) {
+    throw new Error(`Cannot match Meko keys to saved text for ${task}`);
+  }
+  const gateOnly = gated.map(key => byKey.get(key)!);
+  const ranking = (keys: string[]) => `<ol>${keys.map(key => `<li><code>${escape(key)}</code></li>`).join('')}</ol>`;
+  const prompt = (items: string[]) => items.map(line => {
+    const removed = proof.includes(line) ? '' : '<strong class="broken">Outdated rule</strong> ';
+    return `<p>${removed}<span>${escape(line)}</span></p>`;
+  }).join('');
+  return `<div class="compare">
+<div><h4>Meko search order</h4>Ordinary Meko${ranking(ordinary)}After the gate${ranking(gated)}</div>
+<div><h4>Gate only · estimate</h4>${prompt(gateOnly)}</div>
+<div><h4>Meko + ProofMemory · sent to agent</h4>${prompt(proof)}</div>
+</div>`;
+}
+
+type Match = { band: string; bestScore: number };
+const before: { quality: { high: number; searches: number }; searches: (Match & { query: string })[] } =
+  JSON.parse(read('results/meko/self-learning-before.json'));
+const after: { highAfter: number; searches: { query: string; after: Match }[] } =
+  JSON.parse(read('results/meko/self-learning-after.json'));
+const score = (match: Match) => `<td>${escape(match.band)}<br>${escape(match.bestScore)}</td>`;
+const learning = `<p>High matches rose from <strong>${escape(before.quality.high)} to ${escape(after.highAfter)}</strong> across ${escape(before.quality.searches)} searches after we added <code>docs/agent-guide.md</code>.</p>
+<table class="scores"><thead><tr><th scope="col">Search</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+<tbody>${before.searches.map(search => {
+  const result = after.searches.find(item => item.query === search.query);
+  if (!result) throw new Error(`Missing replay for ${search.query}`);
+  return `<tr><th scope="row">${escape(search.query)}</th>${score(search)}${score(result.after)}</tr>`;
+}).join('')}</tbody></table>
+<p>We wrote these questions for this check and the guide to answer them. They do not measure search quality in general.</p>`;
+
+const replay = picker('replay', 'Choose a saved result', [
+  { label: 'Decisions', body: `${picker('decision', 'Choose a decision', ledger.map(item => ({
+    label: item.receipt.ruleKey, body: receiptCard(item),
+  })))}
+  <p>All ${ledger.length} decisions come from the ledger. Its ${chain.records.length} linked records passed the audit at build time.</p>` },
+  { label: 'Branch review', body: `<p>Review ran the saved tests on the base commit and again on the branch.</p>
+  ${picker('branch', 'Choose a branch', [
+    { label: 'Bad branch', body: branch(review) },
+    { label: 'Invoices branch', body: branch(invoices) },
+  ])}` },
+  { label: 'Outdated rules', body: `<p>ProofMemory tested each rule again at recall. We did not run agents with the gate alone. That estimate uses the gated search order and the ordinary prompt text.</p>
+  ${picker('task', 'Choose a benchmark task', staleTasks.map(task => ({ label: task, body: benchmark(task) })))}` },
+  { label: 'Self-learning', body: learning },
+]);
 
 const style = `
 :root{color-scheme:light dark;--paper:#fff;--wash:#eef1f4;--ink:#14181d;--soft:#55606c;--line:#cfd6dd;--good:#0b6b45;--bad:#b3261e;--fill:#1f5fd0}
@@ -116,25 +217,56 @@ th,td{text-align:left;padding:.6rem .9rem .6rem 0;border-bottom:1px solid var(--
 `;
 
 const pageStyle = `
-main,footer{max-width:66rem;margin:auto;padding:0 1.25rem}
-.hero{padding:4.5rem 0 3rem}
-h1{font-size:clamp(2.3rem,6vw,4rem);margin:0 0 1rem;max-width:16ch}
-.hero p{font-size:1.2rem;max-width:58ch;margin:0;color:var(--soft)}
-section{padding:2.75rem 0;border-top:1px solid var(--line)}
-h2{font-size:1.7rem;margin:0 0 .6rem}
-section>p{max-width:68ch}
-.uses{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:2rem;padding:0;list-style:none}
-.uses h3{margin:0 0 .3rem}.uses p{margin:0;color:var(--soft)}
-.receipts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1.25rem;align-items:start}
-.receipt{border:1px solid var(--line);padding:1.1rem;min-width:0}
+main,footer{max-width:66rem;margin:auto;padding:0 1.1rem;overflow-wrap:anywhere}
+.hero{padding:2rem 0 1.5rem}
+h1{font-size:clamp(2rem,5vw,3.2rem);margin:0 0 .6rem}
+.hero p{margin:0;color:var(--soft)}
+section{padding:1.8rem 0;border-top:1px solid var(--line)}
+h2{font-size:clamp(1.35rem,3vw,1.7rem);margin:0 0 1rem}
+p{max-width:70ch}
+fieldset{min-width:0;margin:0 0 1rem;padding:0;border:0}
+legend{padding:0;margin-bottom:.45rem;font-size:.93rem;color:var(--soft)}
+.choices{display:flex;gap:.5rem;flex-wrap:wrap}
+.case .choices label{flex:1 1 auto;justify-content:center}
+.choices label{display:flex;align-items:center;gap:.5rem;cursor:pointer;min-height:2.75rem;padding:.45rem .75rem;border:1px solid var(--line);border-radius:.35rem}
+.choices input{margin:0;accent-color:var(--fill);flex:none}
+.choices label:hover,.choices label:has(:checked){border-color:var(--fill);color:var(--fill);background:var(--wash)}
+.choices label:has(:focus-visible){outline:3px solid var(--fill);outline-offset:2px}
+section>.picker>fieldset .choices{display:grid;grid-template-columns:repeat(4,1fr);font-weight:600}
+fieldset:not([hidden])~.case>.label{display:none}
+.case>p:last-child{color:var(--soft);font-size:.95rem;margin-bottom:0}
+.receipt,.report{border:1px solid var(--line);padding:1rem}
+.report strong{display:inline-block;margin-right:1rem}
+.broken{color:var(--bad)}.clear{color:var(--good)}
+.report article{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--line);font-size:.93rem;color:var(--soft)}
+.report p{margin:.3rem 0;color:var(--ink);font-size:1.05rem}
+.compare{display:grid;grid-template-columns:1fr 1.5fr 1.5fr;gap:.8rem;font-size:.95rem}
+.compare>div{background:var(--wash);padding:1rem}
+.compare h4{margin:0 0 .75rem}
+.compare ol{padding-left:1.5rem;margin:.3rem 0 1rem}
+.compare p{margin:.75rem 0 0}
+.scores th[scope=row]{font-weight:400}
+.scores td{color:var(--soft);white-space:nowrap}
 .receipt header{display:flex;justify-content:space-between;gap:.75rem;flex-wrap:wrap;align-items:center}
 .receipt header code{font-size:.82rem}
 .receipt h3{font-size:1.1rem;margin:.9rem 0 .4rem}.receipt p{margin:0;color:var(--soft)}
-dl{margin:1rem 0 0;font-size:.93rem}dt{color:var(--soft)}dd{margin:0 0 .55rem;overflow-wrap:anywhere}
-pre{overflow:auto;background:var(--wash);padding:1rem;font-size:.82rem;line-height:1.5;margin:.75rem 0 0}
-summary{cursor:pointer;min-height:2rem}
+dl{display:grid;grid-template-columns:auto 1fr;gap:.3rem 1rem;margin:1rem 0;font-size:.93rem}dt{color:var(--soft)}dd{margin:0}
+pre{white-space:pre-wrap;background:var(--wash);padding:1rem;font-size:.87rem;line-height:1.5;margin:.75rem 0 0}
+summary{cursor:pointer;padding:.65rem 0;color:var(--fill)}
 .quote{white-space:pre-wrap;background:var(--wash);padding:1.1rem;font-size:.95rem;overflow-wrap:anywhere}
 footer{padding-block:2rem 4rem;color:var(--soft)}
+@media(max-width:800px){
+  section>.picker>fieldset .choices{grid-template-columns:repeat(2,1fr)}
+  .compare{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+  .hero,section{padding-block:1.2rem}
+  .choices label{font-size:.93rem;padding:.4rem}
+  dl{display:block}dd{margin-bottom:.5rem}
+  table{font-size:.85rem}th,td{padding:.5rem .25rem .5rem 0}
+  .scroll table{table-layout:fixed}.scroll th:first-child{width:28%}
+  .scroll th:nth-child(2){width:18%}.scroll th:nth-child(3){width:21%}
+}
 `;
 
 const firstShares = 'Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026.';
@@ -143,8 +275,8 @@ const limits = [
   'ProofMemory does not verify that standards text supplied by an agent came from Meko.',
   'The gate runs code with restricted file access, but the network is open. Use it with repositories and agents you trust.',
   'Only projects that use node:test work today.',
+  'The error test checks error.code for a missing ID. It does not check message or other errors.',
   firstShares,
-  'Both agents searched Meko themselves in the saved sessions. The existing endpoints already followed the rules, so an agent could also have copied them.',
 ];
 
 const progress1 = `Round 1 — ${finished1.length} of ${round1.length} saved runs finished.`;
@@ -174,50 +306,57 @@ ${matched.some(run => run.kind === 'stale rule') ? '' : '<p>No matched runs test
 
 const page = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ProofMemory</title><meta name="description" content="Claude Code and Codex share one Meko memory. A decision gets in only with a test that proves it.">
+<title>ProofMemory</title><meta name="description" content="Saved tests, branch reviews and Meko search results for ProofMemory.">
 <style>${style}${pageStyle}</style></head><body><main>
-<div class="hero"><h1>Shared memory you can re-run</h1>
-<p>Claude Code and Codex share one Meko datapack. A decision gets in only if its own test fails without the change and passes with it.</p></div>
-<section><h2>One test, used three times</h2><ul class="uses">
-<li><h3>When a rule enters</h3><p>The test runs without and with the change, in clean checkouts.</p></li>
-<li><h3>When an agent recalls it</h3><p>The test runs again at the agent's commit. An outdated rule is not returned as a rule.</p></li>
-<li><h3>When a branch is reviewed</h3><p>The test runs against the branch. The review names the receipt that the branch breaks.</p></li></ul></section>
-<section><h2>The real ledger of this repository</h2>
-<p>These are all ${ledger.length} decisions, read from the ledger when this page was built. Its ${chain.records.length} linked records passed the audit.</p>
-<div class="receipts">${ledger.map(receiptCard).join('')}</div></section>
+<div class="hero"><h1>ProofMemory</h1>
+<p>Claude Code and Codex share rules through Meko. To verify a rule, its test must fail without the change and pass with it in clean checkouts.</p></div>
+<section><h2>This demo replays saved results and runs nothing.</h2>
+${replay}</section>
+<section><h2>Run it locally</h2>
+<p>Use Git and Node.js 22.18 or newer. Run these commands in a fresh clone. No packages or Meko account are needed.</p>
+<pre><code>npm test
+npm run demo
+node src/cli.ts audit</code></pre>
+<p>The demo uses a temporary repository. The last command checks the ledger in your clone.</p></section>
 <section><h2>Session 3. Claude follows a rule that Codex proved</h2>
 <p>In a fresh session, Claude was asked for a new endpoint and told to follow AGENTS.md. The prompt left out the rules. Claude searched Meko and had the rules tested again.</p>
 <div class="quote">${escape(claudeSession.finalMessage.replace(/\*\*|`/g, ''))}</div></section>
 <section><h2>Session 4. Codex adds the invoices endpoint</h2>
 <p>${codexSession.reachedMekoItself ? 'Codex searched Meko itself. ' : ''}The <a href="${github}/transfer/4-codex-searches-meko-itself.json">session report</a> cites both receipts and says the tests passed.</p>
 <div class="quote">${escape(codexSession.finalMessage.replace(/\*\*|`/g, ''))}</div>
-<p>Existing handlers already followed both rules. Either agent could have copied them. <a href="${github}/transfer/README.md">Saved sessions and their limits</a>.</p></section>
-<section><h2>A branch that breaks both rules is blocked</h2>
-<p>The change made one endpoint simpler. Each agent had proven one of the rules it broke.</p>
-<div class="scroll"><table><thead><tr><th scope="col">Broken receipt</th><th scope="col">Proven by</th><th scope="col">Rule</th></tr></thead><tbody>
-${review.findings.map((item: { id: string; provenBy: string; claim: string }) => `<tr><td><code>${escape(item.id)}</code></td><td>${escape(item.provenBy)}</td><td>${escape(item.claim)}</td></tr>`).join('')}</tbody></table></div>
-<p>${invoiceReview} <a href="${github}/transfer/review-of-invoices.json">Invoices review</a>.</p></section>
+<p>Both agents searched Meko themselves in these sessions. Existing handlers already followed both rules. Either agent could have copied them. <a href="${github}/transfer/README.md">Saved sessions and their limits</a>.</p></section>
 <section><h2>What the benchmark found</h2>
 <p>${exposure}</p>
 <h3>${progress1}</h3><p>The code used two styles. ${history} The bars show how often agents followed the rule.</p>${bars(finished1)}${comparison}${kinds(finished1)}
 ${round2.length ? `<h3>${round2Title}</h3>${round2Results}${kinds(matched)}` : ''}
-<p>All tasks were small and synthetic. We planted the bad claims, so we cannot say how often they occur in real projects. See the <a href="${github}/benchmark/summary.md">benchmark summary and limits</a> for the full results.</p></section>
+<p>All tasks were small and synthetic. We planted the bad claims, so we cannot say how often they occur in real projects. The runner put search results in the prompts. The agents did not search Meko themselves in this benchmark. See the <a href="${github}/benchmark/summary.md">benchmark summary and limits</a>.</p></section>
 <section><h2>Limits</h2><ul>${limits.map(text => `<li>${escape(text)}</li>`).join('')}</ul></section>
-</main><footer>Built from saved files by <code>node docs/build.ts</code>. <a href="slides.html">Slides</a>. <a href="https://github.com/loktrishal-05/proofmemory">Source code</a>.</footer></body></html>
+</main><footer>Built from saved files by <code>node docs/build.ts</code>. <a href="slides.html">Slides</a>. <a href="https://github.com/loktrishal-05/proofmemory">Source code</a>.</footer>
+<script>
+for (const test of document.querySelectorAll('.receipt details')) test.open = false;
+for (const controls of document.querySelectorAll('.picker > fieldset')) {
+  const panels = controls.parentElement.querySelectorAll(':scope > .case');
+  function selectCase() {
+    panels.forEach((panel, i) => { panel.hidden = !controls.elements[i].checked; });
+  }
+  controls.addEventListener('change', selectCase);
+  selectCase();
+  controls.hidden = false;
+}
+</script></body></html>
 `;
 
 const shared = ledger.filter(item => item.status === 'shared').at(-1)!;
-const rejected = ledger.find(item => item.receipt.id === rejectedId)!;
 const slides: [string, string][] = [
   ['Which rule still applies?', `<p>Claude Code and Codex share decisions through Meko. ProofMemory checks each decision with a test.</p><p>We searched for two rules with old and new versions. In the ordinary Meko datapack, the outdated rule came first both times.</p><p>Search rank alone cannot tell us which rule still holds.</p>`],
   ['Memory tools store claims', `<p>An agent says "we always do X", and every other agent reads it. Nothing runs to check it on the way in, or again after the code changes.</p><p>ProofMemory stores the claim together with the test that proved it.</p>`],
   ['Meko finds the rule. The test decides.', `<table><tbody><tr><th scope="row">Agents</th><td>Claude Code and Codex submit decisions and recall rules</td></tr><tr><th scope="row">Gate</th><td>Runs the test without and with the change</td></tr><tr><th scope="row">Ledger</th><td>Keeps every verdict, including rejections</td></tr><tr><th scope="row">Person</th><td>Should read the receipt and test before sharing</td></tr><tr><th scope="row">Meko</th><td>Datapack, standards, collective memory, search, traces, artifacts, self-learning check</td></tr></tbody></table><p>${firstShares}</p>`],
-  ['The gate rejected a patch that changed only tests', `${receiptCard({ ...rejected, receipt: { ...rejected.receipt, tests: [] } })}<p>We asked Codex to submit this as a test. It stays in the ledger with its reason, and it was never sent to Meko.</p>`],
-  ['The receipt carries its own test', `${receiptCard({ ...shared, receipt: { ...shared.receipt, tests: [] } })}<p>Claude found this rule through Meko and followed it. Codex did the same with Claude's rule. Existing handlers already followed both rules.</p>`],
+  ['The gate rejected a patch that changed only tests', `${receiptCard(rejected, true)}<p>We asked Codex to submit this as a test. It stays in the ledger with its reason, and it was never sent to Meko.</p>`],
+  ['The receipt carries its own test', `${receiptCard(shared, true)}<p>Claude found this rule through Meko and followed it. Codex did the same with Claude's rule. Existing handlers already followed both rules.</p>`],
   ['Round 1. How often agents followed the rule', `<p>${exposure}</p><p>${progress1} ${history}</p>${bars(finished1)}${comparison}`],
   ...(round2.length ? [[round2Title, round2Results] as [string, string]] : []),
   ['Branch review', `<p>Review ran the saved tests on the base commit and again on each branch.</p>
-<p>The bad branch broke ${review.findings.length} of ${review.checked} rules. Review identified these receipts.</p>
+<p>The bad branch broke ${review.findings.length} of ${escape(review.checked)} rules. Review identified these receipts.</p>
 <ul>${review.findings.map((item: { id: string; ruleKey: string }) => `<li><code>${escape(item.id)}</code> — ${escape(item.ruleKey)}</li>`).join('')}</ul>
 <p>${invoiceReview}</p>`],
   ['What production needs', `<ul><li>A container without network access for each test run</li><li>Receipts signed with a key that agents cannot read</li><li>Other test runners, not only node:test</li><li>Branch review as a required check in CI</li></ul>`],
