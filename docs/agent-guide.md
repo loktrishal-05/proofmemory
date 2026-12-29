@@ -13,7 +13,7 @@ A handler returns a plain object: `{ status: 400, body: { error: { code: 'MISSIN
 
 ## Which steps and files are needed to add a new endpoint to the shop API?
 
-1. Search Meko and pass its whole answer to `recall_decisions` as `mekoAnswer`. Follow every rule under `rules`. If recall fails, say so.
+1. Call `recall_decisions` with `query`. If it has no Meko key, search Meko and pass the whole answer as `mekoAnswer`. Follow every rule under `rules`. If recall fails, say so.
    - Only failed assertions appear in `notTrueHere`. Treat `couldNotCheck` as unknown and report the reason in `why`.
    - Recall checks every suggested shared receipt and returns the first five passing rules in search order. `omitted` lists the remaining passing receipt ids and the reason for each omission. `omittedStandards` counts approved standards beyond the first five.
 2. Create `showcase/src/api/<name>.js`. It exports one function named `handler`.

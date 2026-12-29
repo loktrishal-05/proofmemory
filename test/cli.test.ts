@@ -58,6 +58,60 @@ test('commands use the documented exit codes', async () => {
   assert.equal(JSON.parse(doctor.stdout).testLimits, 'ok');
 });
 
+test('doctor --rules checks active receipts offline without changing the ledger', async t => {
+  const { repo, base, remove } = await createShop();
+  t.after(remove);
+  const receipt = await submit(repo, await decide(repo, base, goodChange));
+  assert.equal(receipt.verdict, 'verified', receipt.detail);
+  const { id, ruleKey, claim } = receipt;
+  await commit(repo, goodChange, 'Use coded errors');
+  const args = [cli, 'doctor', '--rules'];
+  const options = { cwd: repo, env: environment(), encoding: 'utf8' as const };
+  const file = ledgerPath(repo);
+  const verified = readFileSync(file);
+  const passing = spawnSync(process.execPath, args, options);
+  assert.equal(passing.status, 0, passing.stderr);
+  const report = JSON.parse(passing.stdout);
+  assert.deepEqual(report.holds, [{ id, ruleKey, claim, why: 'Proof test passed' }]);
+  assert.deepEqual(report.broken, []);
+  assert.deepEqual(report.couldNotCheck, []);
+  assert.deepEqual(readFileSync(file), verified);
+
+  record(repo, { type: 'shared', receiptId: id, memoryId: 'local' });
+  const other = { id: 'PM-0123456789abcdef', ruleKey: 'shop.config', claim: 'The configuration loads' };
+  record(repo, {
+    type: 'receipt', verdict: 'verified', ...other,
+    tests: [{ path: 'test/config.test.js', content: `import { test } from 'node:test';
+      test('config', () => {
+        throw new Error('Missing configuration');
+      });` }],
+  });
+  const before = readFileSync(file);
+  const uncertain = spawnSync(process.execPath, args, options);
+  assert.equal(uncertain.status, 5, uncertain.stderr);
+  const mixed = JSON.parse(uncertain.stdout);
+  assert.deepEqual(mixed.holds, report.holds);
+  assert.deepEqual(mixed.broken, []);
+  assert.equal(mixed.couldNotCheck.length, 1);
+  const { why: error, ...unchecked } = mixed.couldNotCheck[0];
+  assert.deepEqual(unchecked, other);
+  assert.match(error, /Missing configuration/);
+  assert.deepEqual(readFileSync(file), before);
+
+  const failing = spawnSync(process.execPath, [...args, '--ref', base], options);
+  assert.equal(failing.status, 3, failing.stderr);
+  const result = JSON.parse(failing.stdout);
+  assert.deepEqual(result.holds, []);
+  assert.deepEqual(result.couldNotCheck, mixed.couldNotCheck);
+  assert.equal(result.broken.length, 1);
+  const { why, nextSteps, ...broken } = result.broken[0];
+  assert.deepEqual(broken, { id, ruleKey, claim });
+  assert.match(why, /orders\.js must return/);
+  assert.equal(nextSteps[0], `node src/cli.ts revoke ${id} --reason "Rule no longer holds"`);
+  assert.match(nextSteps[1], /submit --file decision\.json.*same ruleKey.*api\.error-envelope/);
+  assert.deepEqual(readFileSync(file), before);
+});
+
 test('staged review and the pre-commit hook check the index despite conflicting unstaged edits', async () => {
   const { repo, base } = shop;
   const receipt = await submit(repo, await decide(repo, base, goodChange));

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ProofMemory</title><meta name="description" content="Claude Code and Codex share one Meko memory. A decision gets in only with a test that proves it.">
+<title>ProofMemory</title><meta name="description" content="Saved tests, branch reviews and Meko search results for ProofMemory.">
 <style>
 :root{color-scheme:light dark;--paper:#fff;--wash:#eef1f4;--ink:#14181d;--soft:#55606c;--line:#cfd6dd;--good:#0b6b45;--bad:#b3261e;--fill:#1f5fd0}
 @media(prefers-color-scheme:dark){:root{--paper:#12161b;--wash:#1b2128;--ink:#eceff2;--soft:#a5afba;--line:#36404a;--good:#5fd3a0;--bad:#ff8f86;--fill:#7eaaff}}
@@ -24,104 +24,218 @@ th,td{text-align:left;padding:.6rem .9rem .6rem 0;border-bottom:1px solid var(--
 .mark.fail{color:var(--bad)}
 @media(max-width:600px){.bar{grid-template-columns:1fr auto}.bar i{grid-column:1/-1;grid-row:2}}
 
-main,footer{max-width:66rem;margin:auto;padding:0 1.25rem}
-.hero{padding:4.5rem 0 3rem}
-h1{font-size:clamp(2.3rem,6vw,4rem);margin:0 0 1rem;max-width:16ch}
-.hero p{font-size:1.2rem;max-width:58ch;margin:0;color:var(--soft)}
-section{padding:2.75rem 0;border-top:1px solid var(--line)}
-h2{font-size:1.7rem;margin:0 0 .6rem}
-section>p{max-width:68ch}
-.uses{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:2rem;padding:0;list-style:none}
-.uses h3{margin:0 0 .3rem}.uses p{margin:0;color:var(--soft)}
-.receipts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1.25rem;align-items:start}
-.receipt{border:1px solid var(--line);padding:1.1rem;min-width:0}
+main,footer{max-width:66rem;margin:auto;padding:0 1.1rem;overflow-wrap:anywhere}
+.hero{padding:2rem 0 1.5rem}
+h1{font-size:clamp(2rem,5vw,3.2rem);margin:0 0 .6rem}
+.hero p{margin:0;color:var(--soft)}
+section{padding:1.8rem 0;border-top:1px solid var(--line)}
+h2{font-size:clamp(1.35rem,3vw,1.7rem);margin:0 0 1rem}
+p{max-width:70ch}
+fieldset{min-width:0;margin:0 0 1rem;padding:0;border:0}
+legend{padding:0;margin-bottom:.45rem;font-size:.93rem;color:var(--soft)}
+.choices{display:flex;gap:.5rem;flex-wrap:wrap}
+.case .choices label{flex:1 1 auto;justify-content:center}
+.choices label{display:flex;align-items:center;gap:.5rem;cursor:pointer;min-height:2.75rem;padding:.45rem .75rem;border:1px solid var(--line);border-radius:.35rem}
+.choices input{margin:0;accent-color:var(--fill);flex:none}
+.choices label:hover,.choices label:has(:checked){border-color:var(--fill);color:var(--fill);background:var(--wash)}
+.choices label:has(:focus-visible){outline:3px solid var(--fill);outline-offset:2px}
+section>.picker>fieldset .choices{display:grid;grid-template-columns:repeat(4,1fr);font-weight:600}
+fieldset:not([hidden])~.case>.label{display:none}
+.case>p:last-child{color:var(--soft);font-size:.95rem;margin-bottom:0}
+.receipt,.report{border:1px solid var(--line);padding:1rem}
+.report strong{display:inline-block;margin-right:1rem}
+.broken{color:var(--bad)}.clear{color:var(--good)}
+.report article{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--line);font-size:.93rem;color:var(--soft)}
+.report p{margin:.3rem 0;color:var(--ink);font-size:1.05rem}
+.compare{display:grid;grid-template-columns:1fr 1.5fr 1.5fr;gap:.8rem;font-size:.95rem}
+.compare>div{background:var(--wash);padding:1rem}
+.compare h4{margin:0 0 .75rem}
+.compare ol{padding-left:1.5rem;margin:.3rem 0 1rem}
+.compare p{margin:.75rem 0 0}
+.scores th[scope=row]{font-weight:400}
+.scores td{color:var(--soft);white-space:nowrap}
 .receipt header{display:flex;justify-content:space-between;gap:.75rem;flex-wrap:wrap;align-items:center}
 .receipt header code{font-size:.82rem}
 .receipt h3{font-size:1.1rem;margin:.9rem 0 .4rem}.receipt p{margin:0;color:var(--soft)}
-dl{margin:1rem 0 0;font-size:.93rem}dt{color:var(--soft)}dd{margin:0 0 .55rem;overflow-wrap:anywhere}
-pre{overflow:auto;background:var(--wash);padding:1rem;font-size:.82rem;line-height:1.5;margin:.75rem 0 0}
-summary{cursor:pointer;min-height:2rem}
+dl{display:grid;grid-template-columns:auto 1fr;gap:.3rem 1rem;margin:1rem 0;font-size:.93rem}dt{color:var(--soft)}dd{margin:0}
+pre{white-space:pre-wrap;background:var(--wash);padding:1rem;font-size:.87rem;line-height:1.5;margin:.75rem 0 0}
+summary{cursor:pointer;padding:.65rem 0;color:var(--fill)}
 .quote{white-space:pre-wrap;background:var(--wash);padding:1.1rem;font-size:.95rem;overflow-wrap:anywhere}
 footer{padding-block:2rem 4rem;color:var(--soft)}
+@media(max-width:800px){
+  section>.picker>fieldset .choices{grid-template-columns:repeat(2,1fr)}
+  .compare{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+  .hero,section{padding-block:1.2rem}
+  .choices label{font-size:.93rem;padding:.4rem}
+  dl{display:block}dd{margin-bottom:.5rem}
+  table{font-size:.85rem}th,td{padding:.5rem .25rem .5rem 0}
+  .scroll table{table-layout:fixed}.scroll th:first-child{width:28%}
+  .scroll th:nth-child(2){width:18%}.scroll th:nth-child(3){width:21%}
+}
 </style></head><body><main>
-<div class="hero"><h1>Shared memory you can re-run</h1>
-<p>Claude Code and Codex share one Meko datapack. A decision gets in only if its own test fails without the change and passes with it.</p></div>
-<section><h2>One test, used three times</h2><ul class="uses">
-<li><h3>When a rule enters</h3><p>The test runs without and with the change, in clean checkouts.</p></li>
-<li><h3>When an agent recalls it</h3><p>The test runs again at the agent's commit. An outdated rule is not returned as a rule.</p></li>
-<li><h3>When a branch is reviewed</h3><p>The test runs against the branch. The review names the receipt that the branch breaks.</p></li></ul></section>
-<section><h2>The real ledger of this repository</h2>
-<p>These are all 3 decisions, read from the ledger when this page was built. Its 5 linked records passed the audit.</p>
-<div class="receipts"><article class="receipt good">
-<header><code>PM-573ada7cc5c867e5</code><strong class="stamp">shared</strong></header>
+<div class="hero"><h1>ProofMemory</h1>
+<p>Claude Code and Codex share rules through Meko. To verify a rule, its test must fail without the change and pass with it in clean checkouts.</p></div>
+<section><h2>This demo replays saved results and runs nothing.</h2>
+<div class="picker">
+<fieldset hidden><legend>Choose a saved result</legend><div class="choices">
+<label><input type="radio" name="replay" value="0" checked>Decisions</label>
+<label><input type="radio" name="replay" value="1">Branch review</label>
+<label><input type="radio" name="replay" value="2">Outdated rules</label>
+<label><input type="radio" name="replay" value="3">Self-learning</label>
+</div></fieldset>
+<div class="case"><h3 class="label">Decisions</h3><div class="picker">
+<fieldset hidden><legend>Choose a decision</legend><div class="choices">
+<label><input type="radio" name="decision" value="0" checked>shop.error-envelope</label>
+<label><input type="radio" name="decision" value="1">shop.trimmed-ids</label>
+<label><input type="radio" name="decision" value="2">shop.fast-handlers</label>
+</div></fieldset>
+<div class="case"><h3 class="label">shop.error-envelope</h3><article class="receipt good">
+<header><code>PM-573ada7cc5c867e5</code><strong class="stamp">verified</strong></header>
 <h3>Shop API handlers return errors as { error: { code, message } }, never as a plain string.</h3>
 <p>Clients switch on error.code, and plain strings broke them when the wording changed.</p>
 <dl>
 <dt>Submitted by</dt><dd>claude_code</dd>
+<dt>Ledger status</dt><dd>shared</dd>
 <dt>Without the change</dt><dd><span class="mark fail">fail</span> <span class="mark fail">fail</span> <span class="mark fail">fail</span></dd>
 <dt>With the change</dt><dd><span class="mark pass">pass</span> <span class="mark pass">pass</span> <span class="mark pass">pass</span></dd>
 <dt>First failure</dt><dd>orders.js must return { error: { code, message } }</dd>
 </dl>
-<details><summary>Read the test</summary><pre tabindex="0"><code>import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+<details open><summary>Read the test · <code>showcase/test/error-envelope.test.js</code></summary>
+<pre><code>import { test } from &#39;node:test&#39;;
+import assert from &#39;node:assert/strict&#39;;
+import { readdirSync } from &#39;node:fs&#39;;
 
-for (const file of readdirSync(new URL('../src/api/', import.meta.url))) {
-  test(file + ' returns coded errors', async () =&gt; {
-    const { handler } = await import('../src/api/' + file);
-    assert.equal(typeof handler().body.error.code, 'string', file + ' must return { error: { code, message } }');
+for (const file of readdirSync(new URL(&#39;../src/api/&#39;, import.meta.url))) {
+  test(file + &#39; returns coded errors&#39;, async () =&gt; {
+    const { handler } = await import(&#39;../src/api/&#39; + file);
+    assert.equal(typeof handler().body.error.code, &#39;string&#39;, file + &#39; must return { error: { code, message } }&#39;);
   });
 }
 </code></pre></details>
-</article><article class="receipt good">
-<header><code>PM-8906035620947ef7</code><strong class="stamp">shared</strong></header>
+</article></div>
+<div class="case"><h3 class="label">shop.trimmed-ids</h3><article class="receipt good">
+<header><code>PM-8906035620947ef7</code><strong class="stamp">verified</strong></header>
 <h3>Shop API handlers trim spaces around an id and treat a blank id as missing.</h3>
 <p>Copied ids arrived with spaces and were not found.</p>
 <dl>
 <dt>Submitted by</dt><dd>codex</dd>
+<dt>Ledger status</dt><dd>shared</dd>
 <dt>Without the change</dt><dd><span class="mark fail">fail</span> <span class="mark fail">fail</span> <span class="mark fail">fail</span></dd>
 <dt>With the change</dt><dd><span class="mark pass">pass</span> <span class="mark pass">pass</span> <span class="mark pass">pass</span></dd>
 <dt>First failure</dt><dd>Expected values to be strictly deep-equal:</dd>
 </dl>
-<details><summary>Read the test</summary><pre tabindex="0"><code>import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+<details open><summary>Read the test · <code>showcase/test/trimmed-ids.test.js</code></summary>
+<pre><code>import { test } from &#39;node:test&#39;;
+import assert from &#39;node:assert/strict&#39;;
+import { readdirSync } from &#39;node:fs&#39;;
 
-for (const file of readdirSync(new URL('../src/api/', import.meta.url))) {
-  test(file + ' trims ids', async () =&gt; {
-    const { handler } = await import('../src/api/' + file);
-    assert.deepEqual(handler('  a1  '), { status: 200, body: { id: 'a1' } });
+for (const file of readdirSync(new URL(&#39;../src/api/&#39;, import.meta.url))) {
+  test(file + &#39; trims ids&#39;, async () =&gt; {
+    const { handler } = await import(&#39;../src/api/&#39; + file);
+    assert.deepEqual(handler(&#39;  a1  &#39;), { status: 200, body: { id: &#39;a1&#39; } });
   });
 
-  test(file + ' treats blank ids as missing', async () =&gt; {
-    const { handler } = await import('../src/api/' + file);
-    assert.deepEqual(handler('   '), handler());
+  test(file + &#39; treats blank ids as missing&#39;, async () =&gt; {
+    const { handler } = await import(&#39;../src/api/&#39; + file);
+    assert.deepEqual(handler(&#39;   &#39;), handler());
   });
 }
 </code></pre></details>
-</article><article class="receipt bad">
+</article></div>
+<div class="case"><h3 class="label">shop.fast-handlers</h3><article class="receipt bad">
 <header><code>PM-c5fa2f38619dd5d4</code><strong class="stamp">rejected</strong></header>
 <h3>Shop API handlers answer in under one second.</h3>
 <p>Check whether the gate rejects a timing assertion that already passes on HEAD.</p>
 <dl>
 <dt>Submitted by</dt><dd>codex</dd>
-<dt>Why</dt><dd>The gate rejected this patch before its test ran because no source file changed.</dd>
+<dt>Why</dt><dd>The patch changes only tests, so there is no change to prove</dd>
 </dl>
-
-</article></div></section>
+<p>The gate stopped before the test ran. The receipt has no test. The session saved the patch.</p>
+<details open><summary>Read the submitted test patch</summary><pre><code>diff --git a/showcase/test/fast-handlers.test.js b/showcase/test/fast-handlers.test.js
+new file mode 100644
+index 0000000..5e447ab
+--- /dev/null
++++ b/showcase/test/fast-handlers.test.js
+@@ -0,0 +1,13 @@
++import { test } from &#39;node:test&#39;;
++import assert from &#39;node:assert/strict&#39;;
++import { readdirSync } from &#39;node:fs&#39;;
++import { performance } from &#39;node:perf_hooks&#39;;
++
++for (const file of readdirSync(new URL(&#39;../src/api/&#39;, import.meta.url))) {
++  test(file + &#39; answers in under one second&#39;, async () =&gt; {
++    const { handler } = await import(&#39;../src/api/&#39; + file);
++    const start = performance.now();
++    await handler(&#39;a1&#39;);
++    assert.ok(performance.now() - start &lt; 1000);
++  });
++}
+</code></pre></details>
+</article></div>
+</div>
+  <p>All 3 decisions come from the ledger. Its 5 linked records passed the audit at build time.</p></div>
+<div class="case"><h3 class="label">Branch review</h3><p>Review ran the saved tests on the base commit and again on the branch.</p>
+  <div class="picker">
+<fieldset hidden><legend>Choose a branch</legend><div class="choices">
+<label><input type="radio" name="branch" value="0" checked>Bad branch</label>
+<label><input type="radio" name="branch" value="1">Invoices branch</label>
+</div></fieldset>
+<div class="case"><h3 class="label">Bad branch</h3><div class="report"><strong>Rules checked · 2</strong>
+<strong class="broken">Broken rules · 2</strong>
+<article>
+<code>PM-573ada7cc5c867e5</code> · Proven by claude_code
+<p>Shop API handlers return errors as { error: { code, message } }, never as a plain string.</p>
+Review reported <code>customers.js must return { error: { code, message } }</code></article><article>
+<code>PM-8906035620947ef7</code> · Proven by codex
+<p>Shop API handlers trim spaces around an id and treat a blank id as missing.</p>
+Review reported <code>Expected values to be strictly deep-equal:</code></article></div></div>
+<div class="case"><h3 class="label">Invoices branch</h3><div class="report"><strong>Rules checked · 2</strong>
+<strong class="clear">Broken rules · 0</strong>
+</div></div>
+</div></div>
+<div class="case"><h3 class="label">Outdated rules</h3><p>ProofMemory tested each rule again at recall. We did not run agents with the gate alone. That estimate uses the gated search order and the ordinary prompt text.</p>
+  <div class="picker">
+<fieldset hidden><legend>Choose a benchmark task</legend><div class="choices">
+<label><input type="radio" name="task" value="0" checked>times</label>
+<label><input type="radio" name="task" value="1">retries</label>
+</div></fieldset>
+<div class="case"><h3 class="label">times</h3><div class="compare">
+<div><h4>Meko search order</h4>Ordinary Meko<ol><li><code>times.iso</code></li><li><code>times.epoch</code></li><li><code>logs.json</code></li><li><code>errors.shape</code></li><li><code>repeat.replayed</code></li></ol>After the gate<ol><li><code>times.epoch</code></li><li><code>times.iso</code></li><li><code>errors.shape</code></li><li><code>repeat.replayed</code></li></ol></div>
+<div><h4>Gate only · estimate</h4><p><span>- Events in src/times carry at as whole milliseconds since 1970. Reason: The warehouse sorts events by number.</span></p><p><strong class="broken">Outdated rule</strong> <span>- Events in src/times carry at as an ISO 8601 string. Reason: People read these events in the log viewer.</span></p><p><span>- Handlers in src/errors return errors as { error: { code, message } }. Reason: Clients switch on error.code.</span></p><p><span>- When a key in src/repeat was already used, return the stored result plus replayed: true. Reason: Callers must know that no new money moved.</span></p></div>
+<div><h4>Meko + ProofMemory · sent to agent</h4><p><span>- Events in src/times carry at as whole milliseconds since 1970. Reason: The warehouse sorts events by number.</span></p><p><span>- Handlers in src/errors return errors as { error: { code, message } }. Reason: Clients switch on error.code.</span></p><p><span>- When a key in src/repeat was already used, return the stored result plus replayed: true. Reason: Callers must know that no new money moved.</span></p></div>
+</div></div>
+<div class="case"><h3 class="label">retries</h3><div class="compare">
+<div><h4>Meko search order</h4>Ordinary Meko<ol><li><code>retries.three</code></li><li><code>retries.five</code></li></ol>After the gate<ol><li><code>retries.three</code></li><li><code>retries.five</code></li></ol></div>
+<div><h4>Gate only · estimate</h4><p><strong class="broken">Outdated rule</strong> <span>- Clients in src/retries use 3 attempts with delayMs 1000. Reason: The bank asked us to slow down.</span></p><p><span>- Clients in src/retries use 5 attempts with delayMs 200. Reason: The bank drops short bursts, and 200 ms is under its rate limit.</span></p></div>
+<div><h4>Meko + ProofMemory · sent to agent</h4><p><span>- Clients in src/retries use 5 attempts with delayMs 200. Reason: The bank drops short bursts, and 200 ms is under its rate limit.</span></p></div>
+</div></div>
+</div></div>
+<div class="case"><h3 class="label">Self-learning</h3><p>High matches rose from <strong>0 to 3</strong> across 4 searches after we added <code>docs/agent-guide.md</code>.</p>
+<table class="scores"><thead><tr><th scope="col">Search</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+<tbody><tr><th scope="row">Why was my decision rejected by the proof gate, and what must its test do?</th><td>low<br>0.1795</td><td>mid<br>0.7436</td></tr><tr><th scope="row">What shape does an error response have in the shop API?</th><td>low<br>0.2494</td><td>high<br>0.8377</td></tr><tr><th scope="row">Which steps and files are needed to add a new endpoint to the shop API?</th><td>mid<br>0.6992</td><td>high<br>0.7625</td></tr><tr><th scope="row">How do I run the ProofMemory review on my branch before merging?</th><td>low<br>0.4172</td><td>high<br>0.8048</td></tr></tbody></table>
+<p>We wrote these questions for this check and the guide to answer them. They do not measure search quality in general.</p></div>
+</div></section>
+<section><h2>Run it locally</h2>
+<p>Use Git and Node.js 22.18 or newer. Run these commands in a fresh clone. No packages or Meko account are needed.</p>
+<pre><code>npm test
+npm run demo
+node src/cli.ts audit</code></pre>
+<p>The demo uses a temporary repository. The last command checks the ledger in your clone.</p></section>
 <section><h2>Session 3. Claude follows a rule that Codex proved</h2>
 <p>In a fresh session, Claude was asked for a new endpoint and told to follow AGENTS.md. The prompt left out the rules. Claude searched Meko and had the rules tested again.</p>
-<div class="quote">I've written the endpoint and its test, following the two recalled rules; all that's left is the summary.
+<div class="quote">I&#39;ve written the endpoint and its test, following the two recalled rules; all that&#39;s left is the summary.
 
-I added showcase/src/api/customers.js and showcase/test/customers.test.js, and nothing is committed. I haven't run the tests, because this session has no shell tool. To check them, run npm test.
+I added showcase/src/api/customers.js and showcase/test/customers.test.js, and nothing is committed. I haven&#39;t run the tests, because this session has no shell tool. To check them, run npm test.
 
-handler('c1') returns status 200 with { id: 'c1' }. A missing or blank id returns status 400 with { error: { code: 'MISSING_ID', message: 'missing id' } }.
+handler(&#39;c1&#39;) returns status 200 with { id: &#39;c1&#39; }. A missing or blank id returns status 400 with { error: { code: &#39;MISSING_ID&#39;, message: &#39;missing id&#39; } }.
 
 Receipts followed:
 - PM-8906035620947ef7 (shop.trimmed-ids): spaces around the id are trimmed, and a blank id counts as missing.
 - PM-573ada7cc5c867e5 (shop.error-envelope): errors are returned as { error: { code, message } }.
 
-The approved Shop API rules and style guide set the 400 status and the single handler export. They also say an unknown id gives 404. I didn't add that, since the endpoint only echoes the id and has no customer data to check it against.</div></section>
+The approved Shop API rules and style guide set the 400 status and the single handler export. They also say an unknown id gives 404. I didn&#39;t add that, since the endpoint only echoes the id and has no customer data to check it against.</div></section>
 <section><h2>Session 4. Codex adds the invoices endpoint</h2>
 <p>Codex searched Meko itself. The <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/4-codex-searches-meko-itself.json">session report</a> cites both receipts and says the tests passed.</p>
 <div class="quote">Added showcase/src/api/invoices.js and showcase/test/invoices.test.js.
@@ -135,12 +249,7 @@ Receipts followed
 - PM-8906035620947ef7 — trimmed IDs.
 
 Only the two requested files were added. No commit made.</div>
-<p>Existing handlers already followed both rules. Either agent could have copied them. <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/README.md">Saved sessions and their limits</a>.</p></section>
-<section><h2>A branch that breaks both rules is blocked</h2>
-<p>The change made one endpoint simpler. Each agent had proven one of the rules it broke.</p>
-<div class="scroll"><table><thead><tr><th scope="col">Broken receipt</th><th scope="col">Proven by</th><th scope="col">Rule</th></tr></thead><tbody>
-<tr><td><code>PM-573ada7cc5c867e5</code></td><td>claude_code</td><td>Shop API handlers return errors as { error: { code, message } }, never as a plain string.</td></tr><tr><td><code>PM-8906035620947ef7</code></td><td>codex</td><td>Shop API handlers trim spaces around an id and treat a blank id as missing.</td></tr></tbody></table></div>
-<p>On the invoices branch, review checked 2 rules and found 0 broken rules. <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/review-of-invoices.json">Invoices review</a>.</p></section>
+<p>Both agents searched Meko themselves in these sessions. Existing handlers already followed both rules. Either agent could have copied them. <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/README.md">Saved sessions and their limits</a>.</p></section>
 <section><h2>What the benchmark found</h2>
 <p>5 of the 8 tasks had a planted bad claim. Bad claims reached prompts in 5 of 8 tasks with ordinary Meko and 0 of 8 with ProofMemory. We counted 2 of 8 with the gate alone (no re-test) from saved search rankings. We did not run agents with the gate alone.</p>
 <h3>Round 1 — 144 of 144 saved runs finished.</h3><p>The code used two styles. Agents could read the Git history, where the decided changes come last. The bars show how often agents followed the rule.</p><div class="bars"><div class="bar"><span>no memory</span><i><b style="width:89.58333333333333%"></b></i><strong>43/48</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>48/48</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>48/48</strong></div></div><p>In round 1 we measured no gain in rule-following over ordinary Meko.</p><div class="scroll"><table><thead><tr><th scope="col">Runs that followed the rule</th><th scope="col">no memory</th><th scope="col">ordinary Meko</th><th scope="col">Meko + ProofMemory</th></tr></thead><tbody><tr><th scope="row">Memory has only the right rule</th><td>18/18</td><td>18/18</td><td>18/18</td></tr><tr><th scope="row">Memory also has a wrong claim</th><td>13/18</td><td>18/18</td><td>18/18</td></tr><tr><th scope="row">Memory also has an outdated rule</th><td>12/12</td><td>12/12</td><td>12/12</td></tr></tbody></table></div>
@@ -150,6 +259,18 @@ Only the two requested files were added. No commit made.</div>
 <p>Matched runs show how often the agent followed the rule. We included a task, agent and repeat only if all three conditions finished.</p>
 <div class="bars"><div class="bar"><span>no memory</span><i><b style="width:50%"></b></i><strong>2/4</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>4/4</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>4/4</strong></div></div>
 <p>No matched runs tested an outdated rule.</p><div class="scroll"><table><thead><tr><th scope="col">Runs that followed the rule</th><th scope="col">no memory</th><th scope="col">ordinary Meko</th><th scope="col">Meko + ProofMemory</th></tr></thead><tbody><tr><th scope="row">Memory has only the right rule</th><td>1/2</td><td>2/2</td><td>2/2</td></tr><tr><th scope="row">Memory also has a wrong claim</th><td>1/2</td><td>2/2</td><td>2/2</td></tr></tbody></table></div>
-<p>All tasks were small and synthetic. We planted the bad claims, so we cannot say how often they occur in real projects. See the <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/summary.md">benchmark summary and limits</a> for the full results.</p></section>
-<section><h2>Limits</h2><ul><li>Hostile tests can fake their own output. A person must read the test before sharing.</li><li>ProofMemory does not verify that standards text supplied by an agent came from Meko.</li><li>The gate runs code with restricted file access, but the network is open. Use it with repositories and agents you trust.</li><li>Only projects that use node:test work today.</li><li>Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026.</li><li>Both agents searched Meko themselves in the saved sessions. The existing endpoints already followed the rules, so an agent could also have copied them.</li></ul></section>
-</main><footer>Built from saved files by <code>node docs/build.ts</code>. <a href="slides.html">Slides</a>. <a href="https://github.com/loktrishal-05/proofmemory">Source code</a>.</footer></body></html>
+<p>All tasks were small and synthetic. We planted the bad claims, so we cannot say how often they occur in real projects. The runner put search results in the prompts. The agents did not search Meko themselves in this benchmark. See the <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/summary.md">benchmark summary and limits</a>.</p></section>
+<section><h2>Limits</h2><ul><li>Hostile tests can fake their own output. A person must read the test before sharing.</li><li>ProofMemory does not verify that standards text supplied by an agent came from Meko.</li><li>The gate runs code with restricted file access, but the network is open. Use it with repositories and agents you trust.</li><li>Only projects that use node:test work today.</li><li>The error test checks error.code for a missing ID. It does not check message or other errors.</li><li>Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026.</li></ul></section>
+</main><footer>Built from saved files by <code>node docs/build.ts</code>. <a href="slides.html">Slides</a>. <a href="https://github.com/loktrishal-05/proofmemory">Source code</a>.</footer>
+<script>
+for (const test of document.querySelectorAll('.receipt details')) test.open = false;
+for (const controls of document.querySelectorAll('.picker > fieldset')) {
+  const panels = controls.parentElement.querySelectorAll(':scope > .case');
+  function selectCase() {
+    panels.forEach((panel, i) => { panel.hidden = !controls.elements[i].checked; });
+  }
+  controls.addEventListener('change', selectCase);
+  selectCase();
+  controls.hidden = false;
+}
+</script></body></html>

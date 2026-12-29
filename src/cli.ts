@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util';
 import { InvalidInput, submit } from './gate.ts';
 import { serve } from './mcp.ts';
 import { Meko, MekoUnavailable } from './meko.ts';
-import { memoryText, PolicyError, recall, recordShared, review, revoke, share } from './memory.ts';
+import { memoryText, PolicyError, recall, recordShared, replay, review, revoke, share } from './memory.ts';
 import { repoRoot, resolveCommit, runTests, stagedCommit } from './run.ts';
 import { audit, receipts } from './store.ts';
 
@@ -26,6 +26,7 @@ const usage = `Usage: proofmemory <command>
   revoke ID --reason TEXT         Stop using a decision
   audit                           Check the receipt chain
   doctor                          Check Node, Git, the test limits and Meko
+  doctor --rules [--ref REF]      Check verified and shared rules offline (default HEAD)
   mcp                             Start the MCP server for agents
 
 Exit codes: 0 ok, 1 error, 2 bad input, 3 rejected or rule broken, 4 Meko unavailable, 5 inconclusive`;
@@ -94,6 +95,7 @@ async function main() {
       file: { type: 'string' },
       query: { type: 'string' },
       ref: { type: 'string' },
+      rules: { type: 'boolean' },
       base: { type: 'string' },
       head: { type: 'string' },
       staged: { type: 'boolean' },
@@ -110,7 +112,7 @@ async function main() {
   }
   const repo = await repoRoot(process.cwd());
   // An unstaged .env must not select a different Git index or hooks directory.
-  if (command !== 'hook' && !values.staged && existsSync(join(repo, '.env'))) {
+  if (command !== 'hook' && !values.staged && !values.rules && existsSync(join(repo, '.env'))) {
     process.loadEnvFile(join(repo, '.env'));
   }
   switch (command) {
@@ -211,8 +213,41 @@ async function main() {
       print({ ok, firstBadSeq, reason, records: records.length, droppedTail });
       return ok ? 0 : 1;
     }
-    case 'doctor':
-      return doctor(repo);
+    case 'doctor': {
+      if (!values.rules) {
+        return doctor(repo);
+      }
+      const ref = values.ref ?? 'HEAD';
+      const active = [...receipts(repo).values()].filter(({ status }) => status === 'verified' || status === 'shared');
+      const runs = await replay(repo, ref, active.map(({ receipt }) => receipt));
+      const holds = [];
+      const broken = [];
+      const couldNotCheck = [];
+      for (const { receipt } of active) {
+        const { id, ruleKey, claim } = receipt;
+        const run = runs.get(id)!;
+        const why = run.outcome === 'pass' ? 'Proof test passed' : run.detail;
+        const rule = { id, ruleKey, claim, why };
+        if (run.outcome === 'pass') {
+          holds.push(rule);
+        } else if (run.outcome === 'error') {
+          couldNotCheck.push(rule);
+        } else {
+          broken.push({
+            ...rule,
+            nextSteps: [
+              `node src/cli.ts revoke ${id} --reason "Rule no longer holds"`,
+              `For a replacement, run node src/cli.ts submit --file decision.json with the same ruleKey (${ruleKey}).`,
+            ],
+          });
+        }
+      }
+      print({ ref, holds, broken, couldNotCheck });
+      if (broken.length > 0) {
+        return 3;
+      }
+      return couldNotCheck.length > 0 ? 5 : 0;
+    }
     case 'mcp':
       await serve(repo);
       return 0;

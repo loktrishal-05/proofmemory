@@ -96,6 +96,7 @@ Run them as `node src/cli.ts <command>` inside a Git repository.
 | `revoke ID --reason TEXT` | Stops using a decision |
 | `audit` | Checks the receipt chain |
 | `doctor` | Checks Node, Git, the test limits and Meko |
+| `doctor --rules [--ref REF]` | Replays verified and shared rules offline at `HEAD` or `REF` without changing the ledger. Exits 0 if all hold, 3 if any break, or 5 if checks are inconclusive and none break. |
 | `mcp` | Starts the MCP server: `submit_decision`, `recall_decisions`, `get_receipt` |
 
 A decision file has `ruleKey`, `claim`, `reason`, `paths`, `baseSha` (full commit), `patch` (from `git diff --binary`), `agent` and optionally `flaky`.
