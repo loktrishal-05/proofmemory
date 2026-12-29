@@ -53,7 +53,7 @@ sequenceDiagram
   H->>P: review --staged (pre-commit hook)
   P-->>H: block on nonzero exit
   H->>P: review --base main --head branch
-  P-->>H: broken receipts, or none
+  P-->>H: findings, inconclusive review, or success
 ```
 
 In the [saved sessions](../results/transfer), Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026. The gate rejected another receipt because its patch changed only tests.
@@ -83,17 +83,23 @@ In the [saved sessions](../results/transfer), Claude Code promoted the first two
 
 Both paths use receipt IDs to look up rules in the ledger. ProofMemory does not verify that standards text passed in by an agent came from Meko.
 
-Recall tests each suggested shared receipt at the requested commit (default `HEAD`). Failed assertions go in `notTrueHere`. Test errors such as missing imports, timeouts and skipped runs go in `couldNotCheck`. Report `why` and treat the rule as unknown. Recall returns the first five passing rules and first five approved standards in search order. `omitted` lists the other passing receipt IDs and reasons. `omittedStandards` counts the remaining standards.
+Recall tests each suggested shared receipt at the requested commit (default `HEAD`). Failed assertions go in `notTrueHere`. Missing imports, timeouts and skipped cases go in `couldNotCheck`. Report `why` and treat those rules as unknown. Both lists contain only `id`, `ruleKey` and `why` in MCP and CLI recall. Fixed explanations keep test messages from repeating claims or reasons. Use `get_receipt` or `show ID` for the full receipt.
+
+Recall excludes standard excerpts that quote the claim or reason of a receipt that failed or could not be checked. It returns the first five passing rules and first five remaining approved standards in search order. `omitted` lists the other passing receipt IDs and reasons. `omittedStandards` counts all withheld and excess standards.
 
 ## Commit guard and rule repair
 
-`review --staged` copies the Git index and compares the staged snapshot with `HEAD`. Unstaged changes stay out. Branch review takes `--base` and `--head` instead. Both run verified and shared receipt tests offline. A test that does not pass on the base goes in `notTrueAtBase`. Only passing tests run again. If one fails, skips cases or cannot run on the second check, review names the receipt in `findings` and exits 3.
+`review --staged` copies the Git index and compares the staged snapshot with `HEAD`. Unstaged changes stay out. Branch review takes `--base` and `--head` instead. Both run verified and shared receipt tests offline. On the base, failed assertions go in `notTrueAtBase` and errors or skipped cases go in `couldNotCheck`. Only passing tests run again. `checked` counts those second runs.
+
+If a second run fails, skips cases or cannot run, review names the receipt in `findings` and exits 3. With no findings, zero checks and at least one base error or skip, review reports `inconclusive: true` and exits 5. Otherwise it exits 0, including when all rules are stale or there are no active rules.
 
 `hook install` adds a pre-commit hook that runs `review --staged`. It prints the line to add by hand if a hook exists. Any nonzero exit blocks the commit. `git commit --no-verify` skips the hook, so keep branch review in CI.
 
 `doctor --rules` checks verified and shared rules offline at `HEAD` or `--ref REF`. It groups them under `holds`, `broken` and `couldNotCheck`. Each broken rule has `nextSteps` to revoke it and submit a replacement with the same `ruleKey`. The command leaves the ledger unchanged.
 
 ## Limits
+
+Receipt `PM-573ada7cc5c867e5` claims shop errors carry both `code` and `message`. Its test checks only that `error.code` is a string for a missing ID. It never checks `error.message`.
 
 Hostile test code can fake its own test output. A person must read the test before sharing. The hash chain can reveal edits, but removing whole records from the end or rebuilding the chain can go undetected.
 

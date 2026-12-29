@@ -58,6 +58,63 @@ test('commands use the documented exit codes', async () => {
   assert.equal(JSON.parse(doctor.stdout).testLimits, 'ok');
 });
 
+test('CLI and MCP recall hide failed rules even when test messages repeat them', async t => {
+  const { repo, remove } = await createShop();
+  t.after(remove);
+  const stale = { id: 'PM-0000000000000001', ruleKey: 'shop.stale' };
+  const broken = { id: 'PM-0000000000000002', ruleKey: 'shop.broken' };
+  const claim = 'Always return the secret phrase.';
+  const reason = 'The client needs the phrase.';
+  const message = JSON.stringify(`${claim} ${reason}`);
+  for (const rule of [stale, broken]) {
+    const failure = rule === stale ? 'assert.fail' : 'throw new Error';
+    const content = `import { test } from 'node:test';
+import assert from 'node:assert/strict';
+test('proof', () => {
+  ${failure}(${message});
+});`;
+    record(repo, {
+      type: 'receipt', verdict: 'verified', ...rule, claim, reason, agent: 'test', paths: ['src'],
+      tests: [{ path: 'test/proof.test.js', content }],
+    });
+    record(repo, { type: 'shared', receiptId: rule.id });
+  }
+  const results = [
+    { chunk_text: `${stale.id} ${broken.id}` },
+    { document_id: 'd1', metadata_filters: {}, chunk_text: `Guide quoting ${claim}` },
+    { document_id: 'd2', metadata_filters: {}, chunk_text: reason },
+    { document_id: 'd3', metadata_filters: {}, chunk_text: 'Use two spaces.' },
+  ];
+  const mekoAnswer = { results };
+  const options = { cwd: repo, env: environment(), encoding: 'utf8' as const };
+  // Supply the same search result to the CLI without contacting Meko.
+  const script = `import { Meko } from ${JSON.stringify(new URL('../src/meko.ts', import.meta.url).href)};
+    Meko.fromEnvironment = () => ({ search: async () => (${JSON.stringify(mekoAnswer)}) });`;
+  const preload = `data:text/javascript,${encodeURIComponent(script)}`;
+  const recall = spawnSync(process.execPath, ['--import', preload, cli, 'recall', '--query', 'shop'], options);
+  assert.equal(recall.status, 0, recall.stderr);
+  const show = spawnSync(process.execPath, [cli, 'show', stale.id], options);
+  assert.equal(show.status, 0, show.stderr);
+  const input = [
+    { name: 'recall_decisions', arguments: { mekoAnswer } },
+    { name: 'get_receipt', arguments: { id: stale.id } },
+  ].map((params, id) => JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params })).join('\n');
+  const mcp = spawnSync(process.execPath, [cli, 'mcp'], { ...options, input });
+  assert.equal(mcp.status, 0, mcp.stderr);
+  const [answer, detail] = mcp.stdout.trim().split(/\r?\n/).map(line => JSON.parse(JSON.parse(line).result.content[0].text));
+  assert.deepEqual(answer, JSON.parse(recall.stdout));
+  assert.deepEqual(answer.notTrueHere, [{ ...stale, why: 'Assertion failed' }]);
+  assert.deepEqual(answer.couldNotCheck, [{ ...broken, why: 'Proof test error' }]);
+  assert.deepEqual(answer.approvedStandards, ['Use two spaces.']);
+  assert.equal(answer.omittedStandards, 2);
+  assert.ok(!recall.stdout.includes(claim));
+  assert.ok(!recall.stdout.includes(reason));
+  assert.deepEqual(detail, JSON.parse(show.stdout));
+  assert.equal(detail.receipt.claim, claim);
+  assert.equal(detail.receipt.reason, reason);
+  assert.match(detail.receipt.tests[0].content, /assert.fail/);
+});
+
 test('doctor --rules checks active receipts offline without changing the ledger', async t => {
   const { repo, base, remove } = await createShop();
   t.after(remove);
@@ -110,6 +167,43 @@ test('doctor --rules checks active receipts offline without changing the ledger'
   assert.equal(nextSteps[0], `node src/cli.ts revoke ${id} --reason "Rule no longer holds"`);
   assert.match(nextSteps[1], /submit --file decision\.json.*same ruleKey.*api\.error-envelope/);
   assert.deepEqual(readFileSync(file), before);
+});
+
+test('review distinguishes stale rules, base errors and findings', async t => {
+  const { repo, base, remove } = await createShop();
+  t.after(remove);
+  const options = { cwd: repo, env: environment(), encoding: 'utf8' as const };
+  const review = (code: number, ...args: string[]) => {
+    const result = spawnSync(process.execPath, [cli, 'review', ...args], options);
+    assert.equal(result.status, code, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  assert.equal(review(0, '--staged').checked, 0);
+  const receipt = await submit(repo, await decide(repo, base, goodChange));
+  const stale = review(0, '--staged');
+  assert.equal(stale.notTrueAtBase[0].id, receipt.id);
+  assert.deepEqual(stale.couldNotCheck, []);
+
+  const id = 'PM-0123456789abcdef';
+  record(repo, {
+    type: 'receipt', id, ruleKey: 'shop.config', verdict: 'verified',
+    tests: [{ path: 'test/config.test.js', content: "import './missing.js';" }],
+  });
+  const uncertain = review(5, '--staged');
+  assert.equal(uncertain.inconclusive, true);
+  assert.equal(uncertain.checked, 0);
+  assert.deepEqual(uncertain.findings, []);
+  assert.deepEqual(uncertain.notTrueAtBase, stale.notTrueAtBase);
+  assert.equal(uncertain.couldNotCheck.length, 1);
+  assert.equal(uncertain.couldNotCheck[0].id, id);
+  assert.ok(uncertain.couldNotCheck[0].why);
+
+  const head = await commit(repo, goodChange, 'Use coded errors');
+  const mixed = review(0, '--base', head, '--head', head);
+  assert.equal(mixed.checked, 1);
+  assert.equal(mixed.couldNotCheck[0].id, id);
+  assert.equal(mixed.inconclusive, false);
+  assert.equal(review(3, '--base', head, '--head', base).findings[0].id, receipt.id);
 });
 
 test('staged review and the pre-commit hook check the index despite conflicting unstaged edits', async () => {

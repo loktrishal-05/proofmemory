@@ -47,9 +47,20 @@ In the [recorded sessions](https://github.com/loktrishal-05/proofmemory/blob/mai
 
 ## Results
 
-[Benchmark](https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/summary.md) · Five of eight small synthetic tasks contained a planted wrong or outdated claim. Bad claims reached prompts in **5 of 8** tasks with ordinary Meko and **0 of 8** with ProofMemory. The saved search rankings show that **2 of 8** would have reached prompts with the gate alone. We did not run agents in that condition.
+[Benchmark](https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/summary.md) · Five of the original eight small synthetic tasks contained a planted wrong or outdated claim. Bad claims reached prompts in **5 of 8** tasks with ordinary Meko and **0 of 8** with ProofMemory. The saved search rankings show that the gate alone would have let bad claims through on **2 of 8** tasks.
 
 All 144 round 1 runs finished, 50 of them on a retry after Codex reached its usage limit. Agents followed the current rule in **48/48** runs with ordinary Meko, **48/48** with ProofMemory and **43/48** without memory. We measured no gain in rule-following over ordinary Meko. Agents could read the Git history, where the decided changes come last.
+
+[Round 3](https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/round3-summary.md) tested all four conditions on five small synthetic tasks with planted conflicts. The runner put memory text in the prompt. The gate alone let two outdated rules through. ProofMemory re-tested them at recall and excluded both.
+
+The [protocol](https://github.com/loktrishal-05/proofmemory/blob/main/benchmark/round3.md) matched runs by task, agent and repeat only when all four conditions finished. All three matched wins for ProofMemory over the gate alone came from Claude on `retries`.
+
+| Followed the rule | No memory | Ordinary Meko | Gate only | Meko + ProofMemory |
+| --- | --- | --- | --- | --- |
+| Matched runs (primary) | 6/24 | 18/24 | 21/24 | 24/24 |
+| All recorded runs (added after seeing the results) | 10/30 | 18/30 | 21/30 | 30/30 |
+
+Of 120 recorded runs, 108 finished. In the other 12, Codex wrote no target file, six times with ordinary Meko and six with gate only. The second row counts each as a failure to follow the rule. The runner did not save what Codex said, so the reasons are unknown.
 
 Round 2 is incomplete. No Codex runs finished. The results cover Claude only, so we draw no conclusion. Of 48 planned runs, 37 were saved and 20 finished. We matched runs by task, agent and repeat across all three conditions. Claude followed the rule in **2/4** matched runs without memory, **4/4** with ordinary Meko and **4/4** with ProofMemory.
 

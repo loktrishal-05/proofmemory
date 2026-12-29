@@ -1,6 +1,6 @@
 # ProofMemory video script
 
-Plan for **4:50** including screen changes and pauses. The Say column contains **430 words**, about **3:04 at 140 words per minute**. Counts use whitespace. Keep the prompt and commands on screen without reading them aloud.
+Plan for **4:50** including screen changes and pauses. The Say column contains **448 words**, about **3:12 at 140 words per minute**. Counts use whitespace. Keep the prompt and commands on screen without reading them aloud.
 
 | Time | Show | Say | Words |
 | --- | --- | --- | ---: |
@@ -13,7 +13,9 @@ Plan for **4:50** including screen changes and pauses. The Say column contains *
 | 2:30–2:55 | `results/transfer/4-codex-searches-meko-itself.json` → search, recall and final message, then `showcase/src/api/invoices.js` | In session four, Codex searched the same datapack and cited Claude Code’s error rule. Invoices return a code and message for missing IDs. The receipt checks only the code for missing IDs. Codex could have copied existing handlers. | 38 |
 | 2:55–3:15 | `npm run demo` → steps 1, 3 and 4. Compare the verified and broken receipt IDs. | In this temporary repository, the refunds branch breaks the error rule. Review names the original receipt. Then the demo edits a receipt and the audit flags the affected line. | 29 |
 | 3:15–3:30 | `results/meko/self-learning-before.json`, then `self-learning-after.json` | Four questions had no strong match. We wrote a guide for those questions and ran them again. Three matched strongly. This tells us little about other searches. | 27 |
-| 3:30–4:30 | `results/benchmark/summary.md` → exposure, round one, round two and limits | We planted bad claims in five of eight small synthetic tasks. The runner replayed saved Meko rankings. Bad claims reached prompts in five tasks with ordinary Meko and none with ProofMemory. We estimate two with the gate alone. We never ran agents with just the gate. In round one, agents followed the rule in forty three of forty eight runs without memory. Both memory conditions scored forty eight out of forty eight. We measured no gain in rule-following over ordinary Meko. Agents could read Git history. Round two is incomplete. No Codex runs finished, so we draw no conclusion. | 99 |
+| 3:30–3:45 | `results/benchmark/summary.md` → round 1 scores and round 2 limits | Round one showed no gain over ordinary Meko. Both memory conditions scored forty-eight out of forty-eight. Agents could read Git history. Round two is incomplete. No Codex runs finished. | 29 |
+| 3:45–4:16 | `docs/site/slides.html` → Round 3. Keep the full slide visible, including 108 of 120 finished and the round 1 comparison. Highlight the matched row (6/24, 18/24, 21/24, 24/24). | Round three tested the gate alone on five small synthetic tasks with planted conflicts. The runner put memory text in the prompt. The protocol matched each task, agent and repeat only when all four conditions finished. Out of twenty-four matches, agents followed the rule six times without memory, eighteen with ordinary Meko, twenty-one with the gate alone and twenty-four with ProofMemory. | 61 |
+| 4:16–4:30 | Stay on the same slide. Highlight the row added after seeing the results (10/30, 18/30, 21/30, 30/30). | After seeing the results, we scored all recorded runs, counting twelve missing files as failures. Out of thirty each, the scores were ten, eighteen, twenty-one and thirty. | 27 |
 | 4:30–4:50 | README → Limits, then Try it with the clone URL visible | Hostile tests can fake output, and the network stays open. Read the test before sharing. You can try the gate and branch review in the local demo without a Meko account. | 31 |
 
 ## Before you record

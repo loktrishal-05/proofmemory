@@ -28,3 +28,15 @@ Retries replace unfinished attempts for scoring. Publish ties and losses.
 Preview with `node benchmark/run.ts --round 3 --dry-run`. Only
 `node benchmark/run.ts --round 3 --execute` starts round 3 agents and appends
 attempts to `results/benchmark/round3.jsonl`. The earlier report stays separate.
+
+## After the run (2026-12-29)
+
+All 120 runs were recorded and 108 finished. The [report](../results/benchmark/round3-summary.md)
+keeps the matched comparison above as the primary measure. After seeing the
+results, we added counts of missing target files by condition and agent and
+scored all recorded runs, counting a missing file as a failure to follow the rule.
+
+Codex wrote no target file in 12 runs, six with ordinary Meko and six with gate
+only. The runner did not save what the agent said. In one separate repeat of
+`retries` with ordinary Meko, Codex stopped to ask which of two conflicting notes
+to use. We do not know why the 12 recorded runs stopped.
