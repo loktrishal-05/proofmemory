@@ -55,17 +55,27 @@ export async function stagedCommit(repo: string, base: string) {
   }
 }
 
+// Git's worktree commands read each other's half-written files when they overlap, seen on Windows.
+// So they take turns. The tests inside the worktrees still run side by side.
+// ponytail: one queue per process. Two ProofMemory processes can still collide, and running again fixes it.
+let queue: Promise<unknown> = Promise.resolve();
+function worktree(repo: string, args: string[]) {
+  const next = queue.then(() => git(repo, ['worktree', ...args]));
+  queue = next.catch(() => undefined);
+  return next;
+}
+
 // Gives the callback a clean checkout, and always removes it. Never touches the developer's files.
 export async function withWorktree<T>(repo: string, commit: string, use: (dir: string) => Promise<T>) {
   const parent = realpathSync.native(mkdtempSync(join(tmpdir(), 'proofmemory-')));
   const dir = join(parent, 'tree');
   try {
-    await git(repo, ['worktree', 'add', '--detach', '--quiet', dir, commit]);
+    await worktree(repo, ['add', '--detach', '--quiet', dir, commit]);
     return await use(dir);
   } finally {
-    await git(repo, ['worktree', 'remove', '--force', dir]).catch(() => undefined);
+    await worktree(repo, ['remove', '--force', dir]).catch(() => undefined);
     rmSync(parent, { recursive: true, force: true, maxRetries: 5 });
-    await git(repo, ['worktree', 'prune']).catch(() => undefined);
+    await worktree(repo, ['prune']).catch(() => undefined);
   }
 }
 
