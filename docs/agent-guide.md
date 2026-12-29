@@ -10,6 +10,16 @@ A handler returns a plain object: `{ status: 400, body: { error: { code: 'MISSIN
 - Receipt `PM-8906035620947ef7` tests that an id made only of spaces gives the same answer as a missing id.
 - The API rules set status 400 for a missing id and 404 for an id that does not exist. No handler returns 404 yet.
 
+## What can a receipt's test miss?
+
+Run this from the repository root. Add `--ref REF` to check a commit other than `HEAD`.
+
+```sh
+node src/cli.ts counter PM-573ada7cc5c867e5 --patch showcase/counterexamples/remove-message.patch --patch showcase/counterexamples/remove-code.patch
+```
+
+Removing `error.message` from invoices survived. Removing `error.code` was caught. Caught patches do not prove the whole claim. Exit 3 means at least one patch survived, 5 means some checks were inconclusive and none survived, and 0 means all were caught. Check `why` for any `unchecked` result.
+
 ## Which steps and files are needed to add a new endpoint to the shop API?
 
 1. Call `recall_decisions` with `query` first. Follow every rule under `rules`. If recall fails, say so.

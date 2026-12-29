@@ -126,7 +126,7 @@ function checkTestEdit(path: string, before: string, after: string) {
   }
 }
 
-type Change = { path: string; status: string; mode: string };
+type Change = { path: string; status: string; mode: string; oldMode: string };
 
 async function applyPatch(dir: string, patch: string): Promise<Change[]> {
   const patchFile = `${dir}.patch`;
@@ -136,13 +136,21 @@ async function applyPatch(dir: string, patch: string): Promise<Change[]> {
   } catch {
     throw new Rejected('The patch does not apply to baseSha');
   }
-  const fields = (await git(dir, ['diff', '--cached', '--raw', '--no-renames', '-z'])).split('\0');
+  return stagedChanges(dir);
+}
+
+export async function stagedChanges(dir: string, env = process.env) {
+  const fields = (await git(dir, ['diff', '--cached', '--raw', '--no-renames', '-z'], env)).split('\0');
   const changes: Change[] = [];
   for (let index = 0; index + 1 < fields.length; index += 2) {
-    const [, mode, , , status] = fields[index]!.split(' ');
-    changes.push({ path: fields[index + 1]!, status: status!, mode: mode! });
+    const [before, mode, , , status] = fields[index]!.split(' ');
+    changes.push({ path: fields[index + 1]!, status: status!, mode: mode!, oldMode: before!.slice(1) });
   }
   return changes;
+}
+
+export function isProtected(path: string) {
+  return /(?:^|\/)(?:\.proofmemory|\.git[^/]*|node_modules)(?:\/|$)/i.test(path);
 }
 
 async function checkChanges(dir: string, changes: Change[], paths: string[]) {
@@ -152,7 +160,7 @@ async function checkChanges(dir: string, changes: Change[], paths: string[]) {
     if (mode === '120000' || mode === '160000') {
       throw new Rejected(`${path} is a link or submodule`);
     }
-    if (/(?:^|\/)(?:\.proofmemory|\.git[^/]*|node_modules)(?:\/|$)/i.test(path)) {
+    if (isProtected(path)) {
       throw new Rejected(`${path} is protected`);
     }
     if (!isTest(path)) {

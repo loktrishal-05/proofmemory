@@ -17,33 +17,39 @@ function describe({ id, ruleKey, claim, reason, paths, agent }: Receipt) {
 
 type Replay = TestRun & { casesBySeed?: string[][] };
 
+export async function runProof(dir: string, receipt: Receipt, mode: 'replay' | 'counter' = 'replay'): Promise<Replay> {
+  writeTests(dir, receipt.tests);
+  const files = receipt.tests.map(test => test.path);
+  const seeds = replaySeeds(receipt);
+  if (!seeds?.length) {
+    return { outcome: 'error', tests: 0, skipped: 0, detail: 'No recorded seeds' };
+  }
+  const casesBySeed: string[][] = [];
+  let result!: TestRun;
+  for (const { seed } of seeds) {
+    const run = await runTests(dir, files, seed);
+    if (run.skipped > 0 && (run.outcome === 'pass' || mode === 'counter')) {
+      return { ...run, outcome: 'error', detail: 'The proof test skips cases' };
+    }
+    if (run.outcome === 'error' || (run.outcome === 'fail' && mode === 'replay')) {
+      return run;
+    }
+    casesBySeed.push(run.passed ?? []);
+    // A counterexample is caught only if no later seed errors or skips.
+    if (result?.outcome !== 'fail') {
+      result = run;
+    }
+  }
+  return { ...result, casesBySeed };
+}
+
 export async function replay(repo: string, ref: string, list: Receipt[]) {
   if (list.length === 0) {
     return new Map<string, Replay>();
   }
   const commit = await resolveCommit(repo, ref);
   // Each receipt gets a clean checkout, so one receipt's test files cannot affect another's result.
-  const runs = await mapLimit(list, receipt => withWorktree<Replay>(repo, commit, async dir => {
-    writeTests(dir, receipt.tests);
-    const files = receipt.tests.map(test => test.path);
-    const seeds = replaySeeds(receipt);
-    if (!seeds?.length) {
-      return { outcome: 'error', tests: 0, skipped: 0, detail: 'No recorded seeds' };
-    }
-    const casesBySeed = [];
-    let run!: TestRun;
-    for (const { seed } of seeds) {
-      run = await runTests(dir, files, seed);
-      if (run.outcome === 'pass' && run.skipped > 0) {
-        return { ...run, outcome: 'error', detail: 'The proof test skips cases' };
-      }
-      if (run.outcome !== 'pass') {
-        return run;
-      }
-      casesBySeed.push(run.passed!);
-    }
-    return { ...run, casesBySeed };
-  }));
+  const runs = await mapLimit(list, receipt => withWorktree(repo, commit, dir => runProof(dir, receipt)));
   return new Map(list.map((receipt, index) => [receipt.id, runs[index]!]));
 }
 

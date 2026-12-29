@@ -101,6 +101,12 @@ When both runs pass, review compares case names under their enclosing tests and 
 
 `doctor --rules` checks verified and shared rules offline at `HEAD` or `--ref REF`. It groups them under `holds`, `broken` and `couldNotCheck`. Each broken rule has `nextSteps` to revoke it and submit a replacement with the same `ruleKey`. The command leaves the ledger unchanged.
 
+## Counterexamples
+
+`counter` first runs a verified or shared receipt's saved test at the requested commit. If it passes, each patch gets a fresh worktree at that commit. Git stages the diff in isolation so ProofMemory can reject links, protected paths and proof edits before checking out files. The command runs offline and leaves the developer's files and ledger unchanged.
+
+An assertion failure means `caught`, a pass means `survived`. A failed baseline, unusable patch, test error or skipped case means `unchecked`. For flaky proofs an error or skip on any recorded seed takes precedence over an assertion failure.
+
 ## Limits
 
 Receipt `PM-573ada7cc5c867e5` claims shop errors carry both `code` and `message`. Its test checks only that `error.code` is a string for a missing ID. It never checks `error.message`.
@@ -112,6 +118,7 @@ Hostile test code can fake its own test output. A person must read the test befo
 | File | Job |
 | --- | --- |
 | `src/gate.ts` | Checks a decision and writes the verdict |
+| `src/counter.ts` | Checks deliberate regressions against one saved proof |
 | `src/run.ts` | Clean Git checkouts and restricted test runs |
 | `src/store.ts` | The hash-chained ledger |
 | `src/memory.ts` | Share, recall, review and revoke |

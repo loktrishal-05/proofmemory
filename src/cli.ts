@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
 import { parseArgs } from 'node:util';
+import { counter } from './counter.ts';
 import { InvalidInput, submit } from './gate.ts';
 import { serve } from './mcp.ts';
 import { Meko, MekoUnavailable } from './meko.ts';
@@ -16,6 +17,8 @@ const usage = `Usage: proofmemory <command>
   submit --file decision.json     Test a decision and write a receipt
   list                            List receipts and their status
   show ID                         Print one receipt with its evidence and test
+  counter ID --patch FILE [--patch FILE...] [--ref REF]
+                                  Check which changes the saved test catches (default HEAD)
   share ID --yes                  Put a verified decision in Meko for every agent. Cannot be undone from here
   share ID --yes --memory-id ID   Record a decision you promoted yourself through an agent's Meko sign-in
   standards FILE...               Upload style guides, decision records or API rules to Meko's knowledge base
@@ -29,7 +32,7 @@ const usage = `Usage: proofmemory <command>
   doctor --rules [--ref REF]      Check verified and shared rules offline (default HEAD)
   mcp                             Start the MCP server for agents
 
-Exit codes: 0 ok, 1 error, 2 bad input, 3 rejected or rule broken, 4 Meko unavailable, 5 inconclusive`;
+Exit codes: 0 ok, 1 error, 2 bad input, 3 rejected, rule broken or patch survived, 4 Meko unavailable, 5 inconclusive`;
 
 const verdictCodes = { verified: 0, rejected: 3, inconclusive: 5 };
 
@@ -93,6 +96,7 @@ async function main() {
     allowPositionals: true,
     options: {
       file: { type: 'string' },
+      patch: { type: 'string', multiple: true },
       query: { type: 'string' },
       ref: { type: 'string' },
       rules: { type: 'boolean' },
@@ -110,9 +114,14 @@ async function main() {
     console.log(usage);
     return values.help ? 0 : 2;
   }
+  if (command === 'counter') {
+    delete process.env.GIT_INDEX_FILE;
+    delete process.env.GIT_DIR;
+    delete process.env.GIT_WORK_TREE;
+  }
   const repo = await repoRoot(process.cwd());
   // An unstaged .env must not select a different Git index or hooks directory.
-  if (command !== 'hook' && !values.staged && !values.rules && existsSync(join(repo, '.env'))) {
+  if (command !== 'hook' && command !== 'counter' && !values.staged && !values.rules && existsSync(join(repo, '.env'))) {
     process.loadEnvFile(join(repo, '.env'));
   }
   switch (command) {
@@ -140,6 +149,16 @@ async function main() {
       }
       print(found);
       return 0;
+    }
+    case 'counter': {
+      const patches = values.patch ?? [];
+      required(patches[0], '--patch');
+      const report = await counter(repo, required(id, 'ID'), patches, values.ref ?? 'HEAD');
+      print(report);
+      if (report.results.some(result => result.outcome === 'survived')) {
+        return 3;
+      }
+      return report.results.some(result => result.outcome === 'unchecked') ? 5 : 0;
     }
     case 'share': {
       const found = receipts(repo).get(required(id, 'ID'));

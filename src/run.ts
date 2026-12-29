@@ -20,8 +20,8 @@ export type TestRun = {
 // Hooks, fsmonitor and line-ending conversion could run code or change the tested bytes.
 const gitConfig = ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', '-c', 'core.autocrlf=false'];
 
-export async function git(cwd: string, args: string[]) {
-  const { stdout } = await execute('git', [...gitConfig, ...args], { cwd, maxBuffer: maxOutput, windowsHide: true });
+export async function git(cwd: string, args: string[], env = process.env) {
+  const { stdout } = await execute('git', [...gitConfig, ...args], { cwd, env, maxBuffer: maxOutput, windowsHide: true });
   return stdout;
 }
 
