@@ -1,5 +1,5 @@
 // Sharing, recall and review. All three trust the ledger, and re-run a receipt's own test to see if it still holds.
-import { digest, writeTests } from './gate.ts';
+import { digest, replaySeeds, writeTests } from './gate.ts';
 import type { Meko } from './meko.ts';
 import { mapLimit, resolveCommit, runTests, withWorktree } from './run.ts';
 import type { TestRun } from './run.ts';
@@ -15,19 +15,22 @@ function describe({ id, ruleKey, claim, reason, paths, agent }: Receipt) {
   return { id, ruleKey, claim, reason, paths, provenBy: agent };
 }
 
+type Replay = TestRun & { casesBySeed?: string[][] };
+
 export async function replay(repo: string, ref: string, list: Receipt[]) {
   if (list.length === 0) {
-    return new Map<string, TestRun>();
+    return new Map<string, Replay>();
   }
   const commit = await resolveCommit(repo, ref);
   // Each receipt gets a clean checkout, so one receipt's test files cannot affect another's result.
-  const runs = await mapLimit(list, receipt => withWorktree<TestRun>(repo, commit, async dir => {
+  const runs = await mapLimit(list, receipt => withWorktree<Replay>(repo, commit, async dir => {
     writeTests(dir, receipt.tests);
     const files = receipt.tests.map(test => test.path);
-    const seeds = receipt.flaky ? receipt.evidence?.withChange as { seed: number }[] : [{ seed: 1 }];
+    const seeds = replaySeeds(receipt);
     if (!seeds?.length) {
       return { outcome: 'error', tests: 0, skipped: 0, detail: 'No recorded seeds' };
     }
+    const casesBySeed = [];
     let run!: TestRun;
     for (const { seed } of seeds) {
       run = await runTests(dir, files, seed);
@@ -37,8 +40,9 @@ export async function replay(repo: string, ref: string, list: Receipt[]) {
       if (run.outcome !== 'pass') {
         return run;
       }
+      casesBySeed.push(run.passed!);
     }
-    return run;
+    return { ...run, casesBySeed };
   }));
   return new Map(list.map((receipt, index) => [receipt.id, runs[index]!]));
 }
@@ -170,12 +174,25 @@ export async function recall(repo: string, answer: unknown, ref: string, limit =
   };
 }
 
+function missingCases(before: string[], after: string[]) {
+  const counts = new Map<string, number>();
+  for (const name of after) {
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return before.filter(name => {
+    const remaining = counts.get(name) ?? 0;
+    counts.set(name, remaining - 1);
+    return remaining <= 0;
+  });
+}
+
 export async function review(repo: string, base: string, head: string) {
   const active = [...receipts(repo).values()].filter(({ status }) => status === 'verified' || status === 'shared');
   const list = active.map(({ receipt }) => receipt);
   const before = await replay(repo, base, list);
   const after = await replay(repo, head, list.filter(receipt => before.get(receipt.id)!.outcome === 'pass'));
   const findings = [];
+  const coverageReduced = [];
   const notTrueAtBase = [];
   const couldNotCheck = [];
   for (const { receipt, status } of active) {
@@ -187,10 +204,15 @@ export async function review(repo: string, base: string, head: string) {
       couldNotCheck.push({ ...describe(receipt), why: prior.detail });
     } else if (run && run.outcome !== 'pass') {
       findings.push({ ...describe(receipt), sharedInMeko: status === 'shared', problem: run.detail });
+    } else if (run?.casesBySeed) {
+      const missing = prior.casesBySeed!.flatMap((names, index) => missingCases(names, run.casesBySeed![index]!));
+      if (missing.length) {
+        coverageReduced.push({ id: receipt.id, ruleKey: receipt.ruleKey, missing });
+      }
     }
   }
   const inconclusive = after.size === 0 && couldNotCheck.length > 0;
-  return { base, head, checked: after.size, findings, notTrueAtBase, couldNotCheck, inconclusive };
+  return { base, head, checked: after.size, findings, coverageReduced, notTrueAtBase, couldNotCheck, inconclusive };
 }
 
 export function revoke(repo: string, id: string, reason: string) {

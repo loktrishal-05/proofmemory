@@ -32,11 +32,15 @@ Keep only endpoint files in `showcase/src/api/`.
 
 Both reviews run offline. On the base, failed assertions appear in `notTrueAtBase`. Errors and skipped cases appear in `couldNotCheck`. Review runs only the passing tests again on the staged snapshot or branch. It uses the receipt's copy even if you change or delete the test.
 
+Check `coverageReduced` in review and hook output even when the check passes. Each receipt's `missing` list names cases that disappeared, including duplicates. Removing an endpoint can trigger this warning without blocking a commit. Reusing the same names and counts or dropping assertions within one case can go unnoticed.
+
 - Exit 3 means a second run failed, skipped cases or could not run. See `findings`.
 - Exit 5 means the review was inconclusive. There were no findings, `checked` was zero and at least one base test was in `couldNotCheck`. Check its `why` and rerun the review.
 - Exit 0 covers the remaining cases with no findings. Stale rules alone never block a commit. If some checks passed, still investigate any entries in `couldNotCheck`.
 
 Run `node src/cli.ts doctor --rules` to check verified and shared rules at `HEAD` or add `--ref REF`. For each broken rule, `nextSteps` shows how to revoke it and submit a replacement with the same `ruleKey`. The command leaves the ledger unchanged. Treat `couldNotCheck` as unknown.
+
+For a replacement, a person can preview `share ID` without `--yes`. In `receipt.evidence.replacement`, compare the old and new tests on the new decision's `base` and `changed` code. An `error` means the check was inconclusive. This read-only comparison never blocks sharing.
 
 ## Why was my decision rejected by the proof gate, and what must its test do?
 

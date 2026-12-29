@@ -5,7 +5,7 @@ import { after, before, test } from 'node:test';
 import { badChanges, commit, createShop, decide, goodChange } from '../demo/fixture.ts';
 import { InvalidInput, submit } from '../src/gate.ts';
 import { git, readTap, runTests } from '../src/run.ts';
-import { audit } from '../src/store.ts';
+import { audit, record } from '../src/store.ts';
 
 let shop: Awaited<ReturnType<typeof createShop>>;
 
@@ -73,6 +73,37 @@ test('rate', () => assert.equal(rate, 1));
   };
   const receipt = await submit(shop.repo, await decide(shop.repo, shop.base, files));
   assert.equal(receipt.verdict, 'inconclusive', receipt.detail);
+});
+
+test('errors and skips in a previous verified proof do not block a replacement', async t => {
+  const { repo, base, remove } = await createShop();
+  t.after(remove);
+  const decision = await decide(repo, base, goodChange);
+  const content = `import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { handler } from '../src/api/orders.js';
+test('old proof', t => {
+  if (typeof handler().body.error === 'string') {
+    return t.skip();
+  }
+  if (process.env.FLAKE_SEED === '1') {
+    assert.fail('first seed failed');
+  }
+  throw new Error('cannot check');
+});`;
+  record(repo, {
+    type: 'receipt', id: 'old', ruleKey: decision.ruleKey, verdict: 'verified', flaky: true,
+    evidence: { withChange: [{ seed: 1 }, { seed: 37 }] },
+    tests: [{ path: 'test/error-envelope.test.js', content }],
+  });
+  record(repo, { type: 'receipt', id: 'withdrawn', ruleKey: decision.ruleKey, verdict: 'verified' });
+  record(repo, { type: 'revoked', receiptId: 'withdrawn' });
+  const receipt = await submit(repo, decision);
+  assert.equal(receipt.verdict, 'verified', receipt.detail);
+  assert.deepEqual(receipt.evidence!.replacement, {
+    old: { id: 'old', base: 'error', changed: 'error' },
+    new: { id: receipt.id, base: 'fail', changed: 'pass' },
+  });
 });
 
 const seeded = {

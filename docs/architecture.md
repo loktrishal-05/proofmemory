@@ -27,6 +27,8 @@ stateDiagram-v2
 
 Rejected and inconclusive decisions stay in the ledger with their reason. They are never sent to Meko.
 
+When verifying a replacement, the gate selects the shared receipt with the same `ruleKey`, falling back to the latest verified one. It runs the old proof on the new base and patched code and saves both proofs' outcomes in `evidence.replacement`. Only the patch hash survives, so `share ID` displays this snapshot without writing to the ledger. Errors and skips take precedence over assertion failures across seeds. The comparison never changes the verdict.
+
 ## One feature, from design to merge
 
 This shows the intended flow with an API key. We tested that path only against a stand-in server.
@@ -92,6 +94,8 @@ Recall excludes standard excerpts that quote the claim or reason of a receipt th
 `review --staged` copies the Git index and compares the staged snapshot with `HEAD`. Unstaged changes stay out. Branch review takes `--base` and `--head` instead. Both run verified and shared receipt tests offline. On the base, failed assertions go in `notTrueAtBase` and errors or skipped cases go in `couldNotCheck`. Only passing tests run again. `checked` counts those second runs.
 
 If a second run fails, skips cases or cannot run, review names the receipt in `findings` and exits 3. With no findings, zero checks and at least one base error or skip, review reports `inconclusive: true` and exits 5. Otherwise it exits 0, including when all rules are stale or there are no active rules.
+
+When both runs pass, review compares case names under their enclosing tests and suites for each seed. `coverageReduced` lists missing occurrences per receipt, counting duplicates and ignoring order. These warnings never affect the exit code. They cannot detect replacements that preserve names and counts or fewer assertions inside a case.
 
 `hook install` adds a pre-commit hook that runs `review --staged`. It prints the line to add by hand if a hook exists. Any nonzero exit blocks the commit. `git commit --no-verify` skips the hook, so keep branch review in CI.
 

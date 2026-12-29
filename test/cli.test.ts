@@ -49,6 +49,7 @@ test('commands use the documented exit codes', async () => {
   ]);
   assert.equal(noConfirm.code, 2);
   assert.match(noConfirm.stdout, /readdirSync/, 'the human sees the test before sharing');
+  assert.equal(JSON.parse(noConfirm.stdout).receipt.evidence.replacement, undefined);
   assert.equal(share.code, 4);
   assert.equal(recall.code, 4);
   assert.equal(audited.code, 0);
@@ -56,6 +57,30 @@ test('commands use the documented exit codes', async () => {
   assert.equal(unknown.code, 2);
   assert.equal(doctor.code, 4);
   assert.equal(JSON.parse(doctor.stdout).testLimits, 'ok');
+});
+
+test('share preview compares both proofs on the replacement base and patch without writing', async t => {
+  const { repo, base, remove } = await createShop();
+  t.after(remove);
+  const old = await submit(repo, await decide(repo, base, goodChange));
+  record(repo, { type: 'shared', receiptId: old.id });
+  record(repo, { type: 'receipt', id: 'draft', ruleKey: old.ruleKey, verdict: 'verified', tests: old.tests });
+  const nextBase = await commit(repo, goodChange, 'Use coded errors');
+  const files = {
+    'src/api/orders.js': goodChange['src/api/orders.js']!.replace('code:', 'kind:'),
+    'test/error-envelope.test.js': goodChange['test/error-envelope.test.js']!.replace('error.code', 'error.kind'),
+  };
+  const next = await submit(repo, await decide(repo, nextBase, files));
+  assert.equal(next.verdict, 'verified', next.detail);
+  const ledger = readFileSync(ledgerPath(repo));
+  const preview = spawnSync(process.execPath, [cli, 'share', next.id], { cwd: repo, env: environment(), encoding: 'utf8' });
+  assert.equal(preview.status, 2, preview.stderr);
+  assert.deepEqual(JSON.parse(preview.stdout).receipt.evidence.replacement, {
+    old: { id: old.id, base: 'pass', changed: 'fail' },
+    new: { id: next.id, base: 'fail', changed: 'pass' },
+  });
+  assert.deepEqual(readFileSync(ledgerPath(repo)), ledger);
+  assert.equal(receipts(repo).get(old.id)!.status, 'shared');
 });
 
 test('CLI and MCP recall hide failed rules even when test messages repeat them', async t => {
@@ -244,6 +269,22 @@ test('staged review and the pre-commit hook check the index despite conflicting 
   const fixed = spawnSync('git', ['commit', '-m', 'Fix refunds', '--only', file], { cwd: repo, encoding: 'utf8' });
   assert.equal(fixed.status, 0, fixed.stderr);
   assert.equal(await git(repo, ['show', `HEAD:${file}`]), newStyleHandler[file]);
+});
+
+test('the hook shows lost staged coverage and allows the commit', async t => {
+  const { repo, base, remove } = await createShop();
+  t.after(remove);
+  const receipt = await submit(repo, await decide(repo, base, goodChange));
+  await commit(repo, { ...goodChange, ...newStyleHandler }, 'Use coded errors');
+  const options = { cwd: repo, encoding: 'utf8' as const };
+  const install = spawnSync(process.execPath, [cli, 'hook', 'install'], options);
+  assert.equal(install.status, 0, install.stderr);
+  await git(repo, ['rm', '--cached', 'src/api/refunds.js']);
+  const result = spawnSync('git', ['commit', '-m', 'Remove refunds'], options);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, /coverageReduced/);
+  assert.ok(result.stderr.includes(receipt.id));
+  assert.match(result.stderr, /refunds\.js returns coded errors/);
 });
 
 test('hook install leaves an existing pre-commit hook intact', async () => {

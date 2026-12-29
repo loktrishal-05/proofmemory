@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
 import { git, mapLimit, resolveCommit, runTests, withWorktree } from './run.ts';
 import type { TestRun } from './run.ts';
-import { findReceipt, record } from './store.ts';
+import { findReceipt, receipts, record } from './store.ts';
 import type { Receipt, TestFile } from './store.ts';
 import { canonicalJson } from './vendor/ledger.ts';
 import { safePath } from './vendor/safe-path.ts';
@@ -220,7 +220,43 @@ function checkSeeds(before: TestRun[], after: TestRun[], flaky: boolean) {
   }
 }
 
-async function prove(repo: string, decision: Decision) {
+export function replaySeeds(receipt: Receipt) {
+  return receipt.flaky ? (receipt.evidence?.withChange ?? []) as { seed: number }[] : [{ seed: 1 }];
+}
+
+function outcome(runs: TestRun[]) {
+  if (!runs.length || runs.some(run => run.outcome === 'error' || run.skipped > 0)) {
+    return 'error';
+  }
+  return runs.some(run => run.outcome === 'fail') ? 'fail' : 'pass';
+}
+
+// Only the patch hash survives submission. Save the comparison now for the read-only share preview.
+async function previousProof(repo: string, decision: Decision, id: string, after: string) {
+  const versions = [...receipts(repo).values()].filter(({ receipt }) =>
+    receipt.ruleKey === decision.ruleKey && receipt.id !== id
+  );
+  const previous = versions.find(item => item.status === 'shared') ?? versions.findLast(item => item.status === 'verified');
+  if (!previous) {
+    return;
+  }
+  const old = previous.receipt;
+  async function check(dir: string) {
+    if (!old.tests.length) {
+      return 'error';
+    }
+    writeTests(dir, old.tests);
+    const files = old.tests.map(test => test.path);
+    const runs = await mapLimit(replaySeeds(old), ({ seed }) => runTests(dir, files, seed));
+    return outcome(runs);
+  }
+  // The gate's base checkout already contains the new proof. Start clean for the old one.
+  const base = await withWorktree(repo, decision.baseSha, check).catch(() => 'error');
+  const changed = await check(after).catch(() => 'error');
+  return { id: old.id, base, changed };
+}
+
+async function prove(repo: string, decision: Decision, id: string) {
   return withWorktree(repo, decision.baseSha, before => withWorktree(repo, decision.baseSha, async after => {
     const changes = await applyPatch(after, decision.patch);
     const proof = await checkChanges(after, changes, decision.paths);
@@ -247,9 +283,11 @@ async function prove(repo: string, decision: Decision) {
       }
     }
     const summarize = (runs: TestRun[]) => runs.map((run, index) => ({ seed: seeds[index]!, outcome: run.outcome }));
+    const old = await previousProof(repo, decision, id, after);
     return {
       tests,
       evidence: {
+        replacement: old && { old, new: { id, base: outcome(runsBefore), changed: outcome(runsAfter) } },
         withoutChange: summarize(runsBefore),
         withChange: summarize(runsAfter),
         failure: runsBefore.find(run => run.outcome === 'fail')!.detail,
@@ -285,7 +323,7 @@ export async function submit(repo: string, input: unknown): Promise<Receipt> {
     at: new Date().toISOString(),
   };
   try {
-    const proof = await prove(repo, decision);
+    const proof = await prove(repo, decision, id);
     return record(repo, { type: 'receipt', ...facts, verdict: 'verified', detail: '', ...proof }) as Receipt;
   } catch (error) {
     if (error instanceof Rejected) {
