@@ -10,6 +10,16 @@ A handler returns a plain object: `{ status: 400, body: { error: { code: 'MISSIN
 - Receipt `PM-8906035620947ef7` tests that an id made only of spaces gives the same answer as a missing id.
 - The API rules set status 400 for a missing id and 404 for an id that does not exist. No handler returns 404 yet.
 
+## What can a receipt's test miss?
+
+Run this from the repository root. Add `--ref REF` to check a commit other than `HEAD`.
+
+```sh
+node src/cli.ts counter PM-573ada7cc5c867e5 --patch showcase/counterexamples/remove-message.patch --patch showcase/counterexamples/remove-code.patch
+```
+
+Removing `error.message` from invoices survived. Removing `error.code` was caught. Caught patches do not prove the whole claim. Exit 3 means at least one patch survived, 5 means some checks were inconclusive and none survived, and 0 means all were caught. Check `why` for any `unchecked` result.
+
 ## Which steps and files are needed to add a new endpoint to the shop API?
 
 1. Call `recall_decisions` with `query` first. Follow every rule under `rules`. If recall fails, say so.
@@ -32,11 +42,15 @@ Keep only endpoint files in `showcase/src/api/`.
 
 Both reviews run offline. On the base, failed assertions appear in `notTrueAtBase`. Errors and skipped cases appear in `couldNotCheck`. Review runs only the passing tests again on the staged snapshot or branch. It uses the receipt's copy even if you change or delete the test.
 
+Check `coverageReduced` in review and hook output even when the check passes. Each receipt's `missing` list names cases that disappeared, including duplicates. Removing an endpoint can trigger this warning without blocking a commit. Reusing the same names and counts or dropping assertions within one case can go unnoticed.
+
 - Exit 3 means a second run failed, skipped cases or could not run. See `findings`.
 - Exit 5 means the review was inconclusive. There were no findings, `checked` was zero and at least one base test was in `couldNotCheck`. Check its `why` and rerun the review.
 - Exit 0 covers the remaining cases with no findings. Stale rules alone never block a commit. If some checks passed, still investigate any entries in `couldNotCheck`.
 
 Run `node src/cli.ts doctor --rules` to check verified and shared rules at `HEAD` or add `--ref REF`. For each broken rule, `nextSteps` shows how to revoke it and submit a replacement with the same `ruleKey`. The command leaves the ledger unchanged. Treat `couldNotCheck` as unknown.
+
+For a replacement, a person can preview `share ID` without `--yes`. In `receipt.evidence.replacement`, compare the old and new tests on the new decision's `base` and `changed` code. An `error` means the check was inconclusive. This read-only comparison never blocks sharing.
 
 ## Why was my decision rejected by the proof gate, and what must its test do?
 

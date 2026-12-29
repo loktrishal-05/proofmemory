@@ -166,10 +166,37 @@ test('proof', () => ${body});
     await git(repo, ['switch', '--quiet', '-c', 'bad', 'main']);
     // Deleting the test on the branch does not help: the receipt carries its own copy.
     await commit(repo, { ...oldStyleHandler, 'test/error-envelope.test.js': null }, 'Add refunds the old way');
-    assert.deepEqual((await review(repo, 'main', 'good')).findings, []);
-    const { findings } = await review(repo, 'main', 'bad');
+    const added = await review(repo, 'main', 'good');
+    assert.deepEqual(added.findings, []);
+    assert.deepEqual(added.coverageReduced, []);
+    const { findings, coverageReduced } = await review(repo, 'main', 'bad');
+    assert.deepEqual(coverageReduced, []);
     assert.equal(findings.length, 1);
     assert.match(findings[0]!.problem, /refunds\.js must return/);
+  });
+
+  test('branch review counts duplicate passing names and detects replacements at equal totals', async t => {
+    const { repo, base, remove } = await createShop();
+    t.after(remove);
+    const content = `import { describe, test } from 'node:test';
+import { existsSync } from 'node:fs';
+const changed = existsSync('changed') && process.env.FLAKE_SEED === '1';
+describe('api', () => {
+  for (const name of changed ? ['new', 'same', 'extra'] : ['same', 'old', 'same']) {
+    test(name, () => {});
+  }
+});`;
+    record(repo, {
+      type: 'receipt', id: 'proof', ruleKey: 'shop.api', verdict: 'verified', flaky: true,
+      tests: [{ path: 'test/proof.test.js', content }],
+      evidence: { withChange: [{ seed: 1 }, { seed: 37 }] },
+    });
+    const head = await commit(repo, { changed: '' }, 'Change discovered cases');
+    const report = await review(repo, base, head);
+    assert.deepEqual(report.findings, []);
+    assert.deepEqual(report.coverageReduced, [
+      { id: 'proof', ruleKey: 'shop.api', missing: ['api > old', 'api > same'] },
+    ]);
   });
 
   test('a late promotion cannot undo revocation or replace the current rule', async t => {

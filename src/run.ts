@@ -14,13 +14,14 @@ export type TestRun = {
   tests: number;
   skipped: number;
   detail: string;
+  passed?: string[];
 };
 
 // Hooks, fsmonitor and line-ending conversion could run code or change the tested bytes.
 const gitConfig = ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', '-c', 'core.autocrlf=false'];
 
-export async function git(cwd: string, args: string[]) {
-  const { stdout } = await execute('git', [...gitConfig, ...args], { cwd, maxBuffer: maxOutput, windowsHide: true });
+export async function git(cwd: string, args: string[], env = process.env) {
+  const { stdout } = await execute('git', [...gitConfig, ...args], { cwd, env, maxBuffer: maxOutput, windowsHide: true });
   return stdout;
 }
 
@@ -96,6 +97,26 @@ function summary(output: string, name: string) {
   return Number(values.at(-1)?.[1] ?? Number.NaN);
 }
 
+// Node numbers cases in discovery order. Keep their names and enclosing suites instead.
+function passedCases(output: string) {
+  const names: string[] = [];
+  const path: string[] = [];
+  for (const line of output.split(/\r?\n/)) {
+    const row = /^((?:    )*)(# Subtest: |ok \d+ - )([^\r\n]*)$/.exec(line);
+    if (row) {
+      path.length = row[1]!.length / 4;
+      path.push(row[3]!.replace(/\\([\\#])/g, '$1'));
+      if (row[2]!.startsWith('ok')) {
+        names.push(path.join(' > '));
+      }
+    } else if (/^ *type: 'suite'$/.test(line)) {
+      // TAP reports a successful suite as another "ok" before identifying its type.
+      names.pop();
+    }
+  }
+  return names;
+}
+
 export function readTap(output: string): TestRun {
   const tests = summary(output, 'tests');
   const failed = summary(output, 'fail') + summary(output, 'cancelled');
@@ -107,7 +128,7 @@ export function readTap(output: string): TestRun {
     return { outcome: 'error', tests, skipped, detail: 'No tests ran' };
   }
   if (failed === 0) {
-    return { outcome: 'pass', tests, skipped, detail: '' };
+    return { outcome: 'pass', tests, skipped, detail: '', passed: skipped ? [] : passedCases(output) };
   }
   // A missing import also "fails". Only a failed assertion shows the behaviour is wrong.
   const failures = [...output.matchAll(/^( *)not ok .*\r?\n\1  ---\r?\n([\s\S]*?)^\1  \.\.\.\r?$/gm)];

@@ -27,6 +27,8 @@ stateDiagram-v2
 
 Rejected and inconclusive decisions stay in the ledger with their reason. They are never sent to Meko.
 
+When verifying a replacement, the gate selects the shared receipt with the same `ruleKey`, falling back to the latest verified one. It runs the old proof on the new base and patched code and saves both proofs' outcomes in `evidence.replacement`. Only the patch hash survives, so `share ID` displays this snapshot without writing to the ledger. Errors and skips take precedence over assertion failures across seeds. The comparison never changes the verdict.
+
 ## One feature, from design to merge
 
 This shows the intended flow with an API key. We tested that path only against a stand-in server.
@@ -93,9 +95,17 @@ Recall excludes standard excerpts that quote the claim or reason of a receipt th
 
 If a second run fails, skips cases or cannot run, review names the receipt in `findings` and exits 3. With no findings, zero checks and at least one base error or skip, review reports `inconclusive: true` and exits 5. Otherwise it exits 0, including when all rules are stale or there are no active rules.
 
+When both runs pass, review compares case names under their enclosing tests and suites for each seed. `coverageReduced` lists missing occurrences per receipt, counting duplicates and ignoring order. These warnings never affect the exit code. They cannot detect replacements that preserve names and counts or fewer assertions inside a case.
+
 `hook install` adds a pre-commit hook that runs `review --staged`. It prints the line to add by hand if a hook exists. Any nonzero exit blocks the commit. `git commit --no-verify` skips the hook, so keep branch review in CI.
 
 `doctor --rules` checks verified and shared rules offline at `HEAD` or `--ref REF`. It groups them under `holds`, `broken` and `couldNotCheck`. Each broken rule has `nextSteps` to revoke it and submit a replacement with the same `ruleKey`. The command leaves the ledger unchanged.
+
+## Counterexamples
+
+`counter` first runs a verified or shared receipt's saved test at the requested commit. If it passes, each patch gets a fresh worktree at that commit. Git stages the diff in isolation so ProofMemory can reject links, protected paths and proof edits before checking out files. The command runs offline and leaves the developer's files and ledger unchanged.
+
+An assertion failure means `caught`, a pass means `survived`. A failed baseline, unusable patch, test error or skipped case means `unchecked`. For flaky proofs an error or skip on any recorded seed takes precedence over an assertion failure.
 
 ## Limits
 
@@ -108,6 +118,7 @@ Hostile test code can fake its own test output. A person must read the test befo
 | File | Job |
 | --- | --- |
 | `src/gate.ts` | Checks a decision and writes the verdict |
+| `src/counter.ts` | Checks deliberate regressions against one saved proof |
 | `src/run.ts` | Clean Git checkouts and restricted test runs |
 | `src/store.ts` | The hash-chained ledger |
 | `src/memory.ts` | Share, recall, review and revoke |

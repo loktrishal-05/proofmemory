@@ -1,0 +1,12 @@
+diff --git a/showcase/src/api/invoices.js b/showcase/src/api/invoices.js
+--- a/showcase/src/api/invoices.js
++++ b/showcase/src/api/invoices.js
+@@ -1,7 +1,7 @@
+ export function handler(id) {
+   if (typeof id === 'string') id = id.trim();
+   if (!id) {
+-    return { status: 400, body: { error: { code: 'MISSING_ID', message: 'missing id' } } };
++    return { status: 400, body: { error: { message: 'missing id' } } };
+   }
+   return { status: 200, body: { id } };
+ }

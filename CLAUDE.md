@@ -36,9 +36,9 @@ Follow `AGENTS.md`. It holds the memory rules for every coding agent.
 - ProofMemory showed no gain in rule-following over ordinary Meko in round 1. Always say so next to the bad-claim result.
 
 ## Next step
-The build plan is `notes/PLAN.md` (local, ignored by git). Follow it in order.
+The build plan is `notes/PLAN-2.md` (local, ignored by git). Follow it in order.
 
 1. Optional: put `MEKO_API_KEY` and `MEKO_DATAPACK_ID` in `.env` and run `node src/cli.ts doctor`, to test the API-key path on hosted Meko.
 2. The repository is public and `docs/site` deploys to https://loktrishal-05.github.io/proofmemory/ on every push to `main`, both since 28 Dec 2026. The user records the video (`docs/video-script.md`), adds its link to `docs/submission.md` and submits. Anything committed is public.
-3. Ask before running the benchmark again: it spends Claude and Codex usage. Round 3 (`benchmark/round3.md`) is prepared and not run. Preview it with `node benchmark/run.ts --dry-run`.
+3. Ask before running the benchmark again: it spends Claude and Codex usage. Round 3 ran on 29 Dec 2026 (`results/benchmark/round3-summary.md`).
 4. Freeze features on 10 Jan 2027.
