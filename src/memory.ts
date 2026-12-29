@@ -7,7 +7,7 @@ import { receipts, record } from './store.ts';
 import type { Receipt } from './store.ts';
 import { canonicalJson } from './vendor/ledger.ts';
 
-const idPattern = /PM-[0-9a-f]{16}/g;
+const idPattern = /PM-[0-9a-f]{16}\b/g;
 
 export class PolicyError extends Error {}
 

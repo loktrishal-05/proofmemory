@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
 import { git, mapLimit, resolveCommit, runTests, withWorktree } from './run.ts';
 import type { TestRun } from './run.ts';
-import { findReceipt, receipts, record } from './store.ts';
+import { findReceipt, receiptId, receipts, record } from './store.ts';
 import type { Receipt, TestFile } from './store.ts';
 import { canonicalJson } from './vendor/ledger.ts';
 import { safePath } from './vendor/safe-path.ts';
@@ -319,7 +319,7 @@ export async function submit(repo: string, input: unknown): Promise<Receipt> {
   }
   const { patch, agent, ...claim } = decision;
   const patchHash = digest(patch);
-  const id = `PM-${digest(canonicalJson({ ...claim, patchHash, policy })).slice(0, 16)}`;
+  const id = receiptId({ ...claim, patchHash, policy });
   const known = findReceipt(repo, id);
   if (known && known.verdict !== 'inconclusive') {
     return known;

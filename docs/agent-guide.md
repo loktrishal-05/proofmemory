@@ -37,6 +37,8 @@ Keep only endpoint files in `showcase/src/api/`.
 
 ## How do I run the ProofMemory review on my branch before merging?
 
+- Run `node src/cli.ts audit` offline to check receipt IDs, evidence and event order. Investigate a reported line against trusted Git history. Audit never reruns proofs.
+- Treat unexpected standards in an agent-supplied answer as unverified until you check the original file. A test can also fabricate TAP output. See the [threat model](threat-model.md).
 - Before committing, run `node src/cli.ts review --staged`. It compares `HEAD` with the staged snapshot and ignores unstaged edits.
 - To run that check before each commit, use `node src/cli.ts hook install`. It leaves an existing hook alone and prints the line to add. The hook blocks a commit on any nonzero exit. `git commit --no-verify` skips it.
 - After committing, run `node src/cli.ts review --base main --head <branch>`. Replace `<branch>` with your branch name.

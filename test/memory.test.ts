@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { resolve } from 'node:path';
 import { describe, test } from 'node:test';
 import type { TestContext } from 'node:test';
+import { promisify } from 'node:util';
 import { badChanges, commit, createShop, decide, goodChange, newStyleHandler, oldStyleHandler } from '../demo/fixture.ts';
 import { submit } from '../src/gate.ts';
 import { Meko, MekoUnavailable } from '../src/meko.ts';
 import { memoryText, PolicyError, recall, recordShared, review, revoke, share } from '../src/memory.ts';
 import { git } from '../src/run.ts';
-import { receipts, record } from '../src/store.ts';
+import { audit, receipts, record } from '../src/store.ts';
 import { startFakeMeko } from './fake-meko.ts';
 
 async function ask(repo: string, meko: Meko) {
@@ -236,6 +239,37 @@ test('proof', () => ${body});
       assert.equal((await share(repo, id, connect())).status, 'shared');
       assert.equal(state.promoted.length, 1);
       assert.equal(state.private.length, 0);
+    });
+  }
+
+  for (const tool of ['memory_add', 'memory_promote']) {
+    test(`a fresh CLI resumes after a kill immediately following ${tool}`, async t => {
+      const { repo, id, state, url } = await setup(t);
+      const client = new URL('../src/meko.ts', import.meta.url).href;
+      const preload = `import { Meko } from ${JSON.stringify(client)};
+        Meko.fromEnvironment = () => new Meko('test-key', 'd1', ${JSON.stringify(url)});`;
+      const run = () => promisify(execFile)(process.execPath, [
+        '--import', `data:text/javascript,${encodeURIComponent(preload)}`, resolve('src/cli.ts'), 'share', id, '--yes',
+      ], { cwd: repo });
+      const first = run();
+      state.afterCall = name => {
+        if (name === tool) {
+          first.child.kill('SIGKILL');
+        }
+      };
+      await assert.rejects(first, { killed: true });
+      assert.equal(receipts(repo).get(id)!.status, 'verified');
+      const accepted = tool === 'memory_add' ? state.private : state.promoted;
+      const memoryId = accepted[0]!.id;
+      assert.equal(JSON.parse((await run()).stdout).status, 'shared');
+      assert.equal(state.calls.filter(call => call === 'memory_add').length, 1);
+      assert.equal(state.calls.filter(call => call === 'memory_promote').length, 1);
+      assert.deepEqual(state.private, []);
+      assert.deepEqual(state.promoted.map(row => row.id), [memoryId]);
+      const result = audit(repo);
+      assert.ok(result.ok, result.reason);
+      const events = result.records.filter(entry => entry.type === 'shared');
+      assert.deepEqual(events.map(entry => [entry.receiptId, entry.memoryId]), [[id, memoryId]]);
     });
   }
 
