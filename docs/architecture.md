@@ -76,7 +76,7 @@ In the [saved sessions](../results/transfer), Claude Code promoted the first two
 
 ## Two ways to reach Meko
 
-[AGENTS.md](../AGENTS.md) asks agents to call `recall_decisions` with `query` first. The MCP tool description still suggests searching Meko first. The tool accepts either input. If given both, it uses `mekoAnswer`.
+[AGENTS.md](../AGENTS.md) asks agents to call `recall_decisions` with `query` first. The tool accepts either input. If given both, it uses `mekoAnswer`.
 
 1. **API key and datapack ID in the environment or `.env`.** With `query` alone, ProofMemory searches Meko and filters the answer before the agent sees it. No raw memories reach the agent through this call. `share ID --yes`, `standards`, `doctor` and `recall --query` also call Meko directly. We tested this path only against a stand-in server.
 2. **Agent sign-in (OAuth).** If recall reports missing credentials, the agent calls `knowledgebase_search`. It reads Meko's raw answer first and passes the whole answer as `mekoAnswer` to `recall_decisions`. ProofMemory needs no stored key for this path.

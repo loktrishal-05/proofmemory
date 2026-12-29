@@ -19,8 +19,8 @@ const tools = [
   {
     name: 'recall_decisions',
     description: 'Get proven team rules before you design, edit or review code. Each rule is re-tested at the commit you name. '
-      + 'First call Meko knowledgebase_search and pass its whole answer as mekoAnswer. '
-      + 'Without Meko tools, pass query instead, which needs an API key. Cite the receipt id of any rule you follow.',
+      + 'First pass query: ProofMemory searches Meko itself, so unchecked memories never reach you. This needs an API key. '
+      + 'Without one, call Meko knowledgebase_search and pass its whole answer as mekoAnswer. Cite the receipt id of any rule you follow.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
