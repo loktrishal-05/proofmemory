@@ -71,6 +71,8 @@ In the [saved sessions](../results/transfer), Claude Code promoted the first two
 
 ## Two ways to reach Meko
 
+With a key, `recall_decisions` filters Meko's answer before the agent sees it. With only a sign-in, the agent reads Meko's raw answer first and recall then says which rules hold. The key path has been tested against a stand-in server, not hosted Meko.
+
 1. **The agent's own sign-in (OAuth).** The agent calls `knowledgebase_search` and passes the answer to `recall_decisions`. No key is stored.
 2. **An API key in `.env`.** ProofMemory calls Meko itself for `share ID --yes`, `standards`, `doctor` and `recall --query`. The MCP tool `recall_decisions` also uses the key when given a `query` without a `mekoAnswer`.
 
