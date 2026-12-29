@@ -128,18 +128,39 @@ export async function recall(repo: string, answer: unknown, ref: string, limit =
       ignored++;
     }
   }
-  const suggested = [...ids].slice(0, limit).map(id => known.get(id)!.receipt);
+  const suggested = [...ids].map(id => known.get(id)!.receipt);
   const runs = await replay(repo, ref, suggested);
   // Tests take time. Someone may have revoked or replaced a rule meanwhile.
   const current = receipts(repo);
-  const list = suggested.filter(({ id }) => current.get(id)?.status === 'shared');
-  const holds = list.filter(receipt => runs.get(receipt.id)!.outcome === 'pass');
-  const doesNotHold = list.filter(receipt => runs.get(receipt.id)!.outcome !== 'pass');
+  const rules = [];
+  const notTrueHere = [];
+  const couldNotCheck = [];
+  const omitted = [];
+  for (const receipt of suggested) {
+    const { id } = receipt;
+    if (current.get(id)?.status !== 'shared') {
+      continue;
+    }
+    const run = runs.get(id)!;
+    if (run.outcome === 'fail') {
+      notTrueHere.push({ ...describe(receipt), why: run.detail });
+    } else if (run.outcome === 'error') {
+      couldNotCheck.push({ ...describe(receipt), why: run.detail });
+    } else if (rules.length < limit) {
+      rules.push(describe(receipt));
+    } else {
+      omitted.push({ id, why: 'over the limit' });
+    }
+  }
+  const approvedStandards = standards.slice(0, limit);
   return {
     ref,
-    rules: holds.map(describe),
-    notTrueHere: doesNotHold.map(receipt => ({ ...describe(receipt), why: runs.get(receipt.id)!.detail })),
-    approvedStandards: standards.slice(0, limit),
+    rules,
+    notTrueHere,
+    couldNotCheck,
+    omitted,
+    approvedStandards,
+    omittedStandards: standards.length - approvedStandards.length,
     ignoredWithoutReceipt: ignored,
   };
 }

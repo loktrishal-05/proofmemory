@@ -38,7 +38,7 @@ In the [saved sessions](results/transfer/README.md), Claude Code promoted the fi
 Memory tools store what an agent claims. ProofMemory stores a claim together with the test that proved it. That one test is used three times:
 
 1. **Admission.** `submit` runs it without and with the change, in clean checkouts.
-2. **Recall.** `recall` runs it again at your commit. A rule that no longer holds there is listed separately and is not returned as a rule.
+2. **Recall.** `recall` replays every shared receipt Meko suggests at your commit. Failed assertions go in `notTrueHere`. Timeouts, missing imports and skipped cases go in `couldNotCheck` with a reason in `why`. Whether those rules hold is unknown.
 3. **Review.** `review` runs every proven rule against a branch and cites the receipt that the branch breaks. No model decides the outcome, and deleting the test on the branch does not help, because the receipt carries its own copy.
 
 ```mermaid
@@ -89,8 +89,10 @@ Run them as `node src/cli.ts <command>` inside a Git repository.
 | `share ID --yes` | Puts a verified decision in Meko. Without `--yes` it only shows what would be shared |
 | `share ID --yes --memory-id ID` | Records a decision you promoted through an agent's sign-in |
 | `standards FILE...` | Uploads style guides, decision records or API rules to Meko. Requires an API key. |
-| `recall --query TEXT [--ref REF]` | Checks shared rules at a branch or commit (default `HEAD`). Returns at most 5 rules and 5 approved standards. |
+| `recall --query TEXT [--ref REF]` | Checks shared rules at a branch or commit (default `HEAD`). Returns the first 5 passing rules and first 5 approved standards in search order. `omitted` lists each extra passing receipt's id and why it was left out. `omittedStandards` counts extra standards. |
 | `review --base main --head my-branch` | Re-runs proven rules against a branch |
+| `review --staged` | Checks the staged snapshot against `HEAD`, ignoring unstaged edits. Prints the usual review JSON and exits 3 for a broken rule. |
+| `hook install` | Installs a pre-commit hook in Git's configured hooks directory. If a hook already exists, prints the line to add by hand and leaves the file alone. |
 | `revoke ID --reason TEXT` | Stops using a decision |
 | `audit` | Checks the receipt chain |
 | `doctor` | Checks Node, Git, the test limits and Meko |
@@ -100,6 +102,11 @@ A decision file has `ruleKey`, `claim`, `reason`, `paths`, `baseSha` (full commi
 
 Exit codes are 0 for success, 1 for an error, 2 for bad input, 3 for rejection or a broken rule, 4 when Meko is unavailable and 5 for an inconclusive result.
 `share ID` without `--yes` only previews the decision and also returns 2.
+
+Install the hook after the first commit because `review --staged` needs a `HEAD` to compare against.
+The hook blocks the commit on any nonzero exit, including a check that could not run.
+Resolve and stage merge conflicts before reviewing. Resolved merges are compared with the current `HEAD`.
+`git commit --no-verify` skips the hook, so keep running branch review in CI.
 
 ## What the gate rejects
 

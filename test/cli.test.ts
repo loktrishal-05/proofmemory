@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { execFile, spawn } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { after, before, test } from 'node:test';
-import { createShop, decide, goodChange } from '../demo/fixture.ts';
+import { commit, createShop, decide, goodChange, newStyleHandler, oldStyleHandler } from '../demo/fixture.ts';
+import { submit } from '../src/gate.ts';
+import { git, resolveCommit } from '../src/run.ts';
 import { audit, ledgerPath, receipts, record } from '../src/store.ts';
 
 const cli = resolve('src/cli.ts');
@@ -54,6 +56,58 @@ test('commands use the documented exit codes', async () => {
   assert.equal(unknown.code, 2);
   assert.equal(doctor.code, 4);
   assert.equal(JSON.parse(doctor.stdout).testLimits, 'ok');
+});
+
+test('staged review and the pre-commit hook check the index despite conflicting unstaged edits', async () => {
+  const { repo, base } = shop;
+  const receipt = await submit(repo, await decide(repo, base, goodChange));
+  assert.equal(receipt.verdict, 'verified', receipt.detail);
+  const head = await commit(repo, goodChange, 'Use coded errors');
+  const file = 'src/api/refunds.js';
+  const refunds = join(repo, file);
+  const index = join(repo, '.git', 'index');
+  writeFileSync(refunds, newStyleHandler[file]!);
+  await git(repo, ['add', file]);
+  writeFileSync(refunds, oldStyleHandler[file]!);
+  const allowed = await run('review', '--staged');
+  assert.equal(allowed.code, 0, allowed.stderr);
+  assert.equal(JSON.parse(allowed.stdout).checked, 1);
+  assert.equal(readFileSync(refunds, 'utf8'), oldStyleHandler[file]);
+
+  await git(repo, ['add', file]);
+  writeFileSync(refunds, newStyleHandler[file]!);
+  const before = readFileSync(index);
+  const blocked = await run('review', '--staged');
+  assert.equal(blocked.code, 3, blocked.stderr);
+  assert.equal(JSON.parse(blocked.stdout).findings[0].id, receipt.id);
+  assert.deepEqual(readFileSync(index), before);
+  assert.equal(readFileSync(refunds, 'utf8'), newStyleHandler[file]);
+  assert.equal(await resolveCommit(repo, 'HEAD'), head);
+
+  await git(repo, ['config', 'core.hooksPath', 'team hooks']);
+  const installed = await run('hook', 'install');
+  assert.equal(installed.code, 0, installed.stderr);
+  const attempt = spawnSync('git', ['commit', '-m', 'Break refunds'], { cwd: repo, encoding: 'utf8' });
+  assert.equal(attempt.status, 1, attempt.stderr);
+  assert.match(attempt.stderr, /refunds\.js must return/);
+  assert.equal(await resolveCommit(repo, 'HEAD'), head);
+
+  // A path-limited commit gives the hook a different index containing the fix.
+  const fixed = spawnSync('git', ['commit', '-m', 'Fix refunds', '--only', file], { cwd: repo, encoding: 'utf8' });
+  assert.equal(fixed.status, 0, fixed.stderr);
+  assert.equal(await git(repo, ['show', `HEAD:${file}`]), newStyleHandler[file]);
+});
+
+test('hook install leaves an existing pre-commit hook intact', async () => {
+  await git(shop.repo, ['config', 'core.hooksPath', '.git/hooks']);
+  const hook = join(shop.repo, '.git', 'hooks', 'pre-commit');
+  const original = '#!/bin/sh\necho existing\n';
+  writeFileSync(hook, original);
+  const install = await run('hook', 'install');
+  assert.equal(install.code, 2);
+  assert.match(install.stderr, /already exists/);
+  assert.match(install.stderr, /review --staged/);
+  assert.equal(readFileSync(hook, 'utf8'), original);
 });
 
 test('the MCP server offers no way to share', async () => {

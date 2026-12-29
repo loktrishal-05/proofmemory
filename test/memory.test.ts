@@ -75,6 +75,50 @@ describe('memory', { concurrency: 4 }, () => {
     assert.deepEqual(answer.approvedStandards, [`Guide that names ${id}`]);
     assert.equal(answer.ignoredWithoutReceipt, 1);
     assert.deepEqual(answer.rules.map(rule => rule.id), [id]);
+    assert.equal(answer.omittedStandards, 0);
+    assert.deepEqual(answer.omitted, []);
+  });
+
+  test('recall limits passing rules in search order and reports omissions', async t => {
+    const { repo, base, remove } = await createShop();
+    t.after(remove);
+    const stale = 'PM-0000000000000001';
+    const first = 'PM-0000000000000003';
+    const extra = 'PM-0000000000000002';
+    const broken = 'PM-0000000000000004';
+    const lateFailure = 'PM-0000000000000005';
+    for (const [id, body] of [
+      [stale, 'assert.fail("stale")'],
+      [extra, 'assert.ok(true)'],
+      [first, 'assert.ok(true)'],
+      [broken, 'import("./missing.js")'],
+      [lateFailure, 'assert.fail("also stale")'],
+    ] as const) {
+      const content = `import { test } from 'node:test';
+import assert from 'node:assert/strict';
+test('proof', () => ${body});
+`;
+      record(repo, {
+        type: 'receipt', id, ruleKey: id, verdict: 'verified',
+        tests: [{ path: 'test/proof.test.js', content }],
+      });
+      recordShared(repo, id, id);
+    }
+    const results = [
+      { chunk_text: `${stale} ${first} ${first} ${extra} ${broken}` },
+      { chunk_text: lateFailure },
+      { chunk_text: 'First guide', metadata_filters: {}, document_id: 'd1' },
+      { chunk_text: 'Second guide', metadata_filters: {}, document_id: 'd2' },
+    ];
+    const answer = await recall(repo, { results }, base, 1);
+    assert.deepEqual(answer.rules.map(rule => rule.id), [first]);
+    assert.deepEqual(answer.notTrueHere.map(rule => rule.id), [stale, lateFailure]);
+    assert.match(answer.notTrueHere[1]!.why, /also stale/);
+    assert.deepEqual(answer.couldNotCheck.map(rule => rule.id), [broken]);
+    assert.match(answer.couldNotCheck[0]!.why, /missing\.js/);
+    assert.deepEqual(answer.omitted, [{ id: extra, why: 'over the limit' }]);
+    assert.deepEqual(answer.approvedStandards, ['First guide']);
+    assert.equal(answer.omittedStandards, 1);
   });
 
   test('sharing ignores trace mentions before promotion and during confirmation', async t => {
@@ -183,8 +227,15 @@ test('seeded', t => {
       const head = await commit(repo, { [marker]: '' }, marker);
       const answer = await recall(repo, { results: [{ chunk_text: id }] }, head);
       assert.deepEqual(answer.rules, []);
-      assert.equal(answer.notTrueHere.length, 1);
-      assert.match(answer.notTrueHere[0]!.why, new RegExp(marker));
+      if (marker === 'skip') {
+        assert.deepEqual(answer.notTrueHere, []);
+        assert.equal(answer.couldNotCheck[0]!.id, id);
+        assert.match(answer.couldNotCheck[0]!.why, /skip/);
+      } else {
+        assert.deepEqual(answer.couldNotCheck, []);
+        assert.equal(answer.notTrueHere[0]!.id, id);
+        assert.match(answer.notTrueHere[0]!.why, /seed failed/);
+      }
       const report = await review(repo, base, head);
       assert.equal(report.findings.length, 1);
       assert.equal(report.findings[0]!.id, id);
@@ -197,7 +248,9 @@ test('seeded', t => {
     await commit(repo, goodChange, 'Use coded errors');
     const pending = recall(repo, { results: [{ chunk_text: id }] }, 'HEAD');
     revoke(repo, id, 'Withdrawn during replay');
-    assert.deepEqual((await pending).rules, []);
+    const answer = await pending;
+    assert.deepEqual(answer.rules, []);
+    assert.deepEqual(answer.omitted, []);
   });
 
   test('a revoked rule leaves recall and review', async t => {
