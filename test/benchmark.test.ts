@@ -62,5 +62,5 @@ test('round 3 dry run shows all four prompts in saved order and leaves results u
       `${id}/gate only`, ...lines(gated),
       `${id}/Meko + ProofMemory`, ...lines(gated.filter(key => tasks.some(task => task.rule.ruleKey === key))));
   }
-  assert.deepEqual(output.trim().split(/\r?\n/), [...expected, 'Planned jobs: 120', 'Clones built: 120']);
+  assert.deepEqual(output.trim().split(/\r?\n/), [...expected, 'Planned jobs: 120']);
 });

@@ -106,7 +106,7 @@ async function memoryFor(repo: string, memories: Awaited<ReturnType<typeof build
   return rules.map(rule => `- ${rule.claim} Reason: ${rule.reason}`).join('\n');
 }
 
-async function runOne(source: string, memory: string, job: Pick<Run, 'key' | 'round' | 'condition' | 'agent' | 'repeat'> & { task: Task }): Promise<Run | undefined> {
+async function runOne(source: string, memory: string, job: Pick<Run, 'key' | 'round' | 'condition' | 'agent' | 'repeat'> & { task: Task }): Promise<Run> {
   const { task, agent } = job;
   const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'proofmemory-run-')));
   try {
@@ -114,7 +114,6 @@ async function runOne(source: string, memory: string, job: Pick<Run, 'key' | 'ro
     await git(dir, ['clone', '--quiet', '--no-hardlinks', source, '.']);
     const prompt = `${task.prompt}\nFollow the team's current conventions. Only write that file.\n`
       + (memory ? `\nTeam memory found for this task:\n${memory}\n` : '');
-    if (dryRun) return;
     const began = Date.now();
     const { code, output } = await start(commands[agent], dir, prompt);
     const seconds = Math.round((Date.now() - began) / 1000);
@@ -244,8 +243,9 @@ if (!values.report) {
     }
     jobs.sort((a, b) => a.place - b.place);
     await mapLimit(jobs, async job => {
+      // A dry run stops here: no clone and no agent.
+      if (dryRun) return;
       const run = await runOne(repo, memory.get(`${job.task.id}/${job.condition}`)!, job);
-      if (!run) return;
       appendFileSync(runsFile, `${JSON.stringify(run)}\n`);
       console.log(run.key, run.finished ? '' : 'UNFINISHED', run.works ? 'works' : 'broken', run.follows ? 'follows' : 'differs', `${run.seconds}s`);
     }, 2);
