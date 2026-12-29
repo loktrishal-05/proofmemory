@@ -113,9 +113,9 @@ test('proof', () => ${body});
     const answer = await recall(repo, { results }, base, 1);
     assert.deepEqual(answer.rules.map(rule => rule.id), [first]);
     assert.deepEqual(answer.notTrueHere.map(rule => rule.id), [stale, lateFailure]);
-    assert.match(answer.notTrueHere[1]!.why, /also stale/);
+    assert.equal(answer.notTrueHere[1]!.why, 'Assertion failed');
     assert.deepEqual(answer.couldNotCheck.map(rule => rule.id), [broken]);
-    assert.match(answer.couldNotCheck[0]!.why, /missing\.js/);
+    assert.equal(answer.couldNotCheck[0]!.why, 'Proof test error');
     assert.deepEqual(answer.omitted, [{ id: extra, why: 'over the limit' }]);
     assert.deepEqual(answer.approvedStandards, ['First guide']);
     assert.equal(answer.omittedStandards, 1);
@@ -231,10 +231,14 @@ test('seeded', t => {
         assert.deepEqual(answer.notTrueHere, []);
         assert.equal(answer.couldNotCheck[0]!.id, id);
         assert.match(answer.couldNotCheck[0]!.why, /skip/);
+        const skipped = await review(repo, head, base);
+        assert.equal(skipped.inconclusive, true);
+        assert.equal(skipped.couldNotCheck[0]!.id, id);
+        assert.deepEqual(skipped.notTrueAtBase, []);
       } else {
         assert.deepEqual(answer.couldNotCheck, []);
         assert.equal(answer.notTrueHere[0]!.id, id);
-        assert.match(answer.notTrueHere[0]!.why, /seed failed/);
+        assert.equal(answer.notTrueHere[0]!.why, 'Assertion failed');
       }
       const report = await review(repo, base, head);
       assert.equal(report.findings.length, 1);

@@ -181,6 +181,10 @@ async function main() {
       delete process.env.GIT_INDEX_FILE;
       const report = await review(repo, base, head);
       print(report);
+      if (report.inconclusive) {
+        console.error('Review inconclusive. No rule reached the second check. See couldNotCheck for base test errors or skips.');
+        return 5;
+      }
       return report.findings.length === 0 ? 0 : 3;
     }
     case 'hook': {

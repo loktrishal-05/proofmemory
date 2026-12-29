@@ -137,22 +137,27 @@ export async function recall(repo: string, answer: unknown, ref: string, limit =
   const couldNotCheck = [];
   const omitted = [];
   for (const receipt of suggested) {
-    const { id } = receipt;
+    const { id, ruleKey } = receipt;
     if (current.get(id)?.status !== 'shared') {
       continue;
     }
     const run = runs.get(id)!;
+    // Test messages can quote the claim or reason verbatim.
     if (run.outcome === 'fail') {
-      notTrueHere.push({ ...describe(receipt), why: run.detail });
+      notTrueHere.push({ id, ruleKey, why: 'Assertion failed' });
     } else if (run.outcome === 'error') {
-      couldNotCheck.push({ ...describe(receipt), why: run.detail });
+      const why = run.skipped > 0 ? 'Proof test skipped cases' : 'Proof test error';
+      couldNotCheck.push({ id, ruleKey, why });
     } else if (rules.length < limit) {
       rules.push(describe(receipt));
     } else {
       omitted.push({ id, why: 'over the limit' });
     }
   }
-  const approvedStandards = standards.slice(0, limit);
+  const withheld = suggested.filter(({ id }) => runs.get(id)!.outcome !== 'pass');
+  const approvedStandards = standards.filter(text => !withheld.some(({ claim, reason }) =>
+    (claim && text.includes(claim)) || (reason && text.includes(reason))
+  )).slice(0, limit);
   return {
     ref,
     rules,
@@ -172,15 +177,20 @@ export async function review(repo: string, base: string, head: string) {
   const after = await replay(repo, head, list.filter(receipt => before.get(receipt.id)!.outcome === 'pass'));
   const findings = [];
   const notTrueAtBase = [];
+  const couldNotCheck = [];
   for (const { receipt, status } of active) {
+    const prior = before.get(receipt.id)!;
     const run = after.get(receipt.id);
-    if (!run) {
-      notTrueAtBase.push({ ...describe(receipt), why: before.get(receipt.id)!.detail });
-    } else if (run.outcome !== 'pass') {
+    if (prior.outcome === 'fail') {
+      notTrueAtBase.push({ ...describe(receipt), why: prior.detail });
+    } else if (prior.outcome === 'error') {
+      couldNotCheck.push({ ...describe(receipt), why: prior.detail });
+    } else if (run && run.outcome !== 'pass') {
       findings.push({ ...describe(receipt), sharedInMeko: status === 'shared', problem: run.detail });
     }
   }
-  return { base, head, checked: after.size, findings, notTrueAtBase };
+  const inconclusive = after.size === 0 && couldNotCheck.length > 0;
+  return { base, head, checked: after.size, findings, notTrueAtBase, couldNotCheck, inconclusive };
 }
 
 export function revoke(repo: string, id: string, reason: string) {
