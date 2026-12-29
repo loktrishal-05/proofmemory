@@ -25,6 +25,7 @@ export async function startFakeMeko() {
     files: [] as string[],
     calls: [] as string[],
     schemas,
+    afterCall: (_name: string) => {},
     // Do the work for this tool, then drop the connection, as a lost reply would.
     loseReplyOf: '',
   };
@@ -100,6 +101,7 @@ export async function startFakeMeko() {
       state.calls.push(name);
       const unknown = Object.keys(args).filter(key => !state.schemas[name]?.includes(key));
       const value = unknown.length > 0 ? { error: `unknown arguments: ${unknown}` } : run(name, args);
+      state.afterCall(name);
       result = { content: [{ type: 'text', text: JSON.stringify(value) }] };
       if (state.loseReplyOf === name) {
         state.loseReplyOf = '';
@@ -118,5 +120,5 @@ export async function startFakeMeko() {
     server.closeAllConnections();
     server.close();
   };
-  return { state, connect, stop };
+  return { state, connect, stop, url };
 }

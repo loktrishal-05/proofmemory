@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
 import { git, mapLimit, resolveCommit, runTests, withWorktree } from './run.ts';
 import type { TestRun } from './run.ts';
-import { findReceipt, receipts, record } from './store.ts';
+import { findReceipt, receiptId, receipts, record } from './store.ts';
 import type { Receipt, TestFile } from './store.ts';
 import { canonicalJson } from './vendor/ledger.ts';
 import { safePath } from './vendor/safe-path.ts';
@@ -58,12 +58,16 @@ function requireText(value: unknown, name: string, limit: number) {
   }
 }
 
-function normalPath(path: string) {
+export function normalPath(path: string) {
   const clean = posix.normalize(path).replace(/\/$/, '');
   if (path.includes('\\') || path.includes(':') || clean.startsWith('/') || clean.split('/').includes('..')) {
     throw new InvalidInput(`Unsafe path: ${path}`);
   }
   return clean;
+}
+
+export function matchesPath(paths: string[], path: string) {
+  return paths.some(allowed => allowed === '.' || path === allowed || path.startsWith(`${allowed}/`));
 }
 
 export function parseDecision(input: unknown): Decision {
@@ -164,7 +168,7 @@ async function checkChanges(dir: string, changes: Change[], paths: string[]) {
       throw new Rejected(`${path} is protected`);
     }
     if (!isTest(path)) {
-      if (!paths.some(allowed => allowed === '.' || path === allowed || path.startsWith(`${allowed}/`))) {
+      if (!matchesPath(paths, path)) {
         throw new Rejected(`${path} is outside the declared paths`);
       }
       sourceChanges++;
@@ -315,7 +319,7 @@ export async function submit(repo: string, input: unknown): Promise<Receipt> {
   }
   const { patch, agent, ...claim } = decision;
   const patchHash = digest(patch);
-  const id = `PM-${digest(canonicalJson({ ...claim, patchHash, policy })).slice(0, 16)}`;
+  const id = receiptId({ ...claim, patchHash, policy });
   const known = findReceipt(repo, id);
   if (known && known.verdict !== 'inconclusive') {
     return known;

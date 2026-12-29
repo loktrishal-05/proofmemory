@@ -8,7 +8,7 @@ import { counter } from './counter.ts';
 import { InvalidInput, submit } from './gate.ts';
 import { serve } from './mcp.ts';
 import { Meko, MekoUnavailable } from './meko.ts';
-import { memoryText, PolicyError, recall, recordShared, replay, review, revoke, share } from './memory.ts';
+import { memoryText, PolicyError, recall, recallOptions, recordShared, replay, review, revoke, share } from './memory.ts';
 import { repoRoot, resolveCommit, runTests, stagedCommit } from './run.ts';
 import { audit, receipts } from './store.ts';
 
@@ -22,7 +22,8 @@ const usage = `Usage: proofmemory <command>
   share ID --yes                  Put a verified decision in Meko for every agent. Cannot be undone from here
   share ID --yes --memory-id ID   Record a decision you promoted yourself through an agent's Meko sign-in
   standards FILE...               Upload style guides, decision records or API rules to Meko's knowledge base
-  recall --query TEXT [--ref REF] Find shared rules that still hold at REF
+  recall --query TEXT [--ref REF] [--path FILE]... [--max-bytes N]
+                                  Prioritize matching rules and limit rule and standard text
   review --base REF --head REF    Re-run every proven rule against a branch
   review --staged                  Check staged changes against HEAD
   hook install                     Install a pre-commit hook for staged review
@@ -98,6 +99,8 @@ async function main() {
       file: { type: 'string' },
       patch: { type: 'string', multiple: true },
       query: { type: 'string' },
+      path: { type: 'string', multiple: true },
+      'max-bytes': { type: 'string' },
       ref: { type: 'string' },
       rules: { type: 'boolean' },
       base: { type: 'string' },
@@ -186,8 +189,13 @@ async function main() {
       return 0;
     }
     case 'recall': {
+      const bytes = values['max-bytes'];
+      if (bytes !== undefined && !/^\d+$/.test(bytes)) {
+        throw new InvalidInput('--max-bytes must be a non-negative integer');
+      }
+      const options = recallOptions(values.path, bytes === undefined ? undefined : Number(bytes));
       const answer = await Meko.fromEnvironment().search(required(values.query, '--query'), 20);
-      print(await recall(repo, answer, values.ref ?? 'HEAD'));
+      print(await recall(repo, answer, values.ref ?? 'HEAD', options));
       return 0;
     }
     case 'review': {

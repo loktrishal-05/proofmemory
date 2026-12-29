@@ -1,7 +1,8 @@
 // The receipt ledger: append-only and hash-chained, kept in the project at .proofmemory/ledger.jsonl.
+import { hash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { appendLine, loadLines, verifyChain } from './vendor/ledger.ts';
+import { appendLine, canonicalJson, loadLines, verifyChain } from './vendor/ledger.ts';
 import type { LedgerRecord } from './vendor/ledger.ts';
 
 export type TestFile = { path: string; content: string };
@@ -16,6 +17,7 @@ export type Receipt = LedgerRecord & {
   baseSha: string;
   agent: string;
   flaky?: boolean;
+  policy: number;
   patchHash: string;
   verdict: 'verified' | 'rejected' | 'inconclusive';
   detail: string;
@@ -31,7 +33,14 @@ export function ledgerPath(repo: string) {
   return join(repo, '.proofmemory', 'ledger.jsonl');
 }
 
-export function audit(repo: string) {
+type Identity = Pick<Receipt, 'ruleKey' | 'claim' | 'reason' | 'paths' | 'baseSha' | 'flaky' | 'patchHash' | 'policy'>;
+
+export function receiptId({ ruleKey, claim, reason, paths, baseSha, flaky, patchHash, policy }: Identity) {
+  const content = canonicalJson({ ruleKey, claim, reason, paths, baseSha, flaky, patchHash, policy });
+  return `PM-${hash('sha256', content).slice(0, 16)}`;
+}
+
+function checkChain(repo: string) {
   const { records, droppedTail } = loadLines(ledgerPath(repo));
   const chain = verifyChain(records);
   if (chain.ok && droppedTail) {
@@ -48,8 +57,44 @@ export function audit(repo: string) {
   return { ...chain, records, droppedTail };
 }
 
+function checkReceipt(receipt: Receipt) {
+  const { ruleKey, claim, reason, paths, baseSha, patchHash, policy, evidence } = receipt;
+  if ([ruleKey, claim, reason, paths, baseSha, patchHash, policy].every(field => field !== undefined)
+      && receipt.id !== receiptId(receipt)) {
+    return 'Receipt ID does not match its content';
+  }
+  if (receipt.verdict !== 'verified') {
+    return;
+  }
+  const before = evidence?.withoutChange;
+  const after = evidence?.withChange;
+  if (!Array.isArray(before) || !before.some(run => run?.outcome === 'fail')
+      || !before.every(run => run?.outcome === 'fail' || (receipt.flaky === true && run?.outcome === 'pass'))) {
+    return 'Verified receipt lacks valid failure evidence without the change';
+  }
+  if (!Array.isArray(after) || after.length !== before.length
+      || !after.every((run, i) => run?.outcome === 'pass' && run.seed === before[i].seed)) {
+    return 'Verified receipt lacks passing evidence with the change for every seed';
+  }
+}
+
+export function audit(repo: string) {
+  const chain = checkChain(repo);
+  if (!chain.ok) {
+    return chain;
+  }
+  const found: History = new Map();
+  for (const entry of chain.records) {
+    const reason = applyEntry(found, entry) ?? (entry.type === 'receipt' && checkReceipt(entry as Receipt));
+    if (reason) {
+      return { ...chain, ok: false, firstBadSeq: entry.seq, reason };
+    }
+  }
+  return chain;
+}
+
 function readRecords(repo: string) {
-  const { ok, reason, firstBadSeq, records } = audit(repo);
+  const { ok, reason, firstBadSeq, records } = checkChain(repo);
   if (!ok) {
     throw new Error(`The ledger was changed at line ${firstBadSeq}: ${reason}. Run "proofmemory audit"`);
   }
@@ -92,30 +137,54 @@ export function record(repo: string, entry: object, shouldAppend?: () => boolean
   }
 }
 
-// Later events decide the status. Only a promotion, which a human confirms, can replace an older rule.
+type History = Map<string, { receipt: Receipt; status: Status }>;
+
+// Invalid transitions leave the current status intact. Audit also reports the first one.
+function applyEntry(found: History, entry: LedgerRecord) {
+  if (entry.type === 'receipt') {
+    const receipt = entry as Receipt;
+    if (typeof receipt.id !== 'string' || !receipt.id || !['verified', 'rejected', 'inconclusive'].includes(receipt.verdict)) {
+      return 'Invalid receipt ID or verdict';
+    }
+    const prior = found.get(receipt.id);
+    if (prior && prior.status !== 'inconclusive') {
+      return `Duplicate receipt after ${prior.status}`;
+    }
+    found.set(receipt.id, { receipt, status: receipt.verdict });
+    return;
+  }
+  if (entry.type === 'note' && entry.receiptId === undefined) {
+    return;
+  }
+  const target = typeof entry.receiptId === 'string' && found.get(entry.receiptId);
+  if (!target) {
+    return 'Event refers to an unknown receipt';
+  }
+  if (entry.type === 'revoked') {
+    if (target.status === 'revoked') {
+      return 'Receipt already revoked';
+    }
+    target.status = 'revoked';
+    return;
+  }
+  if (entry.type !== 'shared') {
+    return 'Unknown receipt event';
+  }
+  if (target.status !== 'verified') {
+    return `Cannot share a ${target.status} receipt`;
+  }
+  for (const other of found.values()) {
+    if (other.status === 'shared' && other.receipt.ruleKey === target.receipt.ruleKey) {
+      other.status = 'superseded';
+    }
+  }
+  target.status = 'shared';
+}
+
 export function receipts(repo: string) {
-  const found = new Map<string, { receipt: Receipt; status: Status }>();
+  const found: History = new Map();
   for (const entry of readRecords(repo)) {
-    if (entry.type === 'receipt') {
-      const receipt = entry as Receipt;
-      found.set(receipt.id, { receipt, status: receipt.verdict });
-      continue;
-    }
-    const target = found.get(String(entry.receiptId));
-    if (!target) {
-      continue;
-    }
-    if (entry.type === 'revoked') {
-      target.status = 'revoked';
-    }
-    if (entry.type === 'shared' && (target.status === 'verified' || target.status === 'shared')) {
-      for (const other of found.values()) {
-        if (other.status === 'shared' && other.receipt.ruleKey === target.receipt.ruleKey) {
-          other.status = 'superseded';
-        }
-      }
-      target.status = 'shared';
-    }
+    applyEntry(found, entry);
   }
   return found;
 }

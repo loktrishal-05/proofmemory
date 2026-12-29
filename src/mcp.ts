@@ -1,7 +1,7 @@
 // MCP server over stdio. Agents can submit, recall and read. Sharing is left out on purpose: a human does that.
 import { createInterface } from 'node:readline';
 import { decisionSchema, submit } from './gate.ts';
-import { recall } from './memory.ts';
+import { recall, recallOptions } from './memory.ts';
 import { Meko } from './meko.ts';
 import { receipts } from './store.ts';
 
@@ -27,6 +27,12 @@ const tools = [
       properties: {
         mekoAnswer: { type: 'object', description: 'The whole JSON answer of Meko knowledgebase_search.' },
         query: text('What you are about to work on.'),
+        paths: {
+          type: 'array',
+          items: text('Changed file relative to the repository root.'),
+          description: 'Prioritize rules that cover any of these files.',
+        },
+        maxBytes: { type: 'integer', minimum: 0, description: 'UTF-8 byte budget for claims, reasons and standards together.' },
         ref: text('Commit or branch. Default HEAD.'),
       },
     },
@@ -46,13 +52,15 @@ async function callTool(repo: string, name: string, args: Json) {
       if (args.ref !== undefined && typeof args.ref !== 'string') {
         throw new Error('ref must be text');
       }
-      if (args.mekoAnswer !== undefined) {
-        return recall(repo, args.mekoAnswer, args.ref ?? 'HEAD');
+      const options = recallOptions(args.paths, args.maxBytes);
+      let answer = args.mekoAnswer;
+      if (answer === undefined) {
+        if (typeof args.query !== 'string' || !args.query.trim()) {
+          throw new Error('mekoAnswer or query is required');
+        }
+        answer = await Meko.fromEnvironment().search(args.query, 20);
       }
-      if (typeof args.query !== 'string' || !args.query.trim()) {
-        throw new Error('mekoAnswer or query is required');
-      }
-      return recall(repo, await Meko.fromEnvironment().search(args.query, 20), args.ref ?? 'HEAD');
+      return recall(repo, answer, args.ref ?? 'HEAD', options);
     }
     case 'get_receipt': {
       const found = receipts(repo).get(String(args.id));
