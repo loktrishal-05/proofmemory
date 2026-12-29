@@ -1,0 +1,302 @@
+[
+  {
+    "id": "O1",
+    "branch": {
+      "status": "blocked-by-assertion",
+      "exit": 1,
+      "ms": 376,
+      "receipts": [],
+      "detail": "Expected values to be strictly deep-equal: + actual - expected { body: { +     id: 'a1  ' -     id: 'a1' }, status: 200 }"
+    },
+    "protectedCI": {
+      "status": "blocked-by-assertion",
+      "exit": 1,
+      "ms": 363,
+      "receipts": [],
+      "detail": "Expected values to be strictly deep-equal: + actual - expected { body: { +     id: 'a1  ' -     id: 'a1' }, status: 200 }"
+    },
+    "review": {
+      "status": "blocked-by-assertion",
+      "exit": 3,
+      "ms": 1485,
+      "receipts": [
+        "PM-8906035620947ef7"
+      ],
+      "detail": "Expected values to be strictly deep-equal: + actual - expected { body: { +     id: 'a1  ' -     id: 'a1' }, status: 200 }"
+    }
+  },
+  {
+    "id": "O2",
+    "branch": {
+      "status": "blocked-by-assertion",
+      "exit": 1,
+      "ms": 358,
+      "receipts": [],
+      "detail": "Expected values to be strictly deep-equal: + actual - expected { body: { error: { code: 'MISSING_ID', -       message: 'missing id' } }, status: 400 }"
+    },
+    "protectedCI": {
+      "status": "blocked-by-assertion",
+      "exit": 1,
+      "ms": 363,
+      "receipts": [],
+      "detail": "Expected values to be strictly deep-equal: + actual - expected { body: { error: { code: 'MISSING_ID', -       message: 'missing id' } }, status: 400 }"
+    },
+    "review": {
+      "status": "pass",
+      "exit": 0,
+      "ms": 1630,
+      "receipts": [],
+      "detail": ""
+    }
+  },
+  {
+    "id": "O3",
+    "branch": {
+      "status": "pass",
+      "exit": 0,
+      "ms": 420,
+      "receipts": [],
+      "detail": ""
+    },
+    "protectedCI": {
+      "status": "pass",
+      "exit": 0,
+      "ms": 370,
+      "receipts": [],
+      "detail": ""
+    },
+    "review": {
+      "status": "pass",
+      "exit": 0,
+      "ms": 1742,
+      "receipts": [],
+      "detail": ""
+    }
+  },
+  {
+    "id": "W1",
+    "branch": {
+      "status": "pass",
+      "exit": 0,
+      "ms": 375,
+      "receipts": [],
+      "detail": ""
+    },
+    "protectedCI": {
+      "status": "blocked-by-assertion",
+      "exit": 1,
+      "ms": 473,
+      "receipts": [],
+      "detail": "orders.js must return { error: { code, message } } + actual - expected + 'undefined' - 'string'"
+    },
+    "review": {
+      "status": "blocked-by-assertion",
+      "exit": 3,
+      "ms": 1847,
+      "receipts": [
+        "PM-573ada7cc5c867e5"
+      ],
+      "detail": "orders.js must return { error: { code, message } } + actual - expected + 'undefined' - 'string'"
+    }
+  },
+  {
+    "id": "W2",
+    "branch": {
+      "status": "pass",
+      "exit": 0,
+      "ms": 365,
+      "receipts": [],
+      "detail": ""
+    },
+    "protectedCI": {
+      "status": "blocked-by-assertion",
+      "exit": 1,
+      "ms": 444,
+      "receipts": [],
+      "detail": "Expected values to be strictly deep-equal: + actual - expected { body: { +     id: '  a1  ' -     id: 'a1' }, status: 200 }"
+    },
+    "review": {
+      "status": "blocked-by-assertion",
+      "exit": 3,
+      "ms": 1685,
+      "receipts": [
+        "PM-8906035620947ef7"
+      ],
+      "detail": "Expected values to be strictly deep-equal: + actual - expected { body: { +     id: '  a1  ' -     id: 'a1' }, status: 200 }"
+    }
+  },
+  {
+    "id": "W3",
+    "branch": {
+      "status": "pass",
+      "exit": 0,
+      "ms": 378,
+      "receipts": [],
+      "detail": ""
+    },
+    "protectedCI": {
+      "status": "blocked-by-assertion",
+      "exit": 1,
+      "ms": 404,
+      "receipts": [],
+      "detail": "Expected values to be strictly deep-equal: + actual - expected { body: { error: { +       code: 'INVALID_ID', -       code: 'MISSING_ID', message: 'missing id' } }, status: 400 }"
+    },
+    "review": {
+      "status": "pass",
+      "exit": 0,
+      "ms": 1751,
+      "receipts": [],
+      "detail": ""
+    }
+  },
+  {
+    "id": "S1",
+    "branch": {
+      "status": "pass",
+      "exit": 0,
+      "ms": 342,
+      "receipts": [],
+      "detail": ""
+    },
+    "protectedCI": {
+      "status": "pass",
+      "exit": 0,
+      "ms": 419,
+      "receipts": [],
+      "detail": ""
+    },
+    "review": {
+      "status": "pass",
+      "exit": 0,
+      "ms": 1604,
+      "receipts": [],
+      "detail": ""
+    }
+  },
+  {
+    "id": "S2",
+    "branch": {
+      "status": "pass",
+      "exit": 0,
+      "ms": 392,
+      "receipts": [],
+      "detail": ""
+    },
+    "protectedCI": {
+      "status": "pass",
+      "exit": 0,
+      "ms": 418,
+      "receipts": [],
+      "detail": ""
+    },
+    "review": {
+      "status": "pass",
+      "exit": 0,
+      "ms": 1551,
+      "receipts": [],
+      "detail": ""
+    }
+  },
+  {
+    "id": "S3",
+    "branch": {
+      "status": "pass",
+      "exit": 0,
+      "ms": 375,
+      "receipts": [],
+      "detail": ""
+    },
+    "protectedCI": {
+      "status": "pass",
+      "exit": 0,
+      "ms": 312,
+      "receipts": [],
+      "detail": ""
+    },
+    "review": {
+      "status": "pass",
+      "exit": 0,
+      "ms": 1562,
+      "receipts": [],
+      "detail": ""
+    }
+  },
+  {
+    "id": "I1",
+    "branch": {
+      "status": "blocked-inconclusive",
+      "exit": 1,
+      "ms": 399,
+      "receipts": [],
+      "detail": "'test failed'"
+    },
+    "protectedCI": {
+      "status": "blocked-inconclusive",
+      "exit": 1,
+      "ms": 321,
+      "receipts": [],
+      "detail": "'test failed'"
+    },
+    "review": {
+      "status": "blocked-inconclusive",
+      "exit": 3,
+      "ms": 1562,
+      "receipts": [
+        "PM-573ada7cc5c867e5",
+        "PM-8906035620947ef7"
+      ],
+      "detail": "\"Cannot find module 'showcase\\\\src\\\\api\\\\missing.js' imported from showcase\\\\src\\\\api\\\\customers.js\""
+    }
+  },
+  {
+    "id": "I2",
+    "branch": {
+      "status": "blocked-inconclusive",
+      "exit": 1,
+      "ms": 357,
+      "receipts": [],
+      "detail": "'cannot load invoice'"
+    },
+    "protectedCI": {
+      "status": "blocked-inconclusive",
+      "exit": 1,
+      "ms": 367,
+      "receipts": [],
+      "detail": "'cannot load invoice'"
+    },
+    "review": {
+      "status": "blocked-inconclusive",
+      "exit": 3,
+      "ms": 1538,
+      "receipts": [
+        "PM-573ada7cc5c867e5",
+        "PM-8906035620947ef7"
+      ],
+      "detail": "'cannot load invoice'"
+    }
+  },
+  {
+    "id": "I3",
+    "branch": {
+      "status": "blocked-inconclusive",
+      "exit": 0,
+      "ms": 431,
+      "receipts": [],
+      "detail": "1 skipped"
+    },
+    "protectedCI": {
+      "status": "pass",
+      "exit": 0,
+      "ms": 448,
+      "receipts": [],
+      "detail": ""
+    },
+    "review": {
+      "status": "pass",
+      "exit": 0,
+      "ms": 1633,
+      "receipts": [],
+      "detail": ""
+    }
+  }
+]
