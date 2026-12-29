@@ -58,12 +58,16 @@ function requireText(value: unknown, name: string, limit: number) {
   }
 }
 
-function normalPath(path: string) {
+export function normalPath(path: string) {
   const clean = posix.normalize(path).replace(/\/$/, '');
   if (path.includes('\\') || path.includes(':') || clean.startsWith('/') || clean.split('/').includes('..')) {
     throw new InvalidInput(`Unsafe path: ${path}`);
   }
   return clean;
+}
+
+export function matchesPath(paths: string[], path: string) {
+  return paths.some(allowed => allowed === '.' || path === allowed || path.startsWith(`${allowed}/`));
 }
 
 export function parseDecision(input: unknown): Decision {
@@ -164,7 +168,7 @@ async function checkChanges(dir: string, changes: Change[], paths: string[]) {
       throw new Rejected(`${path} is protected`);
     }
     if (!isTest(path)) {
-      if (!paths.some(allowed => allowed === '.' || path === allowed || path.startsWith(`${allowed}/`))) {
+      if (!matchesPath(paths, path)) {
         throw new Rejected(`${path} is outside the declared paths`);
       }
       sourceChanges++;

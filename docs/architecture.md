@@ -87,7 +87,7 @@ Both paths use receipt IDs to look up rules in the ledger. ProofMemory does not 
 
 Recall tests each suggested shared receipt at the requested commit (default `HEAD`). Failed assertions go in `notTrueHere`. Missing imports, timeouts and skipped cases go in `couldNotCheck`. Report `why` and treat those rules as unknown. Both lists contain only `id`, `ruleKey` and `why` in MCP and CLI recall. Fixed explanations keep test messages from repeating claims or reasons. Use `get_receipt` or `show ID` for the full receipt.
 
-Recall excludes standard excerpts that quote the claim or reason of a receipt that failed or could not be checked. It returns the first five passing rules and first five remaining approved standards in search order. `omitted` lists the other passing receipt IDs and reasons. `omittedStandards` counts all withheld and excess standards.
+Changed files move matching rules first, preserving search order within each group. Exact files, enclosing directories and `.` match. Recall takes up to five rules then five standards. An optional UTF-8 budget counts claims, reasons and standard excerpts together, skipping whole items that do not fit. `omitted` gives receipt IDs and reasons. With a budget it also lists skipped standards by zero-based excerpt index and reason. `omittedStandards` always counts them.
 
 ## Commit guard and rule repair
 
@@ -97,7 +97,7 @@ If a second run fails, skips cases or cannot run, review names the receipt in `f
 
 When both runs pass, review compares case names under their enclosing tests and suites for each seed. `coverageReduced` lists missing occurrences per receipt, counting duplicates and ignoring order. These warnings never affect the exit code. They cannot detect replacements that preserve names and counts or fewer assertions inside a case.
 
-`hook install` adds a pre-commit hook that runs `review --staged`. It prints the line to add by hand if a hook exists. Any nonzero exit blocks the commit. `git commit --no-verify` skips the hook, so keep branch review in CI.
+`hook install` adds a pre-commit hook that runs `review --staged`. Both review modes and the hook show `elapsedMs` for the review, including both rounds of tests. Installation prints the line to add by hand if a hook exists. Any nonzero exit blocks the commit. `git commit --no-verify` skips the hook, so keep branch review in CI.
 
 `doctor --rules` checks verified and shared rules offline at `HEAD` or `--ref REF`. It groups them under `holds`, `broken` and `couldNotCheck`. Each broken rule has `nextSteps` to revoke it and submit a replacement with the same `ruleKey`. The command leaves the ledger unchanged.
 

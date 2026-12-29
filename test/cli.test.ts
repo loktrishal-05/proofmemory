@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -83,6 +84,53 @@ test('share preview compares both proofs on the replacement base and patch witho
   assert.equal(receipts(repo).get(old.id)!.status, 'shared');
 });
 
+// Supply the same search result to both commands without contacting Meko.
+function withSearchResult(mekoAnswer: object) {
+  const script = `import { Meko } from ${JSON.stringify(new URL('../src/meko.ts', import.meta.url).href)};
+    Meko.fromEnvironment = () => ({ search: async () => (${JSON.stringify(mekoAnswer)}) });`;
+  return ['--import', `data:text/javascript,${encodeURIComponent(script)}`, cli];
+}
+
+test('CLI and MCP prioritize changed files before applying the shared byte budget', async t => {
+  const { repo, remove } = await createShop();
+  t.after(remove);
+  const first = 'PM-0000000000000001';
+  const match = 'PM-0000000000000002';
+  for (const id of [first, match]) {
+    record(repo, {
+      type: 'receipt', id, ruleKey: id, verdict: 'verified', claim: 'rule', reason: 'why',
+      paths: [id === first ? 'docs' : 'src/api'],
+      tests: [{ path: 'test/proof.test.js', content: "import { test } from 'node:test';\ntest('proof', () => {});" }],
+    });
+    record(repo, { type: 'shared', receiptId: id });
+  }
+  const mekoAnswer = { results: [{ chunk_text: first + match }] };
+  const args = withSearchResult(mekoAnswer);
+  const options = { cwd: repo, env: environment(), encoding: 'utf8' as const };
+  const paths = ['./src/api/orders.js', 'test/x.js'];
+  const flags = ['--path', paths[0]!, '--path', paths[1]!, '--max-bytes', '7'];
+  const result = spawnSync(process.execPath, [...args, 'recall', '--query', 'shop', ...flags], options);
+  assert.equal(result.status, 0, result.stderr);
+  const answer = JSON.parse(result.stdout);
+  assert.equal(answer.rules[0].id, match);
+  assert.deepEqual(answer.omitted, [{ id: first, why: 'over the byte budget' }]);
+  const input = [{ query: 'shop' }, { mekoAnswer }].map((source, id) => JSON.stringify({
+    jsonrpc: '2.0', id, method: 'tools/call',
+    params: { name: 'recall_decisions', arguments: { ...source, paths, maxBytes: 7 } },
+  })).join('\n');
+  const mcp = spawnSync(process.execPath, [...args, 'mcp'], { ...options, input });
+  assert.equal(mcp.status, 0, mcp.stderr);
+  const answers = mcp.stdout.trim().split(/\r?\n/).map(line => JSON.parse(JSON.parse(line).result.content[0].text));
+  assert.deepEqual(answers, [answer, answer]);
+});
+
+test('invalid recall options fail before searching Meko', async () => {
+  for (const flag of ['--max-bytes=-1', '--max-bytes=0.5', '--max-bytes=', '--path=../other']) {
+    const result = await run('recall', '--query', 'shop', flag);
+    assert.equal(result.code, 2, result.stderr);
+  }
+});
+
 test('CLI and MCP recall hide failed rules even when test messages repeat them', async t => {
   const { repo, remove } = await createShop();
   t.after(remove);
@@ -112,11 +160,7 @@ test('proof', () => {
   ];
   const mekoAnswer = { results };
   const options = { cwd: repo, env: environment(), encoding: 'utf8' as const };
-  // Supply the same search result to the CLI without contacting Meko.
-  const script = `import { Meko } from ${JSON.stringify(new URL('../src/meko.ts', import.meta.url).href)};
-    Meko.fromEnvironment = () => ({ search: async () => (${JSON.stringify(mekoAnswer)}) });`;
-  const preload = `data:text/javascript,${encodeURIComponent(script)}`;
-  const recall = spawnSync(process.execPath, ['--import', preload, cli, 'recall', '--query', 'shop'], options);
+  const recall = spawnSync(process.execPath, [...withSearchResult(mekoAnswer), 'recall', '--query', 'shop'], options);
   assert.equal(recall.status, 0, recall.stderr);
   const show = spawnSync(process.execPath, [cli, 'show', stale.id], options);
   assert.equal(show.status, 0, show.stderr);
@@ -262,12 +306,14 @@ test('staged review and the pre-commit hook check the index despite conflicting 
   assert.equal(installed.code, 0, installed.stderr);
   const attempt = spawnSync('git', ['commit', '-m', 'Break refunds'], { cwd: repo, encoding: 'utf8' });
   assert.equal(attempt.status, 1, attempt.stderr);
+  assert.match(attempt.stderr, /"elapsedMs": \d+/);
   assert.match(attempt.stderr, /refunds\.js must return/);
   assert.equal(await resolveCommit(repo, 'HEAD'), head);
 
   // A path-limited commit gives the hook a different index containing the fix.
   const fixed = spawnSync('git', ['commit', '-m', 'Fix refunds', '--only', file], { cwd: repo, encoding: 'utf8' });
   assert.equal(fixed.status, 0, fixed.stderr);
+  assert.match(fixed.stderr, /"elapsedMs": \d+/);
   assert.equal(await git(repo, ['show', `HEAD:${file}`]), newStyleHandler[file]);
 });
 
@@ -312,13 +358,23 @@ test('the MCP server offers no way to share', async () => {
     child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
     const { result } = await ask({ method: 'tools/list' });
     assert.deepEqual(result.tools.map((tool: { name: string }) => tool.name), ['submit_decision', 'recall_decisions', 'get_receipt']);
+    const schema = result.tools[1].inputSchema.properties;
+    assert.equal(schema.paths.items.type, 'string');
+    assert.equal(schema.maxBytes.minimum, 0);
+    for (const args of [{ paths: 'x' }, { paths: [1] }, { maxBytes: '10' }, { maxBytes: -1 }]) {
+      const params = { name: 'recall_decisions', arguments: { query: 'x', ...args } };
+      const invalid = await ask({ method: 'tools/call', params });
+      assert.equal(invalid.result.isError, true);
+      assert.match(invalid.result.content[0].text, /paths|maxBytes/);
+    }
     const bad = await ask({ method: 'tools/call', params: { name: 'submit_decision', arguments: { claim: 'x' } } });
     assert.equal(bad.result.isError, true);
     const recall = await ask({ method: 'tools/call', params: { name: 'recall_decisions', arguments: { query: 'x' } } });
     assert.match(recall.result.content[0].text, /MEKO_API_KEY/);
     assert.equal((await ask({ method: 'nope' })).error.code, -32601);
   } finally {
-    child.kill();
+    child.stdin.end();
+    await once(child, 'close');
   }
 });
 

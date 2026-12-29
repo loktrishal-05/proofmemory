@@ -13,6 +13,19 @@ async function ask(repo: string, meko: Meko) {
   return recall(repo, await meko.search('errors', 20), 'HEAD');
 }
 
+function sharedProof(repo: string, n: number, paths: string[], ruleKey = 'key-' + n, passes = true) {
+  const id = 'PM-' + String(n).padStart(16, '0');
+  const content = `import { test } from 'node:test';
+import assert from 'node:assert/strict';
+test('proof', () => assert.ok(${passes}));`;
+  record(repo, {
+    type: 'receipt', id, ruleKey, verdict: 'verified', paths, claim: 'é' + n, reason: 'why' + n,
+    tests: [{ path: 'test/proof.test.js', content }],
+  });
+  recordShared(repo, id, id);
+  return id;
+}
+
 async function setup(t: TestContext) {
   const shop = await createShop();
   const fake = await startFakeMeko();
@@ -121,6 +134,76 @@ test('proof', () => ${body});
     assert.equal(answer.omittedStandards, 1);
   });
 
+  test('path matches come first before the limit, preserving search order within both groups', async t => {
+    const { repo, base, remove } = await createShop();
+    t.after(remove);
+    const sibling = sharedProof(repo, 1, ['src/ap']);
+    const exact = sharedProof(repo, 2, ['other', 'test/orders.test.js']);
+    const unrelated = sharedProof(repo, 3, ['docs']);
+    const folder = sharedProof(repo, 4, ['src/api']);
+    const root = sharedProof(repo, 5, ['.']);
+    const ids = [sibling, exact, unrelated, folder, root];
+    const answer = { results: [{ chunk_text: ids.join(' ') }] };
+    const plain = await recall(repo, answer, base);
+    assert.deepEqual(plain.rules.map(rule => rule.id), ids);
+    const ranked = await recall(repo, answer, base, { paths: ['src/api/new.js', 'test/orders.test.js'], limit: 4 });
+    assert.deepEqual(ranked.rules.map(rule => rule.id), [exact, folder, root, sibling]);
+    assert.deepEqual(ranked.omitted, [{ id: unrelated, why: 'over the limit' }]);
+  });
+
+  test('one UTF-8 budget covers whole claims, reasons and standards, skipping items too large to fit', async t => {
+    const { repo, base, remove } = await createShop();
+    t.after(remove);
+    const first = sharedProof(repo, 1, ['src']);
+    const second = sharedProof(repo, 2, ['src']);
+    const results = [
+      { chunk_text: first + second },
+      { document_id: 'd1', metadata_filters: {}, chunk_text: '€' },
+      { document_id: 'd2', metadata_filters: {}, chunk_text: 'ok' },
+    ];
+    const answer = await recall(repo, { results }, base, { maxBytes: 9 });
+    assert.deepEqual(answer.rules.map(rule => rule.id), [first]);
+    assert.deepEqual(answer.approvedStandards, ['ok']);
+    assert.deepEqual(answer.omitted, [
+      { id: second, why: 'over the byte budget' },
+      { standard: 0, why: 'over the byte budget' },
+    ]);
+    assert.equal(answer.omittedStandards, 1);
+    assert.doesNotMatch(JSON.stringify(answer), /é2|why2|€/);
+  });
+
+  test('zero bytes still reports failed proofs and every withheld standard without quoting them', async t => {
+    const { repo, base, remove } = await createShop();
+    t.after(remove);
+    const stale = sharedProof(repo, 1, ['src'], 'stale', false);
+    const valid = sharedProof(repo, 2, ['src']);
+    const results = [
+      { chunk_text: stale + valid },
+      { document_id: 'd1', metadata_filters: {}, chunk_text: 'é1' },
+      { document_id: 'd1', metadata_filters: {}, chunk_text: 'guide' },
+    ];
+    const answer = await recall(repo, { results }, base, { maxBytes: 0 });
+    assert.deepEqual(answer.rules, []);
+    assert.deepEqual(answer.approvedStandards, []);
+    assert.equal(answer.notTrueHere[0]!.id, stale);
+    assert.deepEqual(answer.omitted, [
+      { id: valid, why: 'over the byte budget' },
+      { standard: 0, why: 'quotes a withheld rule' },
+      { standard: 1, why: 'over the byte budget' },
+    ]);
+    assert.doesNotMatch(JSON.stringify(answer), /é1|é2|guide/);
+  });
+
+  test('budgeted recall identifies excess standards without returning their text', async t => {
+    const { repo, base, remove } = await createShop();
+    t.after(remove);
+    const results = ['one', 'two'].map(chunk_text => ({ document_id: 'd1', metadata_filters: {}, chunk_text }));
+    const answer = await recall(repo, { results }, base, { limit: 1, maxBytes: 6 });
+    assert.deepEqual(answer.approvedStandards, ['one']);
+    assert.deepEqual(answer.omitted, [{ standard: 1, why: 'over the limit' }]);
+    assert.equal(answer.omittedStandards, 1);
+  });
+
   test('sharing ignores trace mentions before promotion and during confirmation', async t => {
     const { repo, state, connect, id } = await setup(t);
     const receipt = receipts(repo).get(id)!.receipt;
@@ -167,6 +250,7 @@ test('proof', () => ${body});
     // Deleting the test on the branch does not help: the receipt carries its own copy.
     await commit(repo, { ...oldStyleHandler, 'test/error-envelope.test.js': null }, 'Add refunds the old way');
     const added = await review(repo, 'main', 'good');
+    assert.ok(Number.isInteger(added.elapsedMs) && added.elapsedMs > 0);
     assert.deepEqual(added.findings, []);
     assert.deepEqual(added.coverageReduced, []);
     const { findings, coverageReduced } = await review(repo, 'main', 'bad');

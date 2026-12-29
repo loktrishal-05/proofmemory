@@ -1,5 +1,5 @@
 // Sharing, recall and review. All three trust the ledger, and re-run a receipt's own test to see if it still holds.
-import { digest, replaySeeds, writeTests } from './gate.ts';
+import { digest, InvalidInput, matchesPath, normalPath, replaySeeds, writeTests } from './gate.ts';
 import type { Meko } from './meko.ts';
 import { mapLimit, resolveCommit, runTests, withWorktree } from './run.ts';
 import type { TestRun } from './run.ts';
@@ -114,8 +114,21 @@ export async function share(repo: string, id: string, meko: Meko) {
   return { id, status: 'shared', note: 'Confirmed in Meko' };
 }
 
+type RecallOptions = { paths?: string[]; maxBytes?: number; limit?: number };
+
+export function recallOptions(paths: string[] = [], maxBytes?: number): RecallOptions {
+  if (!Array.isArray(paths) || paths.some(path => typeof path !== 'string' || !path.trim() || path.includes('\0'))) {
+    throw new InvalidInput('paths must be a list of file paths');
+  }
+  if (maxBytes !== undefined && (!Number.isSafeInteger(maxBytes) || maxBytes < 0)) {
+    throw new InvalidInput('maxBytes must be a non-negative integer');
+  }
+  return { paths: paths.map(path => normalPath(path.replaceAll('\\', '/'))), maxBytes };
+}
+
 // Takes Meko's knowledgebase_search answer, from ProofMemory's own client or from an agent that searched by itself.
-export async function recall(repo: string, answer: unknown, ref: string, limit = 5) {
+export async function recall(repo: string, answer: unknown, ref: string, options: RecallOptions | number = {}) {
+  const { paths = [], maxBytes, limit = 5 } = typeof options === 'number' ? { limit: options } : options;
   const results = (answer as { results?: unknown } | null)?.results;
   if (!Array.isArray(results)) {
     throw new PolicyError('The Meko answer has no results list. Pass the whole answer of knowledgebase_search');
@@ -142,13 +155,13 @@ export async function recall(repo: string, answer: unknown, ref: string, limit =
   const runs = await replay(repo, ref, suggested);
   // Tests take time. Someone may have revoked or replaced a rule meanwhile.
   const current = receipts(repo);
-  const rules = [];
+  const passing = [];
   const notTrueHere = [];
   const couldNotCheck = [];
-  const omitted = [];
   for (const receipt of suggested) {
     const { id, ruleKey } = receipt;
-    if (current.get(id)?.status !== 'shared') {
+    const status = current.get(id)?.status;
+    if (status !== 'shared') {
       continue;
     }
     const run = runs.get(id)!;
@@ -158,16 +171,52 @@ export async function recall(repo: string, answer: unknown, ref: string, limit =
     } else if (run.outcome === 'error') {
       const why = run.skipped > 0 ? 'Proof test skipped cases' : 'Proof test error';
       couldNotCheck.push({ id, ruleKey, why });
-    } else if (rules.length < limit) {
-      rules.push(describe(receipt));
     } else {
-      omitted.push({ id, why: 'over the limit' });
+      passing.push(receipt);
     }
   }
-  const withheld = suggested.filter(({ id }) => runs.get(id)!.outcome !== 'pass');
-  const approvedStandards = standards.filter(text => !withheld.some(({ claim, reason }) =>
-    (claim && text.includes(claim)) || (reason && text.includes(reason))
-  )).slice(0, limit);
+
+  const eligible = passing.filter(({ id }) => current.get(id)?.status === 'shared');
+  const omitted = [];
+  if (paths.length) {
+    const matches = (receipt: Receipt) => paths.some(path => matchesPath(receipt.paths, path));
+    eligible.sort((a, b) => Number(matches(b)) - Number(matches(a)));
+  }
+
+  let remaining = maxBytes ?? Infinity;
+  function reserve(count: number, bytes: number) {
+    if (count >= limit) {
+      return 'over the limit';
+    }
+    if (bytes > remaining) {
+      return 'over the byte budget';
+    }
+    remaining -= bytes;
+  }
+
+  const rules = [];
+  for (const receipt of eligible) {
+    const bytes = Buffer.byteLength(receipt.claim ?? '') + Buffer.byteLength(receipt.reason ?? '');
+    const why = reserve(rules.length, bytes);
+    if (why) {
+      omitted.push({ id: receipt.id, why });
+    } else {
+      rules.push(describe(receipt));
+    }
+  }
+  const withheld = suggested.filter(receipt => !eligible.includes(receipt));
+  const approvedStandards = [];
+  for (const [standard, text] of standards.entries()) {
+    const quotes = withheld.some(({ claim, reason }) =>
+      (claim && text.includes(claim)) || (reason && text.includes(reason))
+    );
+    const why = quotes ? 'quotes a withheld rule' : reserve(approvedStandards.length, Buffer.byteLength(text));
+    if (!why) {
+      approvedStandards.push(text);
+    } else if (maxBytes !== undefined) {
+      omitted.push({ standard, why });
+    }
+  }
   return {
     ref,
     rules,
@@ -193,6 +242,7 @@ function missingCases(before: string[], after: string[]) {
 }
 
 export async function review(repo: string, base: string, head: string) {
+  const start = performance.now();
   const active = [...receipts(repo).values()].filter(({ status }) => status === 'verified' || status === 'shared');
   const list = active.map(({ receipt }) => receipt);
   const before = await replay(repo, base, list);
@@ -218,7 +268,8 @@ export async function review(repo: string, base: string, head: string) {
     }
   }
   const inconclusive = after.size === 0 && couldNotCheck.length > 0;
-  return { base, head, checked: after.size, findings, coverageReduced, notTrueAtBase, couldNotCheck, inconclusive };
+  const elapsedMs = Math.round(performance.now() - start);
+  return { base, head, elapsedMs, checked: after.size, findings, coverageReduced, notTrueAtBase, couldNotCheck, inconclusive };
 }
 
 export function revoke(repo: string, id: string, reason: string) {
