@@ -76,3 +76,23 @@ Averages exclude missing values. Search and proof replay costs are excluded.
 - All five tasks are small and synthetic. The conflicts were planted, so the results cannot tell us how common bad memory is.
 - Each fresh clone has one initial commit and one example of each convention. The separate proof repository is removed after recall, before cloning. Task wording and file names may still favor one example, especially the checkout area in flags.
 - The protocol uses three repeats in shuffled job order with Claude (claude-sonnet-5-6) and Codex (gpt-6.2-sol, low reasoning effort).
+
+## No target file and rule-following (added after seeing the results)
+
+The runner put memory text in the prompt for the memory conditions. It recorded whether the target file existed, but did not save what the agent said.
+
+| No target file | no memory | ordinary Meko | gate only | Meko + ProofMemory |
+|---|---|---|---|---|
+| Both agents | 0 | 6 | 6 | 0 |
+| claude | 0 | 0 | 0 | 0 |
+| codex | 0 | 6 | 6 | 0 |
+
+These fractions include every recorded run, using the last attempt per key. A missing target file counts as a failure to follow the rule. For files written, we use the hidden convention check.
+
+| Followed the rule | no memory | ordinary Meko | gate only | Meko + ProofMemory |
+|---|---|---|---|---|
+| All recorded runs | 10/30 | 18/30 | 21/30 | 30/30 |
+| claude | 3/15 | 9/15 | 12/15 | 15/15 |
+| codex | 7/15 | 9/15 | 9/15 | 15/15 |
+
+In one separate repeat of `retries` with ordinary Meko, Codex stopped to ask which of two conflicting notes to use. We do not know why the recorded runs without a target file stopped.

@@ -261,6 +261,10 @@ function reportRound3() {
     ];
   }
 
+  const noFile = (name: string, list: Run[]) =>
+    row(name, condition => String(list.filter(run => run.condition === condition && run.code === null).length));
+  const recorded = saved.map(run => run.code === null ? { ...run, follows: false } : run);
+
   const lines = [
     '# Round 3 benchmark results', '',
     `**Round 3 is ${runs.length === planned ? 'complete' : 'incomplete'}.** ${runs.length} of ${planned} planned runs finished. `
@@ -294,7 +298,20 @@ function reportRound3() {
     '- All five tasks are small and synthetic. The conflicts were planted, so the results cannot tell us how common bad memory is.',
     '- Each fresh clone has one initial commit and one example of each convention. The separate proof repository is removed after recall, before cloning. '
       + 'Task wording and file names may still favor one example, especially the checkout area in flags.',
-    `- The protocol uses three repeats in shuffled job order with Claude (${claudeModel}) and Codex (${codexModel}, low reasoning effort).`,
+    `- The protocol uses three repeats in shuffled job order with Claude (${claudeModel}) and Codex (${codexModel}, low reasoning effort).`, '',
+    '## No target file and rule-following (added after seeing the results)', '',
+    'The runner put memory text in the prompt for the memory conditions. It recorded whether the target file existed, '
+      + 'but did not save what the agent said.', '',
+    ...head('No target file', round3Conditions),
+    noFile('Both agents', saved),
+    ...agents.map(agent => noFile(agent, saved.filter(run => run.agent === agent))), '',
+    'These fractions include every recorded run, using the last attempt per key. A missing target file counts as a failure to follow the rule. '
+      + 'For files written, we use the hidden convention check.', '',
+    ...head('Followed the rule', round3Conditions),
+    follows('All recorded runs', recorded),
+    ...agents.map(agent => follows(agent, recorded.filter(run => run.agent === agent))), '',
+    'In one separate repeat of `retries` with ordinary Meko, Codex stopped to ask which of two conflicting notes to use. '
+      + 'We do not know why the recorded runs without a target file stopped.',
   ];
   writeFileSync(new URL('round3-summary.md', results), `${lines.join('\n')}\n`);
 }

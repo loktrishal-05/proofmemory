@@ -21,10 +21,11 @@ test('round 3 report replaces retries and matches only four finished conditions'
     cpSync(new URL(path, cwd), join(dir, path), { recursive: true });
   }
 
-  function attempt(condition: string, repeat: number, follows: boolean, finished = true) {
+  function attempt(condition: string, repeat: number, follows: boolean, finished = true,
+    agent = 'claude', code: string | null = finished ? 'export default 1' : null) {
     return JSON.stringify({
-      key: `round 3/times/${condition}/claude/${repeat}`, round: 3, task: 'times', kind: 'stale rule',
-      condition, agent: 'claude', repeat, finished, follows, works: true, seconds: 2, inputTokens: 10, outputTokens: 5,
+      key: `round 3/times/${condition}/${agent}/${repeat}`, round: 3, task: 'times', kind: 'stale rule',
+      condition, agent, repeat, finished, follows, code, works: true, seconds: 2, inputTokens: 10, outputTokens: 5,
     });
   }
   const lines = [
@@ -37,16 +38,29 @@ test('round 3 report replaces retries and matches only four finished conditions'
     attempt('ordinary Meko', 2, false),
     attempt('gate only', 2, true),
     attempt('Meko + ProofMemory', 2, true, false),
+    attempt('ordinary Meko', 1, true, false, 'codex'),
+    attempt('gate only', 1, true, false, 'codex', 'export default 1'),
   ];
   writeFileSync(join(results, 'round3.jsonl'), lines.join('\n'));
   execFileSync(process.execPath, ['benchmark/run.ts', '--report'], { cwd: dir });
   assert.deepEqual(readFileSync(join(results, 'summary.md')), readFileSync(new URL('results/benchmark/summary.md', cwd)));
   const report = readFileSync(join(results, 'round3-summary.md'), 'utf8');
-  assert.ok(report.includes('7 of 120 planned runs finished. 113 are unfinished (1 saved unfinished, 112 not yet recorded)'));
+  assert.ok(report.includes('7 of 120 planned runs finished. 113 are unfinished (3 saved unfinished, 110 not yet recorded)'));
   assert.ok(report.includes('| times (stale rule) | no | yes | yes | no |'));
   assert.ok(report.includes('| Matched runs | 0/1 | 1/1 | 0/1 | 0/1 |'));
   assert.ok(report.includes('| All finished runs | 1/2 | 1/2 | 1/2 | 0/1 |'));
   assert.ok(report.includes('| ordinary Meko | 0 | 0 | 1 |'));
+  const heading = '## No target file and rule-following (added after seeing the results)';
+  assert.ok(report.indexOf(heading) > report.indexOf('## Limits and context'));
+  const added = report.slice(report.indexOf(heading));
+  assert.ok(added.includes('| No target file | no memory | ordinary Meko | gate only | Meko + ProofMemory |'));
+  assert.ok(added.includes('| Both agents | 0 | 1 | 0 | 1 |'));
+  assert.ok(added.includes('| claude | 0 | 0 | 0 | 1 |'));
+  assert.ok(added.includes('| codex | 0 | 1 | 0 | 0 |'));
+  assert.ok(added.includes('| All recorded runs | 1/2 | 1/3 | 2/3 | 0/2 |'));
+  assert.ok(added.includes('| claude | 1/2 | 1/2 | 1/2 | 0/2 |'));
+  assert.ok(added.includes('| codex | — | 0/1 | 1/1 | — |'));
+  assert.match(added, /one separate repeat of `retries` with ordinary Meko/i);
 });
 
 test('round 3 requires an explicit choice and rejects mixed modes or partial runs', () => {

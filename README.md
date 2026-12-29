@@ -17,23 +17,33 @@ Entry for ContextCon (HackerEarth x YugabyteDB), Challenge 1: "One Memory, Every
 | Meko API key (`share`, `standards`, `doctor`, query-based recall) | Built to the live tool answers, but tested only against a stand-in server |
 | Codex to Claude Code | Claude searched Meko itself and followed Codex's rule. Existing handlers already followed both rules. |
 | Claude Code to Codex | Codex searched Meko itself and followed Claude's rule. Existing handlers already followed both rules. |
-| [Benchmark](results/benchmark/summary.md) | Five of the eight tasks had a planted bad claim. Bad claims reached prompts in 5 of 8 tasks with ordinary Meko and 0 of 8 with ProofMemory. |
+| [Benchmark](#benchmark) | The runner put memory text in the prompt. On the original eight tasks, planted bad claims reached prompts in 5 of 8 tasks with ordinary Meko and 0 of 8 with ProofMemory. |
 
-The gate alone would have let bad claims through in 2 of 8 tasks without a re-test at recall.
-We counted this from saved search rankings. We did not run agents with the gate alone.
+In the [saved sessions](results/transfer/README.md), Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026. The gate rejected a third because its patch changed only tests.
+[`docs/architecture.md`](docs/architecture.md) explains the intended flow.
 
-**Round 1 is complete.** 144 of 144 runs finished.
+## Benchmark
+
+**[Round 1](results/benchmark/summary.md)** showed **no gain in rule-following over ordinary Meko**. All 144 runs finished.
 Agents followed the rule in 43/48 runs without memory, 48/48 with ordinary Meko and 48/48 with ProofMemory.
 Every miss without memory was a Claude run.
-We measured no gain in rule-following over ordinary Meko in round 1.
 Agents could read the Git history, where the decided changes come last.
+The saved search rankings show that the gate alone would have let bad claims through on 2 of those 8 tasks.
+
+**[Round 3](results/benchmark/round3-summary.md)** tested all four conditions on five small synthetic tasks with planted conflicts.
+The runner put memory text in the prompt. The gate alone let two outdated rules through. ProofMemory re-tested them at recall and excluded both.
+Of 120 recorded runs, 108 finished. The [protocol](benchmark/round3.md) matched each task, agent and repeat only when all four conditions finished.
+
+| Followed the rule | No memory | Ordinary Meko | Gate only | Meko + ProofMemory |
+| --- | --- | --- | --- | --- |
+| Matched runs (primary) | 6/24 | 18/24 | 21/24 | 24/24 |
+| All recorded runs (added after seeing the results) | 10/30 | 18/30 | 21/30 | 30/30 |
+
+The second row counts a missing target file as a failure to follow the rule. All 12 unfinished runs were Codex runs without a target file, six with ordinary Meko and six with gate only. The runner did not save what Codex said.
 
 **[Round 2](results/benchmark/summary.md) is incomplete.** No Codex runs finished. The results cover Claude only, so we draw no conclusion.
 Of 48 planned runs, 37 were saved and 20 finished. We matched runs by task, agent and repeat across all three conditions.
 Claude followed the rule in 2/4 matched runs without memory, 4/4 with ordinary Meko and 4/4 with ProofMemory.
-
-In the [saved sessions](results/transfer/README.md), Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026. The gate rejected a third because its patch changed only tests.
-[`docs/architecture.md`](docs/architecture.md) explains the intended flow.
 
 ## The idea
 
@@ -146,14 +156,14 @@ A test that fails for another reason, such as a missing import, is **inconclusiv
 
 | Where | What |
 | --- | --- |
-| [`results/benchmark`](results/benchmark/summary.md) | The benchmark summary, every run and the memories the agents received |
+| [`results/benchmark`](results/benchmark/) | Benchmark reports, saved runs and search rankings |
 | [`results/transfer`](results/transfer/README.md) | The saved Claude Code and Codex sessions, and what they do not show |
 | [`docs/architecture.md`](docs/architecture.md) | The design and how Meko is used |
 | [`docs/submission.md`](docs/submission.md) | ContextCon Challenge 1 submission and evidence |
 | [`docs/video-script.md`](docs/video-script.md) | Recording checklist, timed narration and live Claude prompt |
 | [`docs/site`](docs/site), [`docs/slides.pdf`](docs/slides.pdf) | The [demo page](https://loktrishal-05.github.io/proofmemory/) and slides |
 
-`node benchmark/run.ts --report` rebuilds the summary from the saved runs, and `node docs/build.ts` rebuilds the page and [HTML slides](docs/site/slides.html). Print the slides to update the PDF. Neither command calls an agent. Without `--report`, the benchmark spends Claude and Codex usage.
+`node benchmark/run.ts --report` rebuilds both reports from the saved runs, and `node docs/build.ts` rebuilds the page and [HTML slides](docs/site/slides.html). Print the slides to update the PDF. Neither command calls an agent. Running benchmark jobs spends Claude and Codex usage.
 
 ## Related work
 
