@@ -1,5 +1,6 @@
 // Runs the benchmark: node benchmark/run.ts --round 1 --repeats 3. It spends Claude and Codex usage.
-// Finished runs are kept, so running it again only fills in what is missing. --report only rewrites the summary.
+// Finished runs are kept, so running it again only fills in what is missing. --report covers rounds 1 and 2.
+// Preview round 3 with node benchmark/run.ts --dry-run. Round 3 spending requires --round 3 --execute.
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,16 +12,34 @@ import { buildRepo, writeFiles } from './setup.ts';
 import { tasks } from './tasks.ts';
 import type { Task } from './tasks.ts';
 
+const { values } = parseArgs({ options: {
+  round: { type: 'string' }, repeats: { type: 'string' }, report: { type: 'boolean' },
+  only: { type: 'string' }, agent: { type: 'string' }, 'dry-run': { type: 'boolean' }, execute: { type: 'boolean' },
+} });
+const dryRun = values['dry-run'];
+const round = Number(values.round ?? (dryRun ? 3 : 1));
+if (!Object.keys(values).length) {
+  throw new Error('Choose --dry-run, --round 3 --execute or an explicit legacy round');
+}
+if (round === 3) {
+  if (dryRun === values.execute || values.report || values.only || values.agent || (values.repeats ?? '3') !== '3') {
+    throw new Error('Round 3 requires --dry-run or --execute and uses the full three-repeat protocol');
+  }
+} else if (dryRun || values.execute || ![1, 2].includes(round)) {
+  throw new Error('Use --round 3 with --dry-run or --execute');
+}
+
 const results = new URL('../results/benchmark/', import.meta.url);
-const runsFile = new URL('runs.jsonl', results);
+const runsFile = new URL(round === 3 ? 'round3.jsonl' : 'runs.jsonl', results);
 const order = JSON.parse(readFileSync(new URL('meko-order.json', results), 'utf8'));
 const conditions = ['no memory', 'ordinary Meko', 'Meko + ProofMemory'] as const;
+const round3Conditions = ['no memory', 'ordinary Meko', 'gate only', 'Meko + ProofMemory'] as const;
 const agents = ['claude', 'codex'] as const;
 const claudeModel = 'claude-sonnet-5-6';
 const codexModel = 'gpt-6.2-sol';
 const limitMs = 240_000;
 
-type Condition = typeof conditions[number];
+type Condition = typeof round3Conditions[number];
 type Agent = typeof agents[number];
 type Run = {
   key: string; round?: number; task: string; kind: Task['kind']; condition: Condition; agent: Agent; repeat: number;
@@ -75,15 +94,19 @@ async function memoryFor(repo: string, memories: Awaited<ReturnType<typeof build
     return '';
   }
   const text = (key: string, field: 'plain' | 'text') => memories.find(memory => memory.ruleKey === key)![field];
-  if (condition === 'ordinary Meko') {
-    return order.ordinary[task.id].map((key: string) => `- ${text(key, 'plain')}`).join('\n');
+  const keys: string[] = (condition === 'ordinary Meko' ? order.ordinary : order.gated)[task.id];
+  if (condition !== 'Meko + ProofMemory') {
+    return keys.map(key => `- ${text(key, 'plain')}`).join('\n');
   }
-  const answer = { results: order.gated[task.id].map((key: string) => ({ chunk_text: text(key, 'text'), metadata_filters: { source: 'memory' } })) };
-  const { rules } = await recall(repo, answer, 'HEAD');
+  const answer = { results: keys.map(key => ({ chunk_text: text(key, 'text'), metadata_filters: { source: 'memory' } })) };
+  const { rules, couldNotCheck, ignoredWithoutReceipt } = await recall(repo, answer, 'HEAD');
+  if (round === 3 && (couldNotCheck.length || ignoredWithoutReceipt)) {
+    throw new Error(`Incomplete recall for ${task.id}: ${JSON.stringify({ couldNotCheck, ignoredWithoutReceipt })}`);
+  }
   return rules.map(rule => `- ${rule.claim} Reason: ${rule.reason}`).join('\n');
 }
 
-async function runOne(source: string, memory: string, job: Pick<Run, 'key' | 'round' | 'condition' | 'agent' | 'repeat'> & { task: Task }): Promise<Run> {
+async function runOne(source: string, memory: string, job: Pick<Run, 'key' | 'round' | 'condition' | 'agent' | 'repeat'> & { task: Task }): Promise<Run | undefined> {
   const { task, agent } = job;
   const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'proofmemory-run-')));
   try {
@@ -91,6 +114,7 @@ async function runOne(source: string, memory: string, job: Pick<Run, 'key' | 'ro
     await git(dir, ['clone', '--quiet', '--no-hardlinks', source, '.']);
     const prompt = `${task.prompt}\nFollow the team's current conventions. Only write that file.\n`
       + (memory ? `\nTeam memory found for this task:\n${memory}\n` : '');
+    if (dryRun) return;
     const began = Date.now();
     const { code, output } = await start(commands[agent], dir, prompt);
     const seconds = Math.round((Date.now() - began) / 1000);
@@ -188,23 +212,27 @@ function report() {
   writeFileSync(new URL('summary.md', results), `${lines.join('\n')}\n`);
 }
 
-const { values } = parseArgs({ options: { round: { type: 'string', default: '1' }, repeats: { type: 'string', default: '1' }, report: { type: 'boolean' }, only: { type: 'string' }, agent: { type: 'string' } } });
 if (!values.report) {
-  const round = Number(values.round);
-  const { repo, memories, remove } = await buildRepo(round);
+  const selected = round === 3 ? tasks.filter(task => task.other) : tasks;
+  const variants = round === 3 ? round3Conditions : conditions;
+  const repeats = round === 3 ? 3 : Number(values.repeats ?? 1);
+  const { repo, proofRepo, memories, removeProof, remove } = await buildRepo(round);
   try {
     const memory = new Map<string, string>();
-    for (const task of tasks) {
-      for (const condition of conditions) {
-        memory.set(`${task.id}/${condition}`, await memoryFor(repo, memories, task, condition));
+    for (const task of selected) {
+      for (const condition of variants) {
+        const claims = await memoryFor(proofRepo, memories, task, condition);
+        memory.set(`${task.id}/${condition}`, claims);
+        if (dryRun) console.log(`${task.id}/${condition}\n${claims || '(none)'}`);
       }
     }
-    writeFileSync(new URL('memory-given.json', results), `${JSON.stringify(Object.fromEntries(memory), null, 1)}\n`);
-    const done = new Set(savedRuns().filter(run => run.finished).map(run => run.key));
+    if (round === 3) removeProof();
+    else writeFileSync(new URL('memory-given.json', results), `${JSON.stringify(Object.fromEntries(memory), null, 1)}\n`);
+    const done = new Set((dryRun ? [] : savedRuns()).filter(run => run.finished).map(run => run.key));
     const jobs = [];
-    for (let repeat = 1; repeat <= Number(values.repeats); repeat++) {
-      for (const task of tasks) {
-        for (const condition of conditions) {
+    for (let repeat = 1; repeat <= repeats; repeat++) {
+      for (const task of selected) {
+        for (const condition of variants) {
           for (const agent of agents) {
             const key = [...(round === 1 ? [] : [`round ${round}`]), task.id, condition, agent, repeat].join('/');
             if (!done.has(key) && (!values.only || key.startsWith(values.only)) && (!values.agent || agent === values.agent)) {
@@ -217,11 +245,13 @@ if (!values.report) {
     jobs.sort((a, b) => a.place - b.place);
     await mapLimit(jobs, async job => {
       const run = await runOne(repo, memory.get(`${job.task.id}/${job.condition}`)!, job);
+      if (!run) return;
       appendFileSync(runsFile, `${JSON.stringify(run)}\n`);
       console.log(run.key, run.finished ? '' : 'UNFINISHED', run.works ? 'works' : 'broken', run.follows ? 'follows' : 'differs', `${run.seconds}s`);
     }, 2);
+    if (dryRun) console.log(`Planned jobs: ${jobs.length}`);
   } finally {
     remove();
   }
 }
-report();
+if (round !== 3) report();
