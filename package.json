@@ -11,7 +11,7 @@
     "proofmemory": "src/cli.ts"
   },
   "scripts": {
-    "test": "node --test \"test/*.test.ts\" \"showcase/test/*.test.js\"",
+    "test": "node --test \"test/*.test.ts\" \"showcase/test/*.test.js\" \"evaluation/*.test.ts\"",
     "demo": "node demo/demo.ts"
   }
 }

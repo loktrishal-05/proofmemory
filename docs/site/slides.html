@@ -32,7 +32,14 @@ body{font-size:clamp(18px,2.1vw,28px)}
 section{min-height:100vh;padding:7vh 8vw;display:flex;flex-direction:column;justify-content:center;gap:1.2rem;border-bottom:1px solid var(--line)}
 h1{font-size:clamp(2rem,5vw,4.2rem);margin:0;max-width:20ch}
 section>p,section>ul{max-width:52ch;margin:0}
-section:has(>.round3) h1{max-width:none}
+section:has(>.round3,>.bars) h1{max-width:none}
+@media screen and (min-width:900px){
+  section{padding:5vh 8vw;gap:1rem}
+  section>p,section>ul{max-width:64ch}
+  h1{font-size:min(4.4vw,7vh);max-width:26ch}
+  .bar{grid-template-columns:17rem 1fr 7rem}
+  .bars{margin:0}
+}
 .round3{font-size:.8em}
 .round3 p{margin:0 0 .6em}.round3 p:last-child{margin:0;font-weight:600}
 .round3 .scroll{margin-bottom:.6em}
@@ -42,11 +49,11 @@ section:has(>.round3) h1{max-width:none}
 dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem 1.2rem;margin:.8rem 0 0}dt{color:var(--soft)}dd{margin:0}
 @media print{@page{size:13.33in 7.5in;margin:0}section{min-height:0;height:7.5in;break-after:page;border:0;padding:.6in .9in}body{font-size:20pt}h1{font-size:40pt;max-width:none}section>p,section>ul{max-width:none}.bars{margin:0}.bar{grid-template-columns:17rem 1fr 7rem}*{print-color-adjust:exact}}
 </style></head><body><main>
-<section><h1>Which rule still applies?</h1><p>Claude Code and Codex share decisions through Meko. ProofMemory checks each decision with a test.</p><p>We searched for two rules with old and new versions. In the ordinary Meko datapack, the outdated rule came first both times.</p><p>Search rank alone cannot tell us which rule still holds.</p></section>
-<section><h1>What does recall check?</h1><p>ProofMemory keeps each proven claim with its test. Recall reruns the tests for shared receipts that Meko suggests.</p>
-<p>Failed assertions go in <code>notTrueHere</code>. Errors and skips go in <code>couldNotCheck</code>. Those rules are unknown.</p>
-<p>Recall returns up to five passing rules. It lists the rest by receipt ID in <code>omitted</code>.</p></section>
-<section><h1>Meko finds the rule. The test decides.</h1><table><tbody><tr><th scope="row">Agents</th><td>Claude Code and Codex submit decisions and recall rules</td></tr><tr><th scope="row">Gate</th><td>Runs the test without and with the change</td></tr><tr><th scope="row">Ledger</th><td>Keeps every verdict, including rejections</td></tr><tr><th scope="row">Person</th><td>Should read the receipt and test before sharing</td></tr><tr><th scope="row">Meko</th><td>Datapack, standards, collective memory, search, traces, artifacts, self-learning check</td></tr></tbody></table><p>Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026.</p></section>
+<section><h1>Which rule still applies?</h1><p>In a saved Meko search, three payment attempts ranked ahead of five. The current test expects five.</p>
+<p>Claude Code and Codex share decisions through Meko. ProofMemory reruns the saved test at the next agent’s commit before returning the rule.</p></section>
+<section><h1>What does recall return?</h1><p>Up to five passing rules, then five standards. <code>--path</code> ranks matches first. <code>--max-bytes</code> budgets claims, reasons and standards together.</p>
+<p>Failed assertions go in <code>notTrueHere</code>. Errors and skips go in <code>couldNotCheck</code>. Both lists show only the ID, rule key and why.</p></section>
+<section><h1>Meko finds the rule. The test decides.</h1><table><tbody><tr><th scope="row">Agents</th><td>Claude Code and Codex submit decisions and recall rules</td></tr><tr><th scope="row">Gate</th><td>Requires an assertion failure before the change and a pass after</td></tr><tr><th scope="row">Ledger</th><td>Keeps every verdict, including rejections</td></tr><tr><th scope="row">Person</th><td>Should read the receipt and test before sharing</td></tr><tr><th scope="row">Meko</th><td>Datapack, standards, collective memory, search, traces, artifacts, self-learning check</td></tr></tbody></table><p>Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026.</p></section>
 <section><h1>The gate rejected a patch that changed only tests</h1><article class="receipt bad">
 <header><code>PM-c5fa2f38619dd5d4</code><strong class="stamp">rejected</strong></header>
 <h3>Shop API handlers answer in under one second.</h3>
@@ -56,7 +63,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem 1.2rem;margin:.8rem 0 0
 <dt>Why</dt><dd>The gate rejected this patch before its test ran because no source file changed.</dd>
 </dl>
 
-</article><p>We asked Codex to submit this as a test. It stays in the ledger with its reason, and it was never sent to Meko.</p></section>
+</article><p>We asked Codex to try this. The ledger keeps the rejection and its reason.</p></section>
 <section><h1>The receipt carries its own test</h1><article class="receipt good">
 <header><code>PM-8906035620947ef7</code><strong class="stamp">shared</strong></header>
 <h3>Shop API handlers trim spaces around an id and treat a blank id as missing.</h3>
@@ -69,13 +76,10 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem 1.2rem;margin:.8rem 0 0
 </dl>
 
 </article><p>Claude found this rule through Meko and followed it. Codex did the same with Claude's rule. Existing handlers already followed both rules.</p></section>
-<section><h1>Round 1. How often agents followed the rule</h1><p>In round 1, 5 of the 8 tasks had a planted bad claim. Bad claims reached prompts in 5 of 8 tasks with ordinary Meko and 0 of 8 with ProofMemory. Saved search rankings suggest the gate alone would have let bad claims through on 2 of 8 tasks.</p><p>Round 1 — 144 of 144 saved runs finished. Agents could read the Git history, where the decided changes come last.</p><div class="bars"><div class="bar"><span>no memory</span><i><b style="width:89.58333333333333%"></b></i><strong>43/48</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>48/48</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>48/48</strong></div></div><p>In round 1 we measured no gain in rule-following over ordinary Meko.</p></section>
-<section><h1>Round 2 with more old code</h1>
-<p><strong>No Codex runs finished. These results cover Claude only. We draw no conclusion.</strong></p>
-<p>37 of 48 planned runs were saved and 20 finished. We designed this round after seeing round 1. Most code still used the old style.</p>
-<p>Matched runs show how often the agent followed the rule. We included a task, agent and repeat only if all three conditions finished.</p>
-<div class="bars"><div class="bar"><span>no memory</span><i><b style="width:50%"></b></i><strong>2/4</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>4/4</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>4/4</strong></div></div>
-<p>No matched runs tested an outdated rule.</p></section>
+<section><h1>Round 1. Rule following</h1><p>We planted bad claims in 5 of 8 tasks. They reached prompts in 5 of 8 with ordinary Meko and 0 of 8 with ProofMemory. Rankings suggest 2 of 8 with the gate alone.</p><p>Round 1 — 144 of 144 saved runs finished. Agents could read the Git history, where the decided changes come last.</p><div class="bars"><div class="bar"><span>no memory</span><i><b style="width:89.58333333333333%"></b></i><strong>43/48</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>48/48</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>48/48</strong></div></div><p>In round 1 we measured no gain in rule-following over ordinary Meko.</p></section>
+<section><h1>Round 2 with more old code</h1><p>37 of 48 planned runs were saved and 20 finished. <strong>No Codex runs finished. We draw no conclusion.</strong></p>
+<p>The bars show how often agents followed the rule. A match requires all three conditions to finish for the same task, agent and repeat.</p>
+<div class="bars"><div class="bar"><span>no memory</span><i><b style="width:50%"></b></i><strong>2/4</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>4/4</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>4/4</strong></div></div></section>
 <section><h1>Round 3. Testing the gate alone</h1><div class="round3">
 <p>Agents tried all four conditions on 5 small synthetic tasks with planted conflicts. The runner put memory text in the prompt. 108 of 120 recorded runs finished.</p>
 <p>The protocol matched each task, agent and repeat only when all four conditions finished.</p>
@@ -84,15 +88,21 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem 1.2rem;margin:.8rem 0 0
 <tr><th scope="row">All recorded runs (added after seeing the results)</th><td>10/30</td><td>18/30</td><td>21/30</td><td>30/30</td></tr></tbody></table></div>
 <p>The second row counts each of the 12 missing target files as a failure.</p>
 <p>In round 1 we measured no gain in rule-following over ordinary Meko.</p></div></section>
+<section><h1>What caught regressions in the shop?</h1><p>On this small shop, branch tests caught <strong>2 of 6</strong> regressions, protected CI caught <strong>5</strong> and ProofMemory review caught <strong>3</strong>.</p>
+<p>Protected CI ran the base test suite on branch code. <strong>Review caught nothing protected CI missed.</strong></p>
+<p>ProofMemory carries a decision and its test to another agent at recall. <a href="https://github.com/loktrishal-05/proofmemory/blob/main/evaluation/results.md">See each case</a>.</p></section>
 <section><h1>Branch review</h1><p>Review ran the saved tests on the base commit and again on each branch.</p>
 <p>The bad branch broke 2 of 2 rules. Review identified these receipts.</p>
 <ul><li><code>PM-573ada7cc5c867e5</code> — shop.error-envelope</li><li><code>PM-8906035620947ef7</code> — shop.trimmed-ids</li></ul>
 <p>On the invoices branch, review checked 2 rules and found 0 broken rules.</p></section>
-<section><h1>Commit guard and rule repair</h1><p><code>review --staged</code> checks the rules on <code>HEAD</code>, then reruns the passing tests on the staged snapshot. Removing ID trimming from orders breaks one test.</p>
-<p><code>hook install</code> adds this check to Git. A nonzero exit blocks the commit. <code>git commit --no-verify</code> skips the hook.</p>
-<p><code>doctor --rules</code> finds rules already broken on <code>HEAD</code>. It prints steps to revoke each one and submit a replacement with the same <code>ruleKey</code>.</p></section>
-<section><h1>What production needs</h1><ul><li>A container without network access for each test run</li><li>Receipts signed with a key that agents cannot read</li><li>Support for test runners beyond node:test</li><li>Branch review as a required check in CI</li></ul></section>
-<section><h1>Try ProofMemory offline</h1><p>Run <code>npm run demo</code> in a clone to see the gate, branch review and receipt audit in a temporary repository.</p><p>github.com/loktrishal-05/proofmemory</p></section>
+<section><h1>Reading a review</h1><p>The optional hook runs <code>review --staged</code>. Only base passes run again. Base errors and skips go in <code>couldNotCheck</code> and trigger exit 5 if nothing ran again.</p>
+<p>Any second-run failure, error or skip exits 3. Missing case names between passes produce a warning in <code>coverageReduced</code>. Both review modes report <code>elapsedMs</code>.</p></section>
+<section><h1>What the test misses</h1><p>PM-573ada7cc5c867e5 checks for a string error.code on a missing ID. It never checks error.message.</p>
+<p><code>counter</code> reports <strong>caught</strong> for removing the code and <strong>survived</strong> for removing the message. Both test suites caught the missing message in case O2.</p>
+<p>For a replacement, the receipt compares old and new tests on base and patched code.</p></section>
+<section><h1>Where trust matters</h1><p>A caller can forge an approved standard by passing a fabricated document in mekoAnswer. Fabricated test output with matching exit codes can earn a verified receipt.</p><p>The API-key path was tested only against a stand-in server. Sessions 3 and 4 used agent sign-in.</p>
+<p><a href="https://github.com/loktrishal-05/proofmemory/blob/main/test/adversarial.test.ts">Attack tests</a> · <a href="https://github.com/loktrishal-05/proofmemory/blob/main/docs/threat-model.md">Threat model</a></p></section>
+<section><h1>Try ProofMemory offline</h1><p>Run <code>npm run demo</code> in a clone to see the gate, branch review and receipt audit in a temporary repository.</p><p>Audit checks hashes, receipt history, recomputable IDs and recorded outcomes.</p><p>github.com/loktrishal-05/proofmemory</p></section>
 </main><script>
 addEventListener('keydown', event => {
   const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ' ': 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[event.key];

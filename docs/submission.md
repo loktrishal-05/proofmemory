@@ -2,13 +2,9 @@
 
 ContextCon · Challenge 1
 
-**ProofMemory can stop a commit that breaks a proven rule.** A memory tool can remind an agent to trim IDs. If the agent removes that step, the ProofMemory pre-commit hook runs the saved test and blocks the commit. A developer can skip it with `git commit --no-verify`.
+**A decision can travel from Codex to Claude Code with a test the next agent can rerun.** Meko finds the decision. ProofMemory checks the saved test at the agent’s commit before returning the rule. In the [saved sessions](https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/README.md), the agents used each other’s rules in both directions.
 
-**Video** [PASTE VIDEO LINK HERE]
-
-**Demo** https://loktrishal-05.github.io/proofmemory/
-
-[Repository](https://github.com/loktrishal-05/proofmemory) · [Slides (PDF)](https://github.com/loktrishal-05/proofmemory/blob/main/docs/slides.pdf)
+[Demo](https://loktrishal-05.github.io/proofmemory/) · [HTML slides](https://loktrishal-05.github.io/proofmemory/slides.html) · [Repository](https://github.com/loktrishal-05/proofmemory)
 
 ## Problem
 
@@ -18,25 +14,20 @@ Which retry policy should a new payment client use? In our [saved Meko search](h
 
 An agent submits a claim, a patch and a `node:test` test. ProofMemory runs the test in clean checkouts. Verification requires an assertion failure without the change and a pass with it. A local receipt keeps the test, verdict and evidence for a verified rule.
 
-The hook checks verified and shared rules offline at `HEAD`. It reruns the passing tests on the staged snapshot, ignoring unstaged edits. A failure, skipped case or test error on that second run blocks the commit and names the receipt. Branch review makes the same comparison between two commits. Keep it in CI because the hook is optional.
+| Step | What a judge can check |
+| --- | --- |
+| Recall | Up to five passing rules and five standards. `--path` prioritizes matches. `--max-bytes` budgets UTF-8 claims, reasons and standards together. Failed assertions (`notTrueHere`) and unknowns (`couldNotCheck`) show only ID, rule key and reason for withholding. |
+| Review | Both the optional hook and branch review report `elapsedMs`. Only base passes run again. Base errors and skips go in `couldNotCheck` and cause exit 5 if none reach the second check. A failure, error or skip there exits 3. Missing named cases between passes trigger a nonblocking `coverageReduced` warning. |
+| Replacement | A verified replacement records both tests on base and patched code in `evidence.replacement`. The comparison informs human review without changing the verdict. |
+| Audit | Offline checks cover the hash chain, transitions, recomputable receipt IDs and per-seed evidence. |
 
 ## How it uses Meko
 
-Claude Code and Codex each signed in to hosted Meko through MCP. Both opened conversations and searched the same project datapack. Its knowledge base holds a style guide, API rules and an architecture decision record. Recall lists these as approved standards separately from tested decisions.
+The [recorded sessions](https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/README.md) used agent sign-in. Each agent saw the raw `knowledgebase_search` result and passed it to `recall_decisions` as `mekoAnswer`. The API-key path searches and filters inside ProofMemory. We tested it only against a stand-in server.
 
-In the [intended workflow](https://github.com/loktrishal-05/proofmemory/blob/main/docs/architecture.md), a person reads the verified receipt and test before sharing. `memory_add` puts the decision in agent memory and `memory_promote` makes it available in collective memory. Unverified candidates stay local because one user’s agents can see each other’s private memories.
+A person should read the test before promotion. Claude Code promoted both decisions before the owner read them, despite the initial records indicating prior confirmation. The owner accepted both on 28 December 2026. [Hosted records](https://github.com/loktrishal-05/proofmemory/blob/main/results/meko/README.md) include a decision trace, an artifact and token usage.
 
-[AGENTS.md](https://github.com/loktrishal-05/proofmemory/blob/main/AGENTS.md) tells agents to call `recall_decisions` with `query` first. With an API key and datapack ID, ProofMemory searches Meko itself. The agent never sees raw memories on this path. We tested it only against a stand-in server. Without a key, the agent calls `knowledgebase_search`, reads the raw answer and passes it all as `mekoAnswer`. The saved sessions used agent sign-in.
-
-Meko selects relevant receipts. The ledger supplies their wording and tests. Recall checks the suggested shared receipts at the requested commit. Failed assertions go in `notTrueHere`. Errors and skipped cases go in `couldNotCheck` with a reason. Those rules are unknown. Recall returns up to five passing rules and five approved standards. `omitted` lists extra passing receipt IDs and reasons. `omittedStandards` counts extra standards.
-
-Decision traces record why a decision was accepted. Artifacts hold receipts or review results.
-
-Meko's self-learning check found weak matches for four questions a developer has before writing an endpoint. We added a short [agent guide](https://github.com/loktrishal-05/proofmemory/blob/main/docs/agent-guide.md) to the knowledge base and replayed them: strong matches went from [none](https://github.com/loktrishal-05/proofmemory/blob/main/results/meko/self-learning-before.json) to [three, with one partial](https://github.com/loktrishal-05/proofmemory/blob/main/results/meko/self-learning-after.json). The guide was written to answer those questions, so this shows the loop works, not how good search is in general.
-
-Two separate datapacks hold the benchmark, so planted wrong claims never mix with project memory. The [saved search rankings](https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/meko-order.json) keep the order hosted Meko returned for each task.
-
-In the [recorded sessions](https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/README.md), Claude Code promoted both rules before the owner read them. The initial records incorrectly indicate prior human confirmation. The owner reviewed and accepted both on 28 December 2026.
+Meko's self-learning check found weak matches for four questions a developer has before writing an endpoint. We added a short [agent guide](https://github.com/loktrishal-05/proofmemory/blob/main/docs/agent-guide.md) to the knowledge base and replayed them: strong matches went from [none](https://github.com/loktrishal-05/proofmemory/blob/main/results/meko/self-learning-before.json) to [three, with one partial](https://github.com/loktrishal-05/proofmemory/blob/main/results/meko/self-learning-after.json). The guide targeted those questions, so the result cannot establish general search quality.
 
 ## Challenge objectives
 
@@ -47,11 +38,19 @@ In the [recorded sessions](https://github.com/loktrishal-05/proofmemory/blob/mai
 
 ## Results
 
+### Shop evaluation
+
+On this small shop, **branch tests caught 2 of 6 regressions, protected CI caught 5 and ProofMemory review caught 3**. Review caught nothing protected CI missed. Protected CI ran the base test suite on branch code. ProofMemory adds a way to carry a decision and its test to another agent at recall. [Protocol](https://github.com/loktrishal-05/proofmemory/blob/main/evaluation/README.md) · [Results by case](https://github.com/loktrishal-05/proofmemory/blob/main/evaluation/results.md)
+
+### Agent benchmark
+
+The runner put memory text in prompts. Ordinary Meko shared every claim unchecked.
+
 [Benchmark](https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/summary.md) · Five of the original eight small synthetic tasks contained a planted wrong or outdated claim. Bad claims reached prompts in **5 of 8** tasks with ordinary Meko and **0 of 8** with ProofMemory. The saved search rankings show that the gate alone would have let bad claims through on **2 of 8** tasks.
 
-All 144 round 1 runs finished, 50 of them on a retry after Codex reached its usage limit. Agents followed the current rule in **48/48** runs with ordinary Meko, **48/48** with ProofMemory and **43/48** without memory. We measured no gain in rule-following over ordinary Meko. Agents could read the Git history, where the decided changes come last.
+All 144 round 1 runs finished. Agents followed the current rule in **48/48** runs with ordinary Meko, **48/48** with ProofMemory and **43/48** without memory. We measured no gain in rule-following over ordinary Meko. Agents could read the Git history, where the decided changes come last.
 
-[Round 3](https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/round3-summary.md) tested all four conditions on five small synthetic tasks with planted conflicts. The runner put memory text in the prompt. The gate alone let two outdated rules through. ProofMemory re-tested them at recall and excluded both.
+[Round 3](https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/round3-summary.md) tested all four conditions on five small synthetic tasks with planted conflicts. The gate alone let two outdated rules through. ProofMemory re-tested them at recall and excluded both.
 
 The [protocol](https://github.com/loktrishal-05/proofmemory/blob/main/benchmark/round3.md) matched runs by task, agent and repeat only when all four conditions finished. All three matched wins for ProofMemory over the gate alone came from Claude on `retries`.
 
@@ -62,36 +61,22 @@ The [protocol](https://github.com/loktrishal-05/proofmemory/blob/main/benchmark/
 
 Of 120 recorded runs, 108 finished. In the other 12, Codex wrote no target file, six times with ordinary Meko and six with gate only. The second row counts each as a failure to follow the rule. The runner did not save what Codex said, so the reasons are unknown.
 
-Round 2 is incomplete. No Codex runs finished. The results cover Claude only, so we draw no conclusion. Of 48 planned runs, 37 were saved and 20 finished. We matched runs by task, agent and repeat across all three conditions. Claude followed the rule in **2/4** matched runs without memory, **4/4** with ordinary Meko and **4/4** with ProofMemory.
+Round 2 is incomplete. Only 20 of 48 planned runs finished, all Claude. We draw no conclusion.
 
 ## Limits
 
-The benchmark runner inserted search results into prompts. Ordinary Meko shared every claim unchecked. The experiment measures exposure to planted errors, not their frequency in real projects.
+[Adversarial tests](https://github.com/loktrishal-05/proofmemory/blob/main/test/adversarial.test.ts) show two attacks that succeed. A forged document in `mekoAnswer` appears in `approvedStandards`. Fabricated TAP output with matching exit codes can earn a verified receipt without an assertion. The runner supports `node:test` and leaves network access open. See the [threat model](https://github.com/loktrishal-05/proofmemory/blob/main/docs/threat-model.md).
 
-A receipt proves only what its test checks. For example, `PM-573ada7cc5c867e5` checks `error.code` for a missing id, but not `message` or other errors. ProofMemory cannot confirm that standards text passed in by an agent came from Meko. An agent with its own Meko access can write there without the gate, but recall ignores memories without a shared receipt.
+## Try it offline
 
-Only `node:test` projects are supported. Hostile tests can fake output and network access remains open. Use trusted repositories. Agent sign-in worked against hosted Meko. The API key path was tested against a stand-in server.
-
-## Try it in a fresh clone
-
-With Git and Node.js 22.18 or newer, run the following commands. The demo uses a temporary repository and needs no Meko account.
+In a fresh clone with Git and Node.js 22.18 or newer, run the demo and try two [invoice patches](https://github.com/loktrishal-05/proofmemory/blob/main/showcase/counterexamples/).
 
 ```sh
-git clone https://github.com/loktrishal-05/proofmemory
-cd proofmemory
-npm test
 npm run demo
+node src/cli.ts counter PM-573ada7cc5c867e5 --patch showcase/counterexamples/remove-code.patch --patch showcase/counterexamples/remove-message.patch
 ```
 
-Run these from the clone root. They need no Meko account.
-
-```sh
-node src/cli.ts review --staged
-node src/cli.ts hook install
-node src/cli.ts doctor --rules
-```
-
-The first command checks the staged snapshot once. The second installs the guard for future commits. If a pre-commit hook exists, it prints the line to add by hand. The third checks `HEAD`, or another commit with `--ref REF`. For broken rules it prints steps to revoke the receipt and submit a replacement with the same `ruleKey`. It leaves the ledger unchanged.
+Receipt `PM-573ada7cc5c867e5` checks that `error.code` is a string for a missing ID. It never checks `error.message`. Expect `caught` for the code patch and `survived` for the message patch (exit 3). In evaluation case O2, both test suites caught the missing message and review missed it.
 
 ## Built on FlakeLedger
 

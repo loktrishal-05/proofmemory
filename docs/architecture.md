@@ -1,15 +1,6 @@
 # Architecture
 
-## Who decides what in the intended flow
-
-| Question | Decided by | Not decided by |
-| --- | --- | --- |
-| Is this decision proven? | A test that fails without the change and passes with it | The agent, or any model |
-| May the team see it? | A person who read the receipt and test | The agent |
-| Which decisions matter for this task? | Meko's search | |
-| What does the rule say? | The receipt in the ledger | The text in Meko |
-| Is it still true here? | The same test, run again at this commit | The date of the memory |
-| Does this commit or branch break it? | The receipt test, run on the base and again on the staged snapshot or branch | The branch's own tests |
+Meko selects receipts. The local ledger supplies their wording and tests. At recall, another agent can check the decision at its own commit. A maintainer should inspect the receipt before sharing it.
 
 ## Life of a decision
 
@@ -25,17 +16,17 @@ stateDiagram-v2
   Shared --> Revoked: a person withdraws it
 ```
 
-Rejected and inconclusive decisions stay in the ledger with their reason. They are never sent to Meko.
+The gate keeps rejected and inconclusive decisions local with their reasons.
 
 Offline `audit` checks the hash chain, then replays receipt events in order. It reports the first illegal transition, mismatched ID or invalid fail/pass evidence. Only an inconclusive verdict permits another receipt with the same ID. The gate and audit derive IDs from the same decision fields, patch hash and policy when available.
 
-If sharing stops before the ledger append, the next attempt checks promoted memories first, then private ones. It records a matching promotion or resumes from the private copy. See the [threat model](threat-model.md) for visibility assumptions and attacks that still succeed.
+If API-key sharing stops before the ledger append, the next attempt checks promoted memories first, then private ones. It records a matching promotion or resumes from the private copy. See the [threat model](threat-model.md) for visibility assumptions and attacks that still succeed.
 
 When verifying a replacement, the gate selects the shared receipt with the same `ruleKey`, falling back to the latest verified one. It runs the old proof on the new base and patched code and saves both proofs' outcomes in `evidence.replacement`. Only the patch hash survives, so `share ID` displays this snapshot without writing to the ledger. Errors and skips take precedence over assertion failures across seeds. The comparison never changes the verdict.
 
 ## One feature, from design to merge
 
-This shows the intended flow with an API key. We tested that path only against a stand-in server.
+This diagram shows the intended API-key flow. The recorded sessions used agent sign-in.
 
 ```mermaid
 sequenceDiagram
@@ -58,7 +49,7 @@ sequenceDiagram
   C->>C: write the code, cite the receipt
   H->>P: review --staged (pre-commit hook)
   P-->>H: block on nonzero exit
-  H->>P: review --base main --head branch
+  H->>P: review --base HEAD^ --head HEAD
   P-->>H: findings, inconclusive review, or success
 ```
 
@@ -69,16 +60,16 @@ In the [saved sessions](../results/transfer), Claude Code promoted the first two
 | Meko feature | Use here |
 | --- | --- |
 | Datapack | One for the project. Two more hold the benchmark, so planted wrong claims never mix with real rules |
-| Knowledge base | Style guide, API rules and an architecture decision record. Recall returns them as approved, not as proven |
+| Knowledge base | Style guide, API rules and an architecture decision record. Recall lists these separately as untested standards |
 | Agent memory | A verified decision is added here first |
 | Collective memory | A person promotes the decision, and then every agent can find it |
 | Hybrid search | Picks the receipts and standards that match a task |
 | Conversations and traces | Each agent session has a conversation. Sharing stores why the decision was accepted |
 | Artifacts | The receipt, or a review result |
-| Token usage | Recorded per agent session |
+| Token usage | [Two saved records](../results/meko/README.md) |
 | Self-learning | Weak searches showed what the knowledge base lacked. An [agent guide](agent-guide.md) was added and the [searches replayed](../results/meko/self-learning-after.json) |
 
-`memory_search` reads all private memories of one user, whichever agent wrote them. An unproven candidate stored there would leak to the other agent, so candidates never leave the ledger.
+Agents on the same account can see each other’s private memories. [AGENTS.md](../AGENTS.md) keeps candidates out of Meko until a person approves sharing.
 
 ## Two ways to reach Meko
 
@@ -87,11 +78,11 @@ In the [saved sessions](../results/transfer), Claude Code promoted the first two
 1. **API key and datapack ID in the environment or `.env`.** With `query` alone, ProofMemory searches Meko and filters the answer before the agent sees it. No raw memories reach the agent through this call. `share ID --yes`, `standards`, `doctor` and `recall --query` also call Meko directly. We tested this path only against a stand-in server.
 2. **Agent sign-in (OAuth).** If recall reports missing credentials, the agent calls `knowledgebase_search`. It reads Meko's raw answer first and passes the whole answer as `mekoAnswer` to `recall_decisions`. ProofMemory needs no stored key for this path.
 
-Both paths use receipt IDs to look up rules in the ledger. ProofMemory does not verify that standards text passed in by an agent came from Meko.
+The MCP server offers no share tool. With agent sign-in, recording a promotion with `--memory-id` takes the supplied ID on trust.
 
-Recall tests each suggested shared receipt at the requested commit (default `HEAD`). Failed assertions go in `notTrueHere`. Missing imports, timeouts and skipped cases go in `couldNotCheck`. Report `why` and treat those rules as unknown. Both lists contain only `id`, `ruleKey` and `why` in MCP and CLI recall. Fixed explanations keep test messages from repeating claims or reasons. Use `get_receipt` or `show ID` for the full receipt.
+Recall tests each distinct suggested shared receipt at the requested commit (default `HEAD`) and rechecks its shared status after replay. Failed assertions go in `notTrueHere`. Missing imports, timeouts and skipped cases go in `couldNotCheck`. Report `why` and treat those rules as unknown. Both lists contain only `id`, `ruleKey` and `why` in MCP and CLI recall. Fixed explanations keep test messages from repeating claims or reasons. Use `get_receipt` or `show ID` for the full receipt.
 
-Changed files move matching rules first, preserving search order within each group. Exact files, enclosing directories and `.` match. Recall takes up to five rules then five standards. An optional UTF-8 budget counts claims, reasons and standard excerpts together, skipping whole items that do not fit. `omitted` gives receipt IDs and reasons. With a budget it also lists skipped standards by zero-based excerpt index and reason. `omittedStandards` always counts them.
+Repeat `--path FILE` (MCP `paths`) to move matching rules first, preserving search order within each group. Exact files, enclosing directories and `.` match. Recall takes up to five rules then five standards. The optional `--max-bytes N` budget (MCP `maxBytes`) counts UTF-8 bytes in claims, reasons and standard excerpts together, skipping whole items that do not fit. `omitted` gives receipt IDs and reasons. With a budget it also lists skipped standards by zero-based excerpt index and reason. `omittedStandards` always counts omitted excerpts. Recall also withholds excerpts quoting the exact claim or reason of a suggested rule that failed, could not run or lost shared status.
 
 ## Commit guard and rule repair
 
@@ -101,7 +92,7 @@ If a second run fails, skips cases or cannot run, review names the receipt in `f
 
 When both runs pass, review compares case names under their enclosing tests and suites for each seed. `coverageReduced` lists missing occurrences per receipt, counting duplicates and ignoring order. These warnings never affect the exit code. They cannot detect replacements that preserve names and counts or fewer assertions inside a case.
 
-`hook install` adds a pre-commit hook that runs `review --staged`. Both review modes and the hook show `elapsedMs` for the review, including both rounds of tests. Installation prints the line to add by hand if a hook exists. Any nonzero exit blocks the commit. `git commit --no-verify` skips the hook, so keep branch review in CI.
+The [pull request workflow](../.github/workflows/test.yml) uses the base revision’s reviewer and ledger. `hook install` adds a pre-commit hook that runs `review --staged`. Both review modes and the hook show `elapsedMs` for the review, including both rounds of tests. Installation prints the line to add by hand if a hook exists. Any nonzero exit blocks the commit. `git commit --no-verify` skips the hook, so keep branch review in CI.
 
 `doctor --rules` checks verified and shared rules offline at `HEAD` or `--ref REF`. It groups them under `holds`, `broken` and `couldNotCheck`. Each broken rule has `nextSteps` to revoke it and submit a replacement with the same `ruleKey`. The command leaves the ledger unchanged.
 
@@ -111,11 +102,13 @@ When both runs pass, review compares case names under their enclosing tests and 
 
 An assertion failure means `caught`, a pass means `survived`. A failed baseline, unusable patch, test error or skipped case means `unchecked`. For flaky proofs an error or skip on any recorded seed takes precedence over an assertion failure.
 
+Try the [invoice patches](../showcase/counterexamples/) in the [README](../README.md#try-it-offline). Any survivor gives exit 3, otherwise any unchecked patch gives 5. All caught gives 0.
+
 ## Limits
 
-Receipt `PM-573ada7cc5c867e5` claims shop errors carry both `code` and `message`. Its test checks only that `error.code` is a string for a missing ID. It never checks `error.message`.
+Receipt `PM-573ada7cc5c867e5` claims shop errors carry both `code` and `message`. Its test checks only that `error.code` is a string for a missing ID. It never checks `error.message`. Both test suites caught that omission in [shop case O2](../evaluation/results.md). Review missed it. Across six regressions, branch tests caught two, protected CI five and review three. Review caught nothing protected CI missed.
 
-Hostile test code can fake its own test output. A person must read the test before sharing. The hash chain can reveal edits, but removing whole records from the end or rebuilding the chain can go undetected.
+[Adversarial tests](../test/adversarial.test.ts) show two attacks that succeed. A forged document in `mekoAnswer` appears in `approvedStandards`. Fabricated TAP output with matching exit codes can earn a verified receipt without an assertion. The runner leaves network access open. The hash chain can reveal edits, but removing whole records from the end or rebuilding the chain can go undetected.
 
 ## Files
 
@@ -128,6 +121,7 @@ Hostile test code can fake its own test output. A person must read the test befo
 | `src/memory.ts` | Share, recall, review and revoke |
 | `src/meko.ts` | The Meko client |
 | `src/mcp.ts`, `src/cli.ts` | What agents and people call |
+| `evaluation/` | Compares branch tests, the base suite on branch code and receipt review on 12 fixed changes |
 | `benchmark/` | Tasks, repository builder and runner |
 | `showcase/` | The small app the agents worked on |
 | `results/` | Saved benchmark runs and agent sessions |
