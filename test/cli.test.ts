@@ -107,7 +107,7 @@ test('doctor --rules checks active receipts offline without changing the ledger'
   const { why, nextSteps, ...broken } = result.broken[0];
   assert.deepEqual(broken, { id, ruleKey, claim });
   assert.match(why, /orders\.js must return/);
-  assert.equal(nextSteps[0], `proofmemory revoke ${id} --reason "Rule no longer holds"`);
+  assert.equal(nextSteps[0], `node src/cli.ts revoke ${id} --reason "Rule no longer holds"`);
   assert.match(nextSteps[1], /submit --file decision\.json.*same ruleKey.*api\.error-envelope/);
   assert.deepEqual(readFileSync(file), before);
 });
