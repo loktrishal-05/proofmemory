@@ -1,6 +1,8 @@
 # ProofMemory
 
-**Shared memory you can re-run.** Claude Code and Codex share one [Meko](https://mekodata.ai) datapack, and a decision gets in only if its own test fails without the change and passes with it.
+**ProofMemory can stop a commit that breaks a proven rule.** A memory tool can remind an agent to trim IDs. With the pre-commit hook installed, Git blocks a staged edit that breaks the saved trimming test. `git commit --no-verify` skips the hook.
+
+Claude Code and Codex share decisions through one [Meko](https://mekodata.ai) datapack. ProofMemory keeps each verified decision and its test in a local receipt. The hook works offline.
 
 Entry for ContextCon (HackerEarth x YugabyteDB), Challenge 1: "One Memory, Every Coding Agent".
 
@@ -12,7 +14,7 @@ Entry for ContextCon (HackerEarth x YugabyteDB), Challenge 1: "One Memory, Every
 | --- | --- |
 | Proof gate, receipts, audit, branch review, MCP server | Working, covered by `npm test` |
 | Hosted Meko, through an agent's sign-in | Working: datapack, uploaded standards, promoted decisions, search, a decision trace, an artifact, token usage and one self-learning fix ([saved records](results/meko/README.md)) |
-| Hosted Meko, through an API key (`share`, `standards`, `doctor`) | Built to the live tool answers, but tested only against a stand-in server |
+| Meko API key (`share`, `standards`, `doctor`, query-based recall) | Built to the live tool answers, but tested only against a stand-in server |
 | Codex to Claude Code | Claude searched Meko itself and followed Codex's rule. Existing handlers already followed both rules. |
 | Claude Code to Codex | Codex searched Meko itself and followed Claude's rule. Existing handlers already followed both rules. |
 | [Benchmark](results/benchmark/summary.md) | Five of the eight tasks had a planted bad claim. Bad claims reached prompts in 5 of 8 tasks with ordinary Meko and 0 of 8 with ProofMemory. |
@@ -35,11 +37,12 @@ In the [saved sessions](results/transfer/README.md), Claude Code promoted the fi
 
 ## The idea
 
-Memory tools store what an agent claims. ProofMemory stores a claim together with the test that proved it. That one test is used three times:
+ProofMemory uses the same test at each step.
 
-1. **Admission.** `submit` runs it without and with the change, in clean checkouts.
+1. **Admission.** `submit` runs the test in clean checkouts. Verification requires an assertion failure without the change and a pass with it.
 2. **Recall.** `recall` replays every shared receipt Meko suggests at your commit. Failed assertions go in `notTrueHere`. Timeouts, missing imports and skipped cases go in `couldNotCheck` with a reason in `why`. Whether those rules hold is unknown.
-3. **Review.** `review` runs every proven rule against a branch and cites the receipt that the branch breaks. No model decides the outcome, and deleting the test on the branch does not help, because the receipt carries its own copy.
+3. **Review.** `review` checks verified and shared rules on the base commit. It reruns the passing tests on the branch or staged snapshot. Each finding names the receipt. No model decides the outcome. Deleting a test on the branch does not help because the receipt carries its own copy.
+4. **Rule repair.** `doctor --rules` checks the rules at one commit. For a failed assertion it prints how to revoke the receipt and submit a replacement with the same `ruleKey`.
 
 ```mermaid
 flowchart LR
@@ -50,7 +53,7 @@ flowchart LR
   M -->|which receipts match| R
   L -->|rule text and test| R
   R -->|re-tested at this commit| A
-  L --> V[Branch review]
+  L --> V[Commit guard and branch review]
 ```
 
 Meko finds the relevant memories. The rule text always comes from the ledger, so a memory written around the gate is ignored and cannot change a rule.
@@ -68,15 +71,25 @@ npm run demo
 
 The demo uses a temporary repository. It accepts one decision, rejects seven bad ones, catches a branch that breaks the rule, and detects an edited receipt. It does not contact Meko.
 
+To check this clone and enable the guard, run these commands from its root.
+
+```sh
+node src/cli.ts doctor --rules
+node src/cli.ts review --staged
+node src/cli.ts hook install
+```
+
+See the [recording steps](docs/video-script.md#commit-guard) for a staged edit that trips the hook.
+
 ## Connect Meko
 
-Create an account and a datapack at https://cloud.mekodata.ai. Then use one of these ways, or both.
+Create an account and a datapack at https://cloud.mekodata.ai. Then use one of these ways, or both. [AGENTS.md](AGENTS.md) tells agents to call `recall_decisions` with `query` first.
 
-**With the agents' own sign-in, no key.** Start `claude` and `codex` in this folder, approve the project, and sign in with `claude mcp login meko` and `codex mcp login meko`. If Codex says there is no server named `meko`, it does not trust this folder yet. Add `-c mcp_servers.meko.url=https://mcp.mekodata.ai/mcp` to the login command. Tell the agent your datapack id. It searches Meko and passes the answer to `recall_decisions`, which tests each rule again. Read the receipt and test with `share ID`. If you approve, ask your agent to add and promote the printed text, then record it with `share ID --yes --memory-id MEMORY_ID`.
+**With an API key.** Copy `.env.example` to `.env` and fill in the key and datapack id. Run `node src/cli.ts doctor`, which compares the server's current tools with what ProofMemory sends. Then `share`, `standards` and `recall --query` call Meko directly. With `query` alone, `recall_decisions` searches Meko itself. The agent gets the checked results and approved standards without seeing raw memories. We tested this path only against a stand-in server.
 
-**With an API key.** Copy `.env.example` to `.env` and fill in the key and datapack id. Run `node src/cli.ts doctor`, which compares the server's current tools with what ProofMemory sends. Then `share`, `standards` and `recall --query` call Meko directly.
+**With the agents' own sign-in, no key.** Start `claude` and `codex` in this folder, approve the project, and sign in with `claude mcp login meko` and `codex mcp login meko`. If Codex says there is no server named `meko`, it does not trust this folder yet. Add `-c mcp_servers.meko.url=https://mcp.mekodata.ai/mcp` to the login command. Tell the agent your datapack id. When recall reports missing credentials, the agent calls `knowledgebase_search`. It sees Meko's raw answer before passing it all as `mekoAnswer` to `recall_decisions`. Read the receipt and test with `share ID`. If you approve, ask your agent to add and promote the printed text, then record it with `share ID --yes --memory-id MEMORY_ID`.
 
-If Meko is unavailable, commands fail with exit code 4. There is no local fallback.
+CLI calls to Meko can fail with exit code 4 when Meko is unavailable. There is no local fallback. The hook, review and `doctor --rules` need no Meko connection.
 
 ## Commands
 
@@ -105,7 +118,7 @@ Exit codes are 0 for success, 1 for an error, 2 for bad input, 3 for rejection o
 `share ID` without `--yes` only previews the decision and also returns 2.
 
 Install the hook after the first commit because `review --staged` needs a `HEAD` to compare against.
-The hook blocks the commit on any nonzero exit, including a check that could not run.
+The hook blocks the commit on any nonzero exit. A test that passed on `HEAD` but fails, skips cases or cannot run on the staged snapshot is a finding. Tests that did not pass on `HEAD` appear in `notTrueAtBase` and do not by themselves block the commit.
 Resolve and stage merge conflicts before reviewing. Resolved merges are compared with the current `HEAD`.
 `git commit --no-verify` skips the hook, so keep running branch review in CI.
 
@@ -140,7 +153,7 @@ A test that fails for another reason, such as a missing import, is **inconclusiv
 | [`docs/video-script.md`](docs/video-script.md) | Recording checklist, timed narration and live Claude prompt |
 | [`docs/site`](docs/site), [`docs/slides.pdf`](docs/slides.pdf) | The [demo page](https://loktrishal-05.github.io/proofmemory/) and slides |
 
-`node benchmark/run.ts --report` rebuilds the summary from the saved runs, and `node docs/build.ts` rebuilds the page and slides. Neither calls an agent. Without `--report`, the benchmark spends Claude and Codex usage.
+`node benchmark/run.ts --report` rebuilds the summary from the saved runs, and `node docs/build.ts` rebuilds the page and [HTML slides](docs/site/slides.html). Print the slides to update the PDF. Neither command calls an agent. Without `--report`, the benchmark spends Claude and Codex usage.
 
 ## Related work
 

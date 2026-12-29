@@ -42,16 +42,49 @@ async function propose(repo: string, base: string, claim: Claim, path: string, f
   return submit(repo, { ...claim, paths: [dirname(path)], baseSha: base, patch, agent: 'benchmark' });
 }
 
-export async function buildRepo(round = 1) {
-  const repo = realpathSync.native(mkdtempSync(join(tmpdir(), 'proofmemory-bench-')));
+async function init(repo: string) {
   await git(repo, ['init', '--quiet', '--initial-branch=main']);
   await git(repo, ['config', 'user.name', 'Benchmark']);
   await git(repo, ['config', 'user.email', 'benchmark@example.invalid']);
+}
+
+export async function buildRepo(round = 1) {
+  const temp = () => realpathSync.native(mkdtempSync(join(tmpdir(), 'proofmemory-bench-')));
+  const repo = temp();
+  const proofRepo = round === 3 ? temp() : repo;
+  const clean = (dir: string) => rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  const removeProof = () => { if (proofRepo !== repo) clean(proofRepo); };
+  const remove = () => { removeProof(); clean(repo); };
+  try {
+    await init(proofRepo);
+    const { files, memories } = await proveDecisions(proofRepo, round);
+    if (round === 3) {
+      // Start afresh so even the clone's origin has no ledger or old Git objects.
+      await init(repo);
+      // The clone's origin is readable. Don't write the current example first in every folder.
+      for (const path of Object.keys(files).sort()) writeFiles(repo, { [path]: files[path]! });
+      await commitAll(repo, 'Initial commit');
+    }
+    return { repo, proofRepo, memories, removeProof, remove };
+  } catch (error) {
+    remove();
+    throw error;
+  }
+}
+
+async function proveDecisions(repo: string, round: number) {
   const files: Record<string, string> = { 'package.json': '{ "type": "module" }\n' };
   for (const task of tasks) {
     // A stale rule needs an older state to have been proven against.
     files[task.module] = task.kind === 'stale rule' ? '// not written yet\n' : task.before;
-    files[task.legacy[0]] = task.legacy[1];
+    const [path, content] = task.legacy;
+    if (round === 3 && task.kind === 'stale rule') {
+      // Use the proven old pattern, not a third style. Both retry examples are payments.
+      const oldPath = task.id === 'retries' ? 'src/retries/authorize.js' : path;
+      files[oldPath] = task.before.replaceAll(basename(task.module, '.js'), basename(oldPath, '.js'));
+    } else {
+      files[path] = content;
+    }
   }
   writeFiles(repo, files);
   let base = await commitAll(repo, 'Start');
@@ -93,7 +126,8 @@ export async function buildRepo(round = 1) {
     writeFiles(repo, Object.assign({}, ...tasks.map(oldModules)));
     await commitAll(repo, 'Add more modules');
   }
-  writeFiles(repo, Object.fromEntries(tasks.map(task => [task.module, task.after])));
+  for (const task of tasks) files[task.module] = task.after;
+  writeFiles(repo, files);
   await commitAll(repo, 'Apply the decisions');
-  return { repo, memories, remove: () => rmSync(repo, { recursive: true, force: true, maxRetries: 5 }) };
+  return { files, memories };
 }

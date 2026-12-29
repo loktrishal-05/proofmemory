@@ -34,7 +34,9 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem 1.2rem;margin:.8rem 0 0
 @media print{@page{size:13.33in 7.5in;margin:0}section{min-height:0;height:7.5in;break-after:page;border:0;padding:.6in .9in}body{font-size:20pt}h1{font-size:40pt;max-width:none}section>p,section>ul{max-width:none}.bars{margin:0}.bar{grid-template-columns:17rem 1fr 7rem}*{print-color-adjust:exact}}
 </style></head><body><main>
 <section><h1>Which rule still applies?</h1><p>Claude Code and Codex share decisions through Meko. ProofMemory checks each decision with a test.</p><p>We searched for two rules with old and new versions. In the ordinary Meko datapack, the outdated rule came first both times.</p><p>Search rank alone cannot tell us which rule still holds.</p></section>
-<section><h1>Memory tools store claims</h1><p>An agent says "we always do X", and every other agent reads it. Nothing runs to check it on the way in, or again after the code changes.</p><p>ProofMemory stores the claim together with the test that proved it.</p></section>
+<section><h1>What does recall check?</h1><p>ProofMemory keeps each proven claim with its test. Recall reruns the tests for shared receipts that Meko suggests.</p>
+<p>Failed assertions go in <code>notTrueHere</code>. Errors and skips go in <code>couldNotCheck</code>. Those rules are unknown.</p>
+<p>Recall returns up to five passing rules. It lists the rest by receipt ID in <code>omitted</code>.</p></section>
 <section><h1>Meko finds the rule. The test decides.</h1><table><tbody><tr><th scope="row">Agents</th><td>Claude Code and Codex submit decisions and recall rules</td></tr><tr><th scope="row">Gate</th><td>Runs the test without and with the change</td></tr><tr><th scope="row">Ledger</th><td>Keeps every verdict, including rejections</td></tr><tr><th scope="row">Person</th><td>Should read the receipt and test before sharing</td></tr><tr><th scope="row">Meko</th><td>Datapack, standards, collective memory, search, traces, artifacts, self-learning check</td></tr></tbody></table><p>Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026.</p></section>
 <section><h1>The gate rejected a patch that changed only tests</h1><article class="receipt bad">
 <header><code>PM-c5fa2f38619dd5d4</code><strong class="stamp">rejected</strong></header>
@@ -69,8 +71,11 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem 1.2rem;margin:.8rem 0 0
 <p>The bad branch broke 2 of 2 rules. Review identified these receipts.</p>
 <ul><li><code>PM-573ada7cc5c867e5</code> — shop.error-envelope</li><li><code>PM-8906035620947ef7</code> — shop.trimmed-ids</li></ul>
 <p>On the invoices branch, review checked 2 rules and found 0 broken rules.</p></section>
-<section><h1>What production needs</h1><ul><li>A container without network access for each test run</li><li>Receipts signed with a key that agents cannot read</li><li>Other test runners, not only node:test</li><li>Branch review as a required check in CI</li></ul></section>
-<section><h1>Shared memory you can re-run</h1><p>One Meko memory for every coding agent, and only decisions with proof get in.</p><p>github.com/loktrishal-05/proofmemory</p></section>
+<section><h1>Commit guard and rule repair</h1><p><code>review --staged</code> checks the rules on <code>HEAD</code>, then reruns the passing tests on the staged snapshot. Removing ID trimming from orders breaks one test.</p>
+<p><code>hook install</code> adds this check to Git. A nonzero exit blocks the commit. <code>git commit --no-verify</code> skips the hook.</p>
+<p><code>doctor --rules</code> finds rules already broken on <code>HEAD</code>. It prints steps to revoke each one and submit a replacement with the same <code>ruleKey</code>.</p></section>
+<section><h1>What production needs</h1><ul><li>A container without network access for each test run</li><li>Receipts signed with a key that agents cannot read</li><li>Support for test runners beyond node:test</li><li>Branch review as a required check in CI</li></ul></section>
+<section><h1>Try ProofMemory offline</h1><p>Run <code>npm run demo</code> in a clone to see the gate, branch review and receipt audit in a temporary repository.</p><p>github.com/loktrishal-05/proofmemory</p></section>
 </main><script>
 addEventListener('keydown', event => {
   const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ' ': 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[event.key];

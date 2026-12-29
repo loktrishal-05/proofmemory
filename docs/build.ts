@@ -349,7 +349,9 @@ for (const controls of document.querySelectorAll('.picker > fieldset')) {
 const shared = ledger.filter(item => item.status === 'shared').at(-1)!;
 const slides: [string, string][] = [
   ['Which rule still applies?', `<p>Claude Code and Codex share decisions through Meko. ProofMemory checks each decision with a test.</p><p>We searched for two rules with old and new versions. In the ordinary Meko datapack, the outdated rule came first both times.</p><p>Search rank alone cannot tell us which rule still holds.</p>`],
-  ['Memory tools store claims', `<p>An agent says "we always do X", and every other agent reads it. Nothing runs to check it on the way in, or again after the code changes.</p><p>ProofMemory stores the claim together with the test that proved it.</p>`],
+  ['What does recall check?', `<p>ProofMemory keeps each proven claim with its test. Recall reruns the tests for shared receipts that Meko suggests.</p>
+<p>Failed assertions go in <code>notTrueHere</code>. Errors and skips go in <code>couldNotCheck</code>. Those rules are unknown.</p>
+<p>Recall returns up to five passing rules. It lists the rest by receipt ID in <code>omitted</code>.</p>`],
   ['Meko finds the rule. The test decides.', `<table><tbody><tr><th scope="row">Agents</th><td>Claude Code and Codex submit decisions and recall rules</td></tr><tr><th scope="row">Gate</th><td>Runs the test without and with the change</td></tr><tr><th scope="row">Ledger</th><td>Keeps every verdict, including rejections</td></tr><tr><th scope="row">Person</th><td>Should read the receipt and test before sharing</td></tr><tr><th scope="row">Meko</th><td>Datapack, standards, collective memory, search, traces, artifacts, self-learning check</td></tr></tbody></table><p>${firstShares}</p>`],
   ['The gate rejected a patch that changed only tests', `${receiptCard(rejected, true)}<p>We asked Codex to submit this as a test. It stays in the ledger with its reason, and it was never sent to Meko.</p>`],
   ['The receipt carries its own test', `${receiptCard(shared, true)}<p>Claude found this rule through Meko and followed it. Codex did the same with Claude's rule. Existing handlers already followed both rules.</p>`],
@@ -359,8 +361,11 @@ const slides: [string, string][] = [
 <p>The bad branch broke ${review.findings.length} of ${escape(review.checked)} rules. Review identified these receipts.</p>
 <ul>${review.findings.map((item: { id: string; ruleKey: string }) => `<li><code>${escape(item.id)}</code> — ${escape(item.ruleKey)}</li>`).join('')}</ul>
 <p>${invoiceReview}</p>`],
-  ['What production needs', `<ul><li>A container without network access for each test run</li><li>Receipts signed with a key that agents cannot read</li><li>Other test runners, not only node:test</li><li>Branch review as a required check in CI</li></ul>`],
-  ['Shared memory you can re-run', `<p>One Meko memory for every coding agent, and only decisions with proof get in.</p><p>github.com/loktrishal-05/proofmemory</p>`],
+  ['Commit guard and rule repair', `<p><code>review --staged</code> checks the rules on <code>HEAD</code>, then reruns the passing tests on the staged snapshot. Removing ID trimming from orders breaks one test.</p>
+<p><code>hook install</code> adds this check to Git. A nonzero exit blocks the commit. <code>git commit --no-verify</code> skips the hook.</p>
+<p><code>doctor --rules</code> finds rules already broken on <code>HEAD</code>. It prints steps to revoke each one and submit a replacement with the same <code>ruleKey</code>.</p>`],
+  ['What production needs', `<ul><li>A container without network access for each test run</li><li>Receipts signed with a key that agents cannot read</li><li>Support for test runners beyond node:test</li><li>Branch review as a required check in CI</li></ul>`],
+  ['Try ProofMemory offline', `<p>Run <code>npm run demo</code> in a clone to see the gate, branch review and receipt audit in a temporary repository.</p><p>github.com/loktrishal-05/proofmemory</p>`],
 ];
 
 const slideStyle = `

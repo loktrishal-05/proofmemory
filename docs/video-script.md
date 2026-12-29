@@ -1,28 +1,63 @@
 # ProofMemory video script
 
-Plan for **4:50** including screen changes and pauses. The Say column contains **460 words**, about **3:17 at 140 words per minute**. Counts use whitespace. Keep the prompt and commands on screen without reading them aloud.
+Plan for **4:50** including screen changes and pauses. The Say column contains **430 words**, about **3:04 at 140 words per minute**. Counts use whitespace. Keep the prompt and commands on screen without reading them aloud.
 
 | Time | Show | Say | Words |
 | --- | --- | --- | ---: |
-| 0:00–0:25 | `results/benchmark/meko-order.json` → `ordinary.retries`, then `benchmark/tasks.ts` lines 186–206 | A new payment client needs a retry policy. Which should we use? In this saved search, Meko ranked three attempts first. The current test expects five. Both decisions were relevant, but only one matched the code we wanted. | 38 |
-| 0:25–0:50 | README diagram, then `docs/architecture.md` → How Meko is used | Claude Code and Codex share a Meko datapack. Meko finds relevant standards and decisions. ProofMemory stores a decision with its test in a local ledger. It runs that test at submission, again when an agent asks for the rule, and again during branch review. | 44 |
-| 0:50–1:20 | `node src/cli.ts show PM-8906035620947ef7` → claim, agent, evidence and test | Codex proposed trimming spaces around an ID and treating a blank ID as missing. Here’s the receipt. The test failed three times without the change and passed three times with it. You can read the exact test that produced those results. | 41 |
-| 1:20–1:50 | `node src/cli.ts list` → `PM-c5fa2f38619dd5d4`, then `results/transfer/README.md` → promotion note | The gate rejected this patch because it changed only tests. The other two decisions were shared. A person should read each receipt and test before promotion. In these sessions, Claude Code promoted both first. The owner reviewed and accepted them afterward. | 41 |
-| 1:50–2:35 | Paste the prompt below into a fresh Claude session. Show the search, recall, shipments handler and summary. If needed, use the labeled session 3 replay below. | The prompt asks for an endpoint without spelling out the team rules. Watch what comes back from Meko. Claude passes the search results to ProofMemory, which checks the saved tests at this commit. Look at the ID handling. Claude trims spaces and treats a blank ID as missing. The summary cites the receipt from Codex. | 55 |
-| 2:35–3:00 | `results/transfer/4-codex-searches-meko-itself.json` → search, recall and final message, then `showcase/src/api/invoices.js` | In session four, Codex searched the same Meko datapack itself and cited Claude Code’s error rule. Here’s the invoices handler. A missing ID gets a code and a message. The receipt checks only the code for missing IDs. Codex could also have copied the pattern from existing handlers. | 48 |
-| 3:00–3:25 | `npm run demo` → steps 1, 3 and 4. Compare the verified and broken receipt IDs. | This local demo uses a temporary repository. The refunds branch breaks the error rule. The review prints the same receipt ID we saw when the decision passed. Then the demo edits a receipt, and the audit reports the affected line. | 40 |
-| 3:25–3:40 | `results/meko/self-learning-before.json`, then `self-learning-after.json` | Meko also showed us what was missing. Four common questions found no strong match. We added a short guide written to answer them and replayed the searches. Three now match strongly. | 31 |
-| 3:40–4:25 | `results/benchmark/summary.md` → exposure, round one, round two and limits | We planted bad claims in five of eight small synthetic tasks. The runner replayed saved Meko rankings. Bad claims reached prompts in five tasks with ordinary Meko and none with ProofMemory. We estimate two with the gate alone. In round one, agents followed the rule in forty three of forty eight runs without memory. Both memory conditions scored forty eight out of forty eight. We measured no gain over ordinary Meko. Round two is still partial, with no finished Codex runs. | 81 |
-| 4:25–4:50 | README → Limits, then Try it with the clone URL visible | Hostile tests can fake their output, and the network stays open. Read the test before sharing a decision. To try the gate and branch review yourself, clone the repository and run the demo. You can do that without a Meko account. | 41 |
+| 0:00–0:18 | `results/benchmark/meko-order.json` → `ordinary.retries`, then `benchmark/tasks.ts` lines 186–206 | How often should a payment client retry? Meko ranked three attempts first in this saved search. The current test expects five. Both rules matched the question. | 26 |
+| 0:18–0:35 | README diagram, then `docs/architecture.md` → How Meko is used | Claude Code and Codex share a Meko datapack. Meko finds decisions and standards. ProofMemory keeps each proven decision with its test and reruns it at recall and review. | 28 |
+| 0:35–0:55 | `node src/cli.ts show PM-8906035620947ef7` → claim, agent, evidence and test | Codex proposed trimming spaces around IDs and treating blank IDs as missing. Here’s the test. It failed three times without the change and passed three times with it. | 28 |
+| 0:55–1:30 | Run the [commit guard commands](#commit-guard). Show the staged diff, blocked commit, receipt ID and clean status. | I’ll install the hook and remove trimming from orders. Here’s the staged change. Git runs the check before committing. The test passed on the current commit and failed on my edit. There’s the same receipt from Codex. Git blocked the commit. This flag lets developers skip the hook. I’ll restore the file. | 52 |
+| 1:30–1:50 | `node src/cli.ts list` → `PM-c5fa2f38619dd5d4`, then `results/transfer/README.md` → promotion note | The gate rejected a patch that changed only tests. A person should read each receipt and test before sharing. Claude Code promoted both rules first. The owner reviewed and accepted them later. | 32 |
+| 1:50–2:30 | Paste the prompt below into a fresh Claude session. Show search, recall, shipments handler and summary. If needed, use the labeled session 3 replay. | The prompt leaves out the team rules. Without a key, Claude sees the raw Meko results before ProofMemory checks the saved tests. Claude trims spaces, treats blank IDs as missing and cites the Codex receipt. Existing handlers already do this. | 40 |
+| 2:30–2:55 | `results/transfer/4-codex-searches-meko-itself.json` → search, recall and final message, then `showcase/src/api/invoices.js` | In session four, Codex searched the same datapack and cited Claude Code’s error rule. Invoices return a code and message for missing IDs. The receipt checks only the code for missing IDs. Codex could have copied existing handlers. | 38 |
+| 2:55–3:15 | `npm run demo` → steps 1, 3 and 4. Compare the verified and broken receipt IDs. | In this temporary repository, the refunds branch breaks the error rule. Review names the original receipt. Then the demo edits a receipt and the audit flags the affected line. | 29 |
+| 3:15–3:30 | `results/meko/self-learning-before.json`, then `self-learning-after.json` | Four questions had no strong match. We wrote a guide for those questions and ran them again. Three matched strongly. This tells us little about other searches. | 27 |
+| 3:30–4:30 | `results/benchmark/summary.md` → exposure, round one, round two and limits | We planted bad claims in five of eight small synthetic tasks. The runner replayed saved Meko rankings. Bad claims reached prompts in five tasks with ordinary Meko and none with ProofMemory. We estimate two with the gate alone. We never ran agents with just the gate. In round one, agents followed the rule in forty three of forty eight runs without memory. Both memory conditions scored forty eight out of forty eight. We measured no gain in rule-following over ordinary Meko. Agents could read Git history. Round two is incomplete. No Codex runs finished, so we draw no conclusion. | 99 |
+| 4:30–4:50 | README → Limits, then Try it with the clone URL visible | Hostile tests can fake output, and the network stays open. Read the test before sharing. You can try the gate and branch review in the local demo without a Meko account. | 31 |
 
 ## Before you record
 
 - [ ] Use Git and Node.js 22.18 or newer. Record in a **fresh, disposable clone** so the original repository stays unchanged. Run `git clone https://github.com/loktrishal-05/proofmemory proofmemory-recording`, then `cd proofmemory-recording`. Check that `git status --short` is empty and neither shipments file exists.
-- [ ] Approve the project MCP servers in the clone. Sign in with `claude mcp login meko` off camera. Confirm access to the project datapack below and the ProofMemory recall tool.
+- [ ] For the live clip, use a session without `MEKO_API_KEY` or a project `.env`. Approve the project MCP servers in the clone. Sign in with `claude mcp login meko` off camera. Confirm access to the project datapack below and the ProofMemory recall tool. The API key path filters memories before the agent sees them. We tested it only against a stand-in server.
 - [ ] Enlarge the terminal font. Hide account details, tokens, notifications and unrelated windows. Open the files in the Show column ahead of time.
 - [ ] Start a new Claude Code session in the clone. Paste the prompt once. Keep the search, recall and receipt citation visible. Cut waiting time to fit the allotted slot.
 - [ ] Use the live narration only if the output matches. Otherwise show [session 3](../results/transfer/3-claude-uses-codex-rule.json) and `showcase/src/api/customers.js` with the on-screen label **Saved Claude session 3 — customers**. Keep the [session 4](../results/transfer/4-codex-searches-meko-itself.json) clip for the reverse direction.
 - [ ] Rehearse the local demo in a second terminal. Its receipt IDs belong to the temporary repository. The review shows a broken rule. It does not demonstrate deleting a test.
+
+## Commit guard
+
+Before filming, open PowerShell at the repository root. Make a separate disposable clone for this clip. Keep the hook and Git identity local to that clone.
+
+```powershell
+$guard = Join-Path ([IO.Path]::GetTempPath()) ("proofmemory-guard-" + [guid]::NewGuid())
+git clone --local --no-hardlinks -c core.hooksPath=.git/hooks . "$guard"
+if ($LASTEXITCODE -ne 0) { throw "Clone failed" }
+Set-Location -LiteralPath $guard -ErrorAction Stop
+git config --local user.name Demo
+git config --local user.email demo@example.invalid
+$before = git rev-parse HEAD
+git status --short
+```
+
+Start with a clean status. At 0:55, run these lines in that clone. Pause on `findings` and `PM-8906035620947ef7`. Show `git commit --no-verify` as a caption only.
+
+```powershell
+node src/cli.ts hook install
+$file = 'showcase/src/api/orders.js'
+((Get-Content -Raw $file) -replace '(?m)^.*id\.trim\(\).*\n', '') | Set-Content -NoNewline -Encoding ascii $file
+git add -- $file
+git --no-pager diff --cached -- $file
+git commit
+```
+
+After the hook blocks the commit, restore both the index and the working file. The last two commands should show `True` and an empty status.
+
+```powershell
+git restore --source=HEAD --staged --worktree -- $file
+(git rev-parse HEAD) -eq $before
+git status --short
+```
 
 ## Exact prompt for the live Claude session
 
