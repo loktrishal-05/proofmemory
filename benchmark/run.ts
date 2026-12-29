@@ -1,5 +1,5 @@
 // Runs the benchmark: node benchmark/run.ts --round 1 --repeats 3. It spends Claude and Codex usage.
-// Finished runs are kept, so running it again only fills in what is missing. --report covers rounds 1 and 2.
+// Finished runs are kept, so running it again only fills in what is missing. --report writes round 3 separately.
 // Preview round 3 with node benchmark/run.ts --dry-run. Round 3 spending requires --round 3 --execute.
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -30,10 +30,12 @@ if (round === 3) {
 }
 
 const results = new URL('../results/benchmark/', import.meta.url);
-const runsFile = new URL(round === 3 ? 'round3.jsonl' : 'runs.jsonl', results);
+const round3File = new URL('round3.jsonl', results);
+const runsFile = round === 3 ? round3File : new URL('runs.jsonl', results);
 const order = JSON.parse(readFileSync(new URL('meko-order.json', results), 'utf8'));
 const conditions = ['no memory', 'ordinary Meko', 'Meko + ProofMemory'] as const;
 const round3Conditions = ['no memory', 'ordinary Meko', 'gate only', 'Meko + ProofMemory'] as const;
+const round3Tasks = tasks.filter(task => task.other);
 const agents = ['claude', 'codex'] as const;
 const claudeModel = 'claude-sonnet-5-6';
 const codexModel = 'gpt-6.2-sol';
@@ -89,12 +91,14 @@ function usage(agent: Agent, output: string) {
   }
 }
 
+function searchKeys(task: Task, condition: Condition): string[] {
+  if (condition === 'no memory') return [];
+  return (condition === 'ordinary Meko' ? order.ordinary : order.gated)[task.id];
+}
+
 async function memoryFor(repo: string, memories: Awaited<ReturnType<typeof buildRepo>>['memories'], task: Task, condition: Condition) {
-  if (condition === 'no memory') {
-    return '';
-  }
   const text = (key: string, field: 'plain' | 'text') => memories.find(memory => memory.ruleKey === key)![field];
-  const keys: string[] = (condition === 'ordinary Meko' ? order.ordinary : order.gated)[task.id];
+  const keys = searchKeys(task, condition);
   if (condition !== 'Meko + ProofMemory') {
     return keys.map(key => `- ${text(key, 'plain')}`).join('\n');
   }
@@ -133,23 +137,40 @@ async function runOne(source: string, memory: string, job: Pick<Run, 'key' | 'ro
   }
 }
 
-function savedRuns(): Run[] {
-  if (!existsSync(runsFile)) {
+function savedRuns(file = runsFile): Run[] {
+  if (!existsSync(file)) {
     return [];
   }
-  const lines = readFileSync(runsFile, 'utf8').trim().split('\n').filter(Boolean);
+  const lines = readFileSync(file, 'utf8').trim().split('\n').filter(Boolean);
   // A retry replaces the attempt that did not finish.
   return [...new Map<string, Run>(lines.map(line => JSON.parse(line)).map(run => [run.key, run])).values()];
 }
 
-function report() {
-  const all = savedRuns();
-  const cell = (list: Run[], field: 'works' | 'follows') => list.length ? `${list.filter(run => run[field]).length}/${list.length}` : '—';
+function cell(list: Run[], field: 'works' | 'follows') {
+  return list.length ? `${list.filter(run => run[field]).length}/${list.length}` : '—';
+}
+
+function performanceTable(runs: Run[], variants: readonly Condition[]) {
   const average = (list: Run[], field: 'seconds' | 'inputTokens' | 'outputTokens') => {
     const values = list.map(run => run[field]).filter(value => value !== null);
     return values.length ? String(Math.round(values.reduce((sum, value) => sum + value, 0) / values.length)) : 'not reported';
   };
-  const head = (first: string) => [`| ${first} | ${conditions.join(' | ')} |`, `|---|${conditions.map(() => '---').join('|')}|`];
+  return [
+    '| Condition | Code works | Seconds | Input tokens | Output tokens |', '|---|---|---|---|---|',
+    ...variants.map(condition => {
+      const list = runs.filter(run => run.condition === condition);
+      return `| ${condition} | ${cell(list, 'works')} | ${average(list, 'seconds')} | ${average(list, 'inputTokens')} | ${average(list, 'outputTokens')} |`;
+    }), '',
+    'Seconds and tokens are averages per run. Input tokens include cached ones.', '',
+  ];
+}
+
+function head(first: string, variants: readonly Condition[] = conditions) {
+  return [`| ${first} | ${variants.join(' | ')} |`, `|---|${variants.map(() => '---').join('|')}|`];
+}
+
+function report() {
+  const all = savedRuns();
   const isBad = (task: Task, key: string) => task.other?.ruleKey === key;
   const exposed = (list: 'ordinary' | 'gated') => tasks.filter(task => order[list][task.id].some((key: string) => isBad(task, key))).length;
   const given = JSON.parse(readFileSync(new URL('memory-given.json', results), 'utf8'));
@@ -178,12 +199,7 @@ function report() {
       row('Memory also has an outdated rule', run => run.kind === 'stale rule'),
       ...agents.map(agent => row(agent, run => run.agent === agent)),
       ...tasks.map(task => row(`Task: ${task.id}`, run => run.task === task.id)), '',
-      '| Condition | Code works | Seconds | Input tokens | Output tokens |', '|---|---|---|---|---|',
-      ...conditions.map(condition => {
-        const list = runs.filter(run => run.condition === condition);
-        return `| ${condition} | ${cell(list, 'works')} | ${average(list, 'seconds')} | ${average(list, 'inputTokens')} | ${average(list, 'outputTokens')} |`;
-      }), '',
-      'Seconds and tokens are averages per run. Input tokens include cached ones.', '',
+      ...performanceTable(runs, conditions),
     ];
   }
 
@@ -211,8 +227,80 @@ function report() {
   writeFileSync(new URL('summary.md', results), `${lines.join('\n')}\n`);
 }
 
+function reportRound3() {
+  const saved = savedRuns(round3File);
+  const runs = saved.filter(run => run.finished);
+  const planned = round3Tasks.length * agents.length * 3 * round3Conditions.length;
+  const groups = Map.groupBy(runs, run => `${run.task}/${run.agent}/${run.repeat}`);
+  const matched = [...groups.values()].filter(group =>
+    round3Conditions.every(condition => group.some(run => run.condition === condition)));
+  const matchedRuns = matched.flat();
+  const taskName = (task: Task) => task.kind === 'stale rule' ? `${task.id} (stale rule)` : task.id;
+  const row = (name: string, value: (condition: Condition) => string) =>
+    `| ${name} | ${round3Conditions.map(value).join(' | ')} |`;
+
+  // In the fixed round 3 tree only the current rules survive replay, including unrelated hits.
+  const current = tasks.map(task => task.rule);
+  const claims = tasks.flatMap(task => task.other ? [task.rule, task.other] : [task.rule]);
+  function exposure(task: Task, condition: Condition) {
+    const available = condition === 'Meko + ProofMemory' ? current : claims;
+    const hits = searchKeys(task, condition).map(key => available.find(rule => rule.ruleKey === key));
+    return hits.some(rule => rule?.claim === task.other!.claim) ? 'yes' : 'no';
+  }
+
+  const follows = (name: string, list: Run[]) =>
+    row(name, condition => cell(list.filter(run => run.condition === condition), 'follows'));
+  function scores(label: string, list: Run[]) {
+    return [
+      ...head('Group', round3Conditions),
+      follows(label, list),
+      ...round3Tasks.map(task => follows(taskName(task), list.filter(run => run.task === task.id))),
+      ...agents.map(agent => follows(agent, list.filter(run => run.agent === agent))),
+      follows('Wrong claim', list.filter(run => run.kind === 'wrong claim')),
+      follows('Stale rule', list.filter(run => run.kind === 'stale rule')),
+    ];
+  }
+
+  const lines = [
+    '# Round 3 benchmark results', '',
+    `**Round 3 is ${runs.length === planned ? 'complete' : 'incomplete'}.** ${runs.length} of ${planned} planned runs finished. `
+      + `${planned - runs.length} are unfinished (${saved.length - runs.length} saved unfinished, ${planned - saved.length} not yet recorded).`, '',
+    'A run finishes when the agent exits successfully and writes the target file. Only the last attempt for each key counts.', '',
+    '## Exposure to the task’s own planted claim', '',
+    'Each cell shows whether the prompt includes that claim. Ordinary Meko uses all ordinary hits in saved order. '
+      + 'Gate only uses all gated hits, including stale rules. ProofMemory replays the gated proofs and keeps only current rules. '
+      + 'Unrelated hits stay in order throughout.', '',
+    ...head('Task', round3Conditions),
+    ...round3Tasks.map(task => row(taskName(task), condition => exposure(task, condition))), '',
+    '## Primary measure of rule-following in matched runs', '',
+    'Fractions count passes of the hidden convention check. A match requires all four conditions to finish for the same task, agent and repeat. A dash means no eligible runs.', '',
+    ...scores('Matched runs', matchedRuns), '',
+    'For each match, ProofMemory wins if only it follows the rule, loses if only the other condition follows it, and ties if both pass or both fail.', '',
+    '| Meko + ProofMemory vs | Wins | Ties | Losses |', '|---|---|---|---|',
+    ...round3Conditions.filter(condition => condition !== 'Meko + ProofMemory').map(condition => {
+      const passes = (group: Run[], variant: Condition) => group.find(run => run.condition === variant)!.follows;
+      const wins = matched.filter(group => passes(group, 'Meko + ProofMemory') && !passes(group, condition)).length;
+      const losses = matched.filter(group => !passes(group, 'Meko + ProofMemory') && passes(group, condition)).length;
+      return `| ${condition} | ${wins} | ${matched.length - wins - losses} | ${losses} |`;
+    }), '',
+    '## Rule-following without matching', '',
+    ...scores('All finished runs', runs),
+    follows('Unmatched runs only', runs.filter(run => !matchedRuns.includes(run))), '',
+    '## Functionality and usage across all finished runs', '',
+    ...performanceTable(runs, round3Conditions),
+    'Averages exclude missing values. Search and proof replay costs are excluded.', '',
+    '## Limits and context', '',
+    '- In round 1, ProofMemory showed no gain in rule-following over ordinary Meko. Both scored 48/48.',
+    '- All five tasks are small and synthetic. The conflicts were planted, so the results cannot tell us how common bad memory is.',
+    '- Each fresh clone has one initial commit and one example of each convention. The separate proof repository is removed after recall, before cloning. '
+      + 'Task wording and file names may still favor one example, especially the checkout area in flags.',
+    `- The protocol uses three repeats in shuffled job order with Claude (${claudeModel}) and Codex (${codexModel}, low reasoning effort).`,
+  ];
+  writeFileSync(new URL('round3-summary.md', results), `${lines.join('\n')}\n`);
+}
+
 if (!values.report) {
-  const selected = round === 3 ? tasks.filter(task => task.other) : tasks;
+  const selected = round === 3 ? round3Tasks : tasks;
   const variants = round === 3 ? round3Conditions : conditions;
   const repeats = round === 3 ? 3 : Number(values.repeats ?? 1);
   const { repo, proofRepo, memories, removeProof, remove } = await buildRepo(round);
@@ -255,3 +343,4 @@ if (!values.report) {
   }
 }
 if (round !== 3) report();
+if ((values.report || values.execute) && existsSync(round3File)) reportRound3();

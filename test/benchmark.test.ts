@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { buildRepo } from '../benchmark/setup.ts';
@@ -9,6 +10,44 @@ import { git } from '../src/run.ts';
 
 const selected = tasks.filter(task => task.other);
 const cwd = new URL('../', import.meta.url);
+
+test('round 3 report replaces retries and matches only four finished conditions', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'proofmemory-report-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const results = join(dir, 'results', 'benchmark');
+  mkdirSync(results, { recursive: true });
+  for (const path of ['benchmark', 'src', 'package.json', 'results/benchmark/meko-order.json',
+    'results/benchmark/memory-given.json', 'results/benchmark/runs.jsonl']) {
+    cpSync(new URL(path, cwd), join(dir, path), { recursive: true });
+  }
+
+  function attempt(condition: string, repeat: number, follows: boolean, finished = true) {
+    return JSON.stringify({
+      key: `round 3/times/${condition}/claude/${repeat}`, round: 3, task: 'times', kind: 'stale rule',
+      condition, agent: 'claude', repeat, finished, follows, works: true, seconds: 2, inputTokens: 10, outputTokens: 5,
+    });
+  }
+  const lines = [
+    attempt('no memory', 1, false),
+    attempt('ordinary Meko', 1, true),
+    attempt('gate only', 1, false),
+    attempt('Meko + ProofMemory', 1, true, false),
+    attempt('Meko + ProofMemory', 1, false),
+    attempt('no memory', 2, true),
+    attempt('ordinary Meko', 2, false),
+    attempt('gate only', 2, true),
+    attempt('Meko + ProofMemory', 2, true, false),
+  ];
+  writeFileSync(join(results, 'round3.jsonl'), lines.join('\n'));
+  execFileSync(process.execPath, ['benchmark/run.ts', '--report'], { cwd: dir });
+  assert.deepEqual(readFileSync(join(results, 'summary.md')), readFileSync(new URL('results/benchmark/summary.md', cwd)));
+  const report = readFileSync(join(results, 'round3-summary.md'), 'utf8');
+  assert.ok(report.includes('7 of 120 planned runs finished. 113 are unfinished (1 saved unfinished, 112 not yet recorded)'));
+  assert.ok(report.includes('| times (stale rule) | no | yes | yes | no |'));
+  assert.ok(report.includes('| Matched runs | 0/1 | 1/1 | 0/1 | 0/1 |'));
+  assert.ok(report.includes('| All finished runs | 1/2 | 1/2 | 1/2 | 0/1 |'));
+  assert.ok(report.includes('| ordinary Meko | 0 | 0 | 1 |'));
+});
 
 test('round 3 requires an explicit choice and rejects mixed modes or partial runs', () => {
   for (const args of [[], ['--round', '3'], ['--dry-run', '--execute'], ['--dry-run', '--agent', 'claude'],
