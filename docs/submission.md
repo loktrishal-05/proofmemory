@@ -2,7 +2,7 @@
 
 ContextCon · Challenge 1
 
-Claude Code and Codex share decisions through Meko, and ProofMemory reruns each decision’s test before recommending it at the current commit.
+**ProofMemory can stop a commit that breaks a proven rule.** A memory tool can remind an agent to trim IDs. If the agent removes that step, the ProofMemory pre-commit hook runs the saved test and blocks the commit. A developer can skip it with `git commit --no-verify`.
 
 **Video** [PASTE VIDEO LINK HERE]
 
@@ -16,7 +16,9 @@ Which retry policy should a new payment client use? In our [saved Meko search](h
 
 ## What it does
 
-An agent submits a claim, a patch and a `node:test` test. ProofMemory runs the test in clean checkouts. Verification requires failure without the change and success with it. A local receipt keeps the verdict and evidence. Recall reruns the saved test at the current commit and separates outdated rules. Branch review uses the same test and names the receipt a change breaks.
+An agent submits a claim, a patch and a `node:test` test. ProofMemory runs the test in clean checkouts. Verification requires an assertion failure without the change and a pass with it. A local receipt keeps the test, verdict and evidence for a verified rule.
+
+The hook checks verified and shared rules offline at `HEAD`. It reruns the passing tests on the staged snapshot, ignoring unstaged edits. A failure, skipped case or test error on that second run blocks the commit and names the receipt. Branch review makes the same comparison between two commits. Keep it in CI because the hook is optional.
 
 ## How it uses Meko
 
@@ -24,7 +26,11 @@ Claude Code and Codex each signed in to hosted Meko through MCP. Both opened con
 
 In the [intended workflow](https://github.com/loktrishal-05/proofmemory/blob/main/docs/architecture.md), a person reads the verified receipt and test before sharing. `memory_add` puts the decision in agent memory and `memory_promote` makes it available in collective memory. Unverified candidates stay local because one user’s agents can see each other’s private memories.
 
-Each agent passes the full hybrid search response from `knowledgebase_search` to `recall_decisions`. Meko selects relevant receipts. The ledger supplies their wording and tests. Decision traces record why a decision was accepted. Artifacts hold receipts or review results.
+[AGENTS.md](https://github.com/loktrishal-05/proofmemory/blob/main/AGENTS.md) tells agents to call `recall_decisions` with `query` first. With an API key and datapack ID, ProofMemory searches Meko itself. The agent never sees raw memories on this path. We tested it only against a stand-in server. Without a key, the agent calls `knowledgebase_search`, reads the raw answer and passes it all as `mekoAnswer`. The saved sessions used agent sign-in.
+
+Meko selects relevant receipts. The ledger supplies their wording and tests. Recall checks the suggested shared receipts at the requested commit. Failed assertions go in `notTrueHere`. Errors and skipped cases go in `couldNotCheck` with a reason. Those rules are unknown. Recall returns up to five passing rules and five approved standards. `omitted` lists extra passing receipt IDs and reasons. `omittedStandards` counts extra standards.
+
+Decision traces record why a decision was accepted. Artifacts hold receipts or review results.
 
 Meko's self-learning check found weak matches for four questions a developer has before writing an endpoint. We added a short [agent guide](https://github.com/loktrishal-05/proofmemory/blob/main/docs/agent-guide.md) to the knowledge base and replayed them: strong matches went from [none](https://github.com/loktrishal-05/proofmemory/blob/main/results/meko/self-learning-before.json) to [three, with one partial](https://github.com/loktrishal-05/proofmemory/blob/main/results/meko/self-learning-after.json). The guide was written to answer those questions, so this shows the loop works, not how good search is in general.
 
@@ -65,6 +71,16 @@ cd proofmemory
 npm test
 npm run demo
 ```
+
+Run these from the clone root. They need no Meko account.
+
+```sh
+node src/cli.ts review --staged
+node src/cli.ts hook install
+node src/cli.ts doctor --rules
+```
+
+The first command checks the staged snapshot once. The second installs the guard for future commits. If a pre-commit hook exists, it prints the line to add by hand. The third checks `HEAD`, or another commit with `--ref REF`. For broken rules it prints steps to revoke the receipt and submit a replacement with the same `ruleKey`. It leaves the ledger unchanged.
 
 ## Built on FlakeLedger
 

@@ -9,7 +9,7 @@
 | Which decisions matter for this task? | Meko's search | |
 | What does the rule say? | The receipt in the ledger | The text in Meko |
 | Is it still true here? | The same test, run again at this commit | The date of the memory |
-| Does this branch break it? | The same test, run against the branch | The branch's own tests |
+| Does this commit or branch break it? | The receipt test, run on the base and again on the staged snapshot or branch | The branch's own tests |
 
 ## Life of a decision
 
@@ -29,6 +29,8 @@ Rejected and inconclusive decisions stay in the ledger with their reason. They a
 
 ## One feature, from design to merge
 
+This shows the intended flow with an API key. We tested that path only against a stand-in server.
+
 ```mermaid
 sequenceDiagram
   participant X as Codex
@@ -40,13 +42,16 @@ sequenceDiagram
   P->>P: run the test without and with the change
   P-->>X: receipt PM-8906035620947ef7
   H->>P: read the receipt and test
-  H->>M: add and promote the memory
-  C->>M: knowledgebase_search
-  M-->>C: memories and approved standards
-  C->>P: recall_decisions (Meko's answer)
+  H->>P: share the verified receipt
+  P->>M: add and promote the memory
+  C->>P: recall_decisions (query)
+  P->>M: knowledgebase_search
+  M-->>P: memories and approved standards
   P->>P: run the test again at this commit
-  P-->>C: rules that still hold
+  P-->>C: checked results and approved standards
   C->>C: write the code, cite the receipt
+  H->>P: review --staged (pre-commit hook)
+  P-->>H: block on nonzero exit
   H->>P: review --base main --head branch
   P-->>H: broken receipts, or none
 ```
@@ -71,12 +76,22 @@ In the [saved sessions](../results/transfer), Claude Code promoted the first two
 
 ## Two ways to reach Meko
 
-With a key, `recall_decisions` filters Meko's answer before the agent sees it. With only a sign-in, the agent reads Meko's raw answer first and recall then says which rules hold. The key path has been tested against a stand-in server, not hosted Meko.
+[AGENTS.md](../AGENTS.md) asks agents to call `recall_decisions` with `query` first. The MCP tool description still suggests searching Meko first. The tool accepts either input. If given both, it uses `mekoAnswer`.
 
-1. **The agent's own sign-in (OAuth).** The agent calls `knowledgebase_search` and passes the answer to `recall_decisions`. No key is stored.
-2. **An API key in `.env`.** ProofMemory calls Meko itself for `share ID --yes`, `standards`, `doctor` and `recall --query`. The MCP tool `recall_decisions` also uses the key when given a `query` without a `mekoAnswer`.
+1. **API key and datapack ID in the environment or `.env`.** With `query` alone, ProofMemory searches Meko and filters the answer before the agent sees it. No raw memories reach the agent through this call. `share ID --yes`, `standards`, `doctor` and `recall --query` also call Meko directly. We tested this path only against a stand-in server.
+2. **Agent sign-in (OAuth).** If recall reports missing credentials, the agent calls `knowledgebase_search`. It reads Meko's raw answer first and passes the whole answer as `mekoAnswer` to `recall_decisions`. ProofMemory needs no stored key for this path.
 
 Both paths use receipt IDs to look up rules in the ledger. ProofMemory does not verify that standards text passed in by an agent came from Meko.
+
+Recall tests each suggested shared receipt at the requested commit (default `HEAD`). Failed assertions go in `notTrueHere`. Test errors such as missing imports, timeouts and skipped runs go in `couldNotCheck`. Report `why` and treat the rule as unknown. Recall returns the first five passing rules and first five approved standards in search order. `omitted` lists the other passing receipt IDs and reasons. `omittedStandards` counts the remaining standards.
+
+## Commit guard and rule repair
+
+`review --staged` copies the Git index and compares the staged snapshot with `HEAD`. Unstaged changes stay out. Branch review takes `--base` and `--head` instead. Both run verified and shared receipt tests offline. A test that does not pass on the base goes in `notTrueAtBase`. Only passing tests run again. If one fails, skips cases or cannot run on the second check, review names the receipt in `findings` and exits 3.
+
+`hook install` adds a pre-commit hook that runs `review --staged`. It prints the line to add by hand if a hook exists. Any nonzero exit blocks the commit. `git commit --no-verify` skips the hook, so keep branch review in CI.
+
+`doctor --rules` checks verified and shared rules offline at `HEAD` or `--ref REF`. It groups them under `holds`, `broken` and `couldNotCheck`. Each broken rule has `nextSteps` to revoke it and submit a replacement with the same `ruleKey`. The command leaves the ledger unchanged.
 
 ## Limits
 
