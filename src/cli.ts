@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { InvalidInput, submit } from './gate.ts';
 import { serve } from './mcp.ts';
 import { Meko, MekoUnavailable } from './meko.ts';
 import { memoryText, PolicyError, recall, recordShared, review, revoke, share } from './memory.ts';
-import { repoRoot, runTests } from './run.ts';
+import { repoRoot, resolveCommit, runTests, stagedCommit } from './run.ts';
 import { audit, receipts } from './store.ts';
 
 const usage = `Usage: proofmemory <command>
@@ -20,6 +21,8 @@ const usage = `Usage: proofmemory <command>
   standards FILE...               Upload style guides, decision records or API rules to Meko's knowledge base
   recall --query TEXT [--ref REF] Find shared rules that still hold at REF
   review --base REF --head REF    Re-run every proven rule against a branch
+  review --staged                  Check staged changes against HEAD
+  hook install                     Install a pre-commit hook for staged review
   revoke ID --reason TEXT         Stop using a decision
   audit                           Check the receipt chain
   doctor                          Check Node, Git, the test limits and Meko
@@ -93,6 +96,7 @@ async function main() {
       ref: { type: 'string' },
       base: { type: 'string' },
       head: { type: 'string' },
+      staged: { type: 'boolean' },
       reason: { type: 'string' },
       'memory-id': { type: 'string' },
       yes: { type: 'boolean' },
@@ -105,7 +109,8 @@ async function main() {
     return values.help ? 0 : 2;
   }
   const repo = await repoRoot(process.cwd());
-  if (existsSync(join(repo, '.env'))) {
+  // An unstaged .env must not select a different Git index or hooks directory.
+  if (command !== 'hook' && !values.staged && existsSync(join(repo, '.env'))) {
     process.loadEnvFile(join(repo, '.env'));
   }
   switch (command) {
@@ -165,9 +170,38 @@ async function main() {
       return 0;
     }
     case 'review': {
-      const report = await review(repo, required(values.base, '--base'), required(values.head, '--head'));
+      if (values.staged && (values.base !== undefined || values.head !== undefined)) {
+        throw new InvalidInput('Use --staged without --base or --head');
+      }
+      const base = values.staged ? await resolveCommit(repo, 'HEAD') : required(values.base, '--base');
+      const head = values.staged ? await stagedCommit(repo, base) : required(values.head, '--head');
+      // The hook's index belongs to the pending commit. Review worktrees need their own.
+      delete process.env.GIT_INDEX_FILE;
+      const report = await review(repo, base, head);
       print(report);
       return report.findings.length === 0 ? 0 : 3;
+    }
+    case 'hook': {
+      if (id !== 'install' || positionals.length !== 2) {
+        throw new InvalidInput('Usage: proofmemory hook install');
+      }
+      // Our git helper disables hooks, so ask Git directly for the configured path.
+      const hook = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-path', 'hooks/pre-commit'], {
+        cwd: repo, encoding: 'utf8', windowsHide: true,
+      }).trim();
+      const quote = (path: string) => `'${path.replaceAll(sep, '/').replaceAll("'", "'\\''")}'`;
+      const check = `${quote(process.execPath)} ${quote(import.meta.filename)} review --staged || exit $?`;
+      mkdirSync(dirname(hook), { recursive: true });
+      try {
+        writeFileSync(hook, `#!/bin/sh\n${check}\n`, { flag: 'wx', mode: 0o755 });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+          throw new InvalidInput(`${hook} already exists. Add this line by hand:\n${check}`);
+        }
+        throw error;
+      }
+      console.log(`Installed ${hook}`);
+      return 0;
     }
     case 'revoke':
       print(revoke(repo, required(id, 'ID'), required(values.reason, '--reason')));
@@ -188,7 +222,7 @@ async function main() {
 }
 
 function exitCode(error: unknown) {
-  if (error instanceof InvalidInput || (error as NodeJS.ErrnoException).code?.startsWith('ERR_PARSE_ARGS')) {
+  if (error instanceof InvalidInput || String((error as NodeJS.ErrnoException).code).startsWith('ERR_PARSE_ARGS')) {
     return 2;
   }
   if (error instanceof PolicyError) {

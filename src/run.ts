@@ -1,6 +1,6 @@
 // Runs Git and tests. Everything here takes argument lists, never a shell string.
 import { execFile } from 'node:child_process';
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -30,6 +30,29 @@ export async function repoRoot(cwd: string) {
 
 export async function resolveCommit(repo: string, ref: string) {
   return (await git(repo, ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`])).trim();
+}
+
+export async function stagedCommit(repo: string, base: string) {
+  // A hook can receive a temporary index. Copy it because write-tree can update its cache.
+  const index = (await git(repo, ['rev-parse', '--path-format=absolute', '--git-path', 'index'])).trim();
+  const dir = mkdtempSync(join(tmpdir(), 'proofmemory-index-'));
+  try {
+    const copy = join(dir, 'index');
+    copyFileSync(index, copy);
+    const { stdout } = await execute('git', [...gitConfig, 'write-tree'], {
+      cwd: repo, env: { ...process.env, GIT_INDEX_FILE: copy }, windowsHide: true,
+    });
+    const tree = stdout.trim();
+    if (tree === (await git(repo, ['rev-parse', `${base}^{tree}`])).trim()) {
+      return base;
+    }
+    return (await git(repo, [
+      '-c', 'user.name=ProofMemory', '-c', 'user.email=review@example.invalid',
+      'commit-tree', tree, '-p', base, '-m', 'Review staged changes',
+    ])).trim();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 // Gives the callback a clean checkout, and always removes it. Never touches the developer's files.
