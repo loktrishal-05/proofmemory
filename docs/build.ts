@@ -10,10 +10,20 @@ const escape = (text: unknown) => String(text).replace(/&/g, '&amp;').replace(/<
 const conditions = ['no memory', 'ordinary Meko', 'Meko + ProofMemory'];
 type Run = {
   key: string; round?: number; task: string; agent: string; repeat: number;
-  condition: string; kind: string; finished: boolean; follows: boolean;
+  condition: string; kind: string; finished: boolean; follows: boolean; code: string | null;
 };
-const attempts: Run[] = read('results/benchmark/runs.jsonl').trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
-const saved = [...new Map(attempts.map(run => [run.key, run])).values()];
+function savedRuns(file: string) {
+  const attempts: Run[] = read(`results/benchmark/${file}`).trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
+  return [...new Map(attempts.map(run => [run.key, run])).values()];
+}
+
+function matchedRuns(finished: Run[], variants: string[]) {
+  const groups = Map.groupBy(finished, run => `${run.task}/${run.agent}/${run.repeat}`);
+  return [...groups.values()].filter(group =>
+    variants.every(condition => group.some(run => run.condition === condition))).flat();
+}
+
+const saved = savedRuns('runs.jsonl');
 const round1 = saved.filter(run => (run.round ?? 1) === 1);
 const finished1 = round1.filter(run => run.finished);
 const round2 = saved.filter(run => run.round === 2);
@@ -22,7 +32,7 @@ const tasks = new Map(saved.map(run => [run.task, run.kind]));
 const planted = [...tasks.values()].filter(kind => kind !== 'clean').length;
 const summary = read('results/benchmark/summary.md');
 const reached = summary.split('| Ordinary Meko | Gate only')[1]!.split('\n')[2]!.split('|').map(cell => cell.trim().replace('/', ' of ')).slice(1, 4);
-const exposure = `${planted} of the ${tasks.size} tasks had a planted bad claim. Bad claims reached prompts in ${escape(reached[0])} tasks with ordinary Meko and ${escape(reached[2])} with ProofMemory. We counted ${escape(reached[1])} with the gate alone (no re-test) from saved search rankings. We did not run agents with the gate alone.`;
+const exposure = `In round 1, ${planted} of the ${tasks.size} tasks had a planted bad claim. Bad claims reached prompts in ${escape(reached[0])} tasks with ordinary Meko and ${escape(reached[2])} with ProofMemory. Saved search rankings suggest the gate alone would have let bad claims through on ${escape(reached[1])} tasks.`;
 const github = 'https://github.com/loktrishal-05/proofmemory/blob/main/results';
 type Review = {
   checked: number;
@@ -143,7 +153,7 @@ function benchmark(task: string) {
   const gated = order.gated[task];
   const lines = memory[`${task}/ordinary Meko`].split('\n');
   const proof = memory[`${task}/Meko + ProofMemory`].split('\n');
-  // The prompt file has no gate-only run. Match each ordinary key to its
+  // The round 1 prompt file has no gate-only run. Match each ordinary key to its
   // prompt line by rank, then look up those lines in the gated search order.
   const byKey = new Map(ordinary.map((key, i) => [key, lines[i]]));
   if (ordinary.length !== lines.length || gated.some(key => !byKey.has(key))) {
@@ -157,7 +167,7 @@ function benchmark(task: string) {
   }).join('');
   return `<div class="compare">
 <div><h4>Meko search order</h4>Ordinary Meko${ranking(ordinary)}After the gate${ranking(gated)}</div>
-<div><h4>Gate only · estimate</h4>${prompt(gateOnly)}</div>
+<div><h4>Gate only · round 1 estimate</h4>${prompt(gateOnly)}</div>
 <div><h4>Meko + ProofMemory · sent to agent</h4>${prompt(proof)}</div>
 </div>`;
 }
@@ -187,7 +197,7 @@ const replay = picker('replay', 'Choose a saved result', [
     { label: 'Bad branch', body: branch(review) },
     { label: 'Invoices branch', body: branch(invoices) },
   ])}` },
-  { label: 'Outdated rules', body: `<p>ProofMemory tested each rule again at recall. We did not run agents with the gate alone. That estimate uses the gated search order and the ordinary prompt text.</p>
+  { label: 'Outdated rules', body: `<p>ProofMemory tested each rule again at recall. This round 1 estimate uses the gated search order and the ordinary prompt text. Round 3 tested the gate alone directly.</p>
   ${picker('task', 'Choose a benchmark task', staleTasks.map(task => ({ label: task, body: benchmark(task) })))}` },
   { label: 'Self-learning', body: learning },
 ]);
@@ -213,7 +223,12 @@ th,td{text-align:left;padding:.6rem .9rem .6rem 0;border-bottom:1px solid var(--
 .bad .stamp{color:var(--bad)}
 .mark{font-size:.85rem;color:var(--good)}
 .mark.fail{color:var(--bad)}
-@media(max-width:600px){.bar{grid-template-columns:1fr auto}.bar i{grid-column:1/-1;grid-row:2}}
+@media(max-width:600px){
+  .bar{grid-template-columns:1fr auto}.bar i{grid-column:1/-1;grid-row:2}
+  .round3 .scroll table{table-layout:auto;overflow-wrap:normal}
+  .round3 th,.round3 td{padding:.5rem .25rem .5rem 0}
+  .round3 th:last-child,.round3 td:last-child{padding-right:0}
+}
 `;
 
 const pageStyle = `
@@ -287,14 +302,12 @@ const comparison = ordinary.all && proof.all && ordinary.good / ordinary.all ===
   ? '<p>In round 1 we measured no gain in rule-following over ordinary Meko.</p>'
   : '';
 
-// Both rounds use the same tasks, agents and conditions. The repeat counts differ.
+// Rounds 1 and 2 use the same tasks, agents and conditions. The repeat counts differ.
 const agents = new Set(saved.map(run => run.agent));
 const repeats2 = new Set(round2.map(run => run.repeat));
 const planned2 = tasks.size * agents.size * conditions.length * repeats2.size;
 const progress2 = `${round2.length} of ${planned2} planned runs were saved and ${finished2.length} finished.`;
-const group = (run: Run) => `${run.task}/${run.agent}/${run.repeat}`;
-const groups = conditions.map(condition => new Set(finished2.filter(run => run.condition === condition).map(group)));
-const matched = finished2.filter(run => groups.every(set => set.has(group(run))));
+const matched = matchedRuns(finished2, conditions);
 const round2Title = 'Round 2 with more old code';
 const round2Results = `
 ${finished2.length && finished2.every(run => run.agent === 'claude')
@@ -303,6 +316,30 @@ ${finished2.length && finished2.every(run => run.agent === 'claude')
 <p>Matched runs show how often the agent followed the rule. We included a task, agent and repeat only if all three conditions finished.</p>
 ${bars(matched)}
 ${matched.some(run => run.kind === 'stale rule') ? '' : '<p>No matched runs tested an outdated rule.</p>'}`;
+
+const round3 = savedRuns('round3.jsonl');
+const conditions3 = ['no memory', 'ordinary Meko', 'gate only', 'Meko + ProofMemory'];
+const finished3 = round3.filter(run => run.finished);
+const matched3 = matchedRuns(finished3, conditions3);
+const recorded3 = round3.map(run => run.code === null ? { ...run, follows: false } : run);
+const tasks3 = new Set(round3.map(run => run.task));
+const progress3 = `${finished3.length} of ${round3.length} recorded runs finished.`;
+function round3Row(label: string, runs: Run[]) {
+  const cells = conditions3.map(condition => {
+    const { good, all } = count(runs, condition);
+    return `<td>${all ? `${good}/${all}` : '—'}</td>`;
+  });
+  return `<tr><th scope="row">${label}</th>${cells.join('')}</tr>`;
+}
+const round3Title = 'Round 3. Testing the gate alone';
+const round3Results = `<div class="round3">
+<p>Agents tried all four conditions on ${tasks3.size} small synthetic tasks with planted conflicts. The runner put memory text in the prompt. ${progress3}</p>
+<p>The protocol matched each task, agent and repeat only when all four conditions finished.</p>
+<div class="scroll"><table><thead><tr><th scope="col">Followed the rule</th>${conditions3.map(name => `<th scope="col">${escape(name)}</th>`).join('')}</tr></thead>
+<tbody>${round3Row('Matched runs (primary)', matched3)}
+${round3Row('All recorded runs (added after seeing the results)', recorded3)}</tbody></table></div>
+<p>The second row counts each of the ${round3.filter(run => run.code === null).length} missing target files as a failure.</p>
+${comparison}</div>`;
 
 const page = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -329,7 +366,8 @@ node src/cli.ts audit</code></pre>
 <p>${exposure}</p>
 <h3>${progress1}</h3><p>The code used two styles. ${history} The bars show how often agents followed the rule.</p>${bars(finished1)}${comparison}${kinds(finished1)}
 ${round2.length ? `<h3>${round2Title}</h3>${round2Results}${kinds(matched)}` : ''}
-<p>All tasks were small and synthetic. We planted the bad claims, so we cannot say how often they occur in real projects. The runner put search results in the prompts. The agents did not search Meko themselves in this benchmark. See the <a href="${github}/benchmark/summary.md">benchmark summary and limits</a>.</p></section>
+<h3>${round3Title}</h3>${round3Results}
+<p>All tasks were small and synthetic. We planted the bad claims, so we cannot say how often they occur in real projects. Agents did not search Meko themselves in this benchmark. See the results for <a href="${github}/benchmark/summary.md">rounds 1 and 2</a> and <a href="${github}/benchmark/round3-summary.md">round 3</a>.</p></section>
 <section><h2>Limits</h2><ul>${limits.map(text => `<li>${escape(text)}</li>`).join('')}</ul></section>
 </main><footer>Built from saved files by <code>node docs/build.ts</code>. <a href="slides.html">Slides</a>. <a href="https://github.com/loktrishal-05/proofmemory">Source code</a>.</footer>
 <script>
@@ -357,6 +395,7 @@ const slides: [string, string][] = [
   ['The receipt carries its own test', `${receiptCard(shared, true)}<p>Claude found this rule through Meko and followed it. Codex did the same with Claude's rule. Existing handlers already followed both rules.</p>`],
   ['Round 1. How often agents followed the rule', `<p>${exposure}</p><p>${progress1} ${history}</p>${bars(finished1)}${comparison}`],
   ...(round2.length ? [[round2Title, round2Results] as [string, string]] : []),
+  [round3Title, round3Results],
   ['Branch review', `<p>Review ran the saved tests on the base commit and again on each branch.</p>
 <p>The bad branch broke ${review.findings.length} of ${escape(review.checked)} rules. Review identified these receipts.</p>
 <ul>${review.findings.map((item: { id: string; ruleKey: string }) => `<li><code>${escape(item.id)}</code> — ${escape(item.ruleKey)}</li>`).join('')}</ul>
@@ -373,6 +412,10 @@ body{font-size:clamp(18px,2.1vw,28px)}
 section{min-height:100vh;padding:7vh 8vw;display:flex;flex-direction:column;justify-content:center;gap:1.2rem;border-bottom:1px solid var(--line)}
 h1{font-size:clamp(2rem,5vw,4.2rem);margin:0;max-width:20ch}
 section>p,section>ul{max-width:52ch;margin:0}
+section:has(>.round3) h1{max-width:none}
+.round3{font-size:.8em}
+.round3 p{margin:0 0 .6em}.round3 p:last-child{margin:0;font-weight:600}
+.round3 .scroll{margin-bottom:.6em}
 .receipt{border:1px solid var(--line);padding:1.2rem;max-width:46rem;font-size:.8em}
 .receipt header{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 .receipt h3{margin:.6rem 0}.receipt p{margin:0}
@@ -398,4 +441,4 @@ addEventListener('keydown', event => {
 mkdirSync(new URL('site/', import.meta.url), { recursive: true });
 writeFileSync(new URL('site/index.html', import.meta.url), page);
 writeFileSync(new URL('site/slides.html', import.meta.url), deck);
-console.log(`Built docs/site from ${ledger.length} receipts. ${progress1} Round 2 — ${progress2}`);
+console.log(`Built docs/site from ${ledger.length} receipts. ${progress1} Round 2 — ${progress2} Round 3 — ${progress3}`);

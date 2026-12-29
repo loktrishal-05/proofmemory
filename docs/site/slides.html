@@ -21,12 +21,21 @@ th,td{text-align:left;padding:.6rem .9rem .6rem 0;border-bottom:1px solid var(--
 .bad .stamp{color:var(--bad)}
 .mark{font-size:.85rem;color:var(--good)}
 .mark.fail{color:var(--bad)}
-@media(max-width:600px){.bar{grid-template-columns:1fr auto}.bar i{grid-column:1/-1;grid-row:2}}
+@media(max-width:600px){
+  .bar{grid-template-columns:1fr auto}.bar i{grid-column:1/-1;grid-row:2}
+  .round3 .scroll table{table-layout:auto;overflow-wrap:normal}
+  .round3 th,.round3 td{padding:.5rem .25rem .5rem 0}
+  .round3 th:last-child,.round3 td:last-child{padding-right:0}
+}
 
 body{font-size:clamp(18px,2.1vw,28px)}
 section{min-height:100vh;padding:7vh 8vw;display:flex;flex-direction:column;justify-content:center;gap:1.2rem;border-bottom:1px solid var(--line)}
 h1{font-size:clamp(2rem,5vw,4.2rem);margin:0;max-width:20ch}
 section>p,section>ul{max-width:52ch;margin:0}
+section:has(>.round3) h1{max-width:none}
+.round3{font-size:.8em}
+.round3 p{margin:0 0 .6em}.round3 p:last-child{margin:0;font-weight:600}
+.round3 .scroll{margin-bottom:.6em}
 .receipt{border:1px solid var(--line);padding:1.2rem;max-width:46rem;font-size:.8em}
 .receipt header{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 .receipt h3{margin:.6rem 0}.receipt p{margin:0}
@@ -60,13 +69,21 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem 1.2rem;margin:.8rem 0 0
 </dl>
 
 </article><p>Claude found this rule through Meko and followed it. Codex did the same with Claude's rule. Existing handlers already followed both rules.</p></section>
-<section><h1>Round 1. How often agents followed the rule</h1><p>5 of the 8 tasks had a planted bad claim. Bad claims reached prompts in 5 of 8 tasks with ordinary Meko and 0 of 8 with ProofMemory. We counted 2 of 8 with the gate alone (no re-test) from saved search rankings. We did not run agents with the gate alone.</p><p>Round 1 — 144 of 144 saved runs finished. Agents could read the Git history, where the decided changes come last.</p><div class="bars"><div class="bar"><span>no memory</span><i><b style="width:89.58333333333333%"></b></i><strong>43/48</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>48/48</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>48/48</strong></div></div><p>In round 1 we measured no gain in rule-following over ordinary Meko.</p></section>
+<section><h1>Round 1. How often agents followed the rule</h1><p>In round 1, 5 of the 8 tasks had a planted bad claim. Bad claims reached prompts in 5 of 8 tasks with ordinary Meko and 0 of 8 with ProofMemory. Saved search rankings suggest the gate alone would have let bad claims through on 2 of 8 tasks.</p><p>Round 1 — 144 of 144 saved runs finished. Agents could read the Git history, where the decided changes come last.</p><div class="bars"><div class="bar"><span>no memory</span><i><b style="width:89.58333333333333%"></b></i><strong>43/48</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>48/48</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>48/48</strong></div></div><p>In round 1 we measured no gain in rule-following over ordinary Meko.</p></section>
 <section><h1>Round 2 with more old code</h1>
 <p><strong>No Codex runs finished. These results cover Claude only. We draw no conclusion.</strong></p>
 <p>37 of 48 planned runs were saved and 20 finished. We designed this round after seeing round 1. Most code still used the old style.</p>
 <p>Matched runs show how often the agent followed the rule. We included a task, agent and repeat only if all three conditions finished.</p>
 <div class="bars"><div class="bar"><span>no memory</span><i><b style="width:50%"></b></i><strong>2/4</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>4/4</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>4/4</strong></div></div>
 <p>No matched runs tested an outdated rule.</p></section>
+<section><h1>Round 3. Testing the gate alone</h1><div class="round3">
+<p>Agents tried all four conditions on 5 small synthetic tasks with planted conflicts. The runner put memory text in the prompt. 108 of 120 recorded runs finished.</p>
+<p>The protocol matched each task, agent and repeat only when all four conditions finished.</p>
+<div class="scroll"><table><thead><tr><th scope="col">Followed the rule</th><th scope="col">no memory</th><th scope="col">ordinary Meko</th><th scope="col">gate only</th><th scope="col">Meko + ProofMemory</th></tr></thead>
+<tbody><tr><th scope="row">Matched runs (primary)</th><td>6/24</td><td>18/24</td><td>21/24</td><td>24/24</td></tr>
+<tr><th scope="row">All recorded runs (added after seeing the results)</th><td>10/30</td><td>18/30</td><td>21/30</td><td>30/30</td></tr></tbody></table></div>
+<p>The second row counts each of the 12 missing target files as a failure.</p>
+<p>In round 1 we measured no gain in rule-following over ordinary Meko.</p></div></section>
 <section><h1>Branch review</h1><p>Review ran the saved tests on the base commit and again on each branch.</p>
 <p>The bad branch broke 2 of 2 rules. Review identified these receipts.</p>
 <ul><li><code>PM-573ada7cc5c867e5</code> — shop.error-envelope</li><li><code>PM-8906035620947ef7</code> — shop.trimmed-ids</li></ul>
