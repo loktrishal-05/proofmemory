@@ -38,7 +38,7 @@ In the [saved sessions](results/transfer/README.md), Claude Code promoted the fi
 Memory tools store what an agent claims. ProofMemory stores a claim together with the test that proved it. That one test is used three times:
 
 1. **Admission.** `submit` runs it without and with the change, in clean checkouts.
-2. **Recall.** `recall` runs it again at your commit. A rule that no longer holds there is listed separately and is not returned as a rule.
+2. **Recall.** `recall` replays every shared receipt Meko suggests at your commit. Failed assertions go in `notTrueHere`. Timeouts, missing imports and skipped cases go in `couldNotCheck` with a reason in `why`. Whether those rules hold is unknown.
 3. **Review.** `review` runs every proven rule against a branch and cites the receipt that the branch breaks. No model decides the outcome, and deleting the test on the branch does not help, because the receipt carries its own copy.
 
 ```mermaid
@@ -89,7 +89,7 @@ Run them as `node src/cli.ts <command>` inside a Git repository.
 | `share ID --yes` | Puts a verified decision in Meko. Without `--yes` it only shows what would be shared |
 | `share ID --yes --memory-id ID` | Records a decision you promoted through an agent's sign-in |
 | `standards FILE...` | Uploads style guides, decision records or API rules to Meko. Requires an API key. |
-| `recall --query TEXT [--ref REF]` | Checks shared rules at a branch or commit (default `HEAD`). Returns at most 5 rules and 5 approved standards. |
+| `recall --query TEXT [--ref REF]` | Checks shared rules at a branch or commit (default `HEAD`). Returns the first 5 passing rules and first 5 approved standards in search order. `omitted` lists each extra passing receipt's id and why it was left out. `omittedStandards` counts extra standards. |
 | `review --base main --head my-branch` | Re-runs proven rules against a branch |
 | `revoke ID --reason TEXT` | Stops using a decision |
 | `audit` | Checks the receipt chain |
