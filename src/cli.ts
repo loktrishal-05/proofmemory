@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util';
 import { serializeRecall } from './context.ts';
 import { counter } from './counter.ts';
 import { InvalidInput, submit } from './gate.ts';
+import { checkHandoff, createHandoff } from './handoff.ts';
 import { codeMap } from './map.ts';
 import { serve } from './mcp.ts';
 import { Meko, MekoUnavailable } from './meko.ts';
@@ -32,6 +33,10 @@ const usage = `Usage: proofmemory <command>
                                   answer to stdin. Its documents are unverified guidance.
   review --base REF --head REF    Re-run every proven rule against a branch
   review --staged                  Check staged changes against HEAD
+  handoff create --file tasks.json [--base REF] [--query TEXT]
+                                  Print assignments with a shared base (default HEAD) and optional shared search
+  handoff check --file assignments.json --results workers.json --head REF... [--base REF] [--resolve TOKEN]...
+                                  Repeat --head in assignment order. Review each candidate independently
   hook install                     Install a pre-commit hook for staged review
   revoke ID --reason TEXT         Stop using a decision
   audit                           Check the receipt chain
@@ -62,6 +67,15 @@ function required(value: string | undefined, name: string) {
     throw new InvalidInput(`${name} is required\n\n${usage}`);
   }
   return value;
+}
+
+function readJson(path: string, label = path): unknown {
+  const file = readFileSync(path, 'utf8');
+  try {
+    return JSON.parse(file);
+  } catch {
+    throw new InvalidInput(`${label} is not valid JSON`);
+  }
 }
 
 // Runs a real test that tries to break out, instead of trusting that the flags exist.
@@ -123,7 +137,9 @@ async function main() {
       ref: { type: 'string' },
       rules: { type: 'boolean' },
       base: { type: 'string' },
-      head: { type: 'string' },
+      head: { type: 'string', multiple: true },
+      results: { type: 'string' },
+      resolve: { type: 'string', multiple: true },
       staged: { type: 'boolean' },
       reason: { type: 'string' },
       'memory-id': { type: 'string' },
@@ -136,26 +152,21 @@ async function main() {
     console.log(usage);
     return values.help ? 0 : 2;
   }
-  const offline = command === 'counter' || command === 'map';
-  if (offline) {
+  const local = command === 'counter' || command === 'map' || command === 'handoff';
+  if (local) {
     delete process.env.GIT_INDEX_FILE;
     delete process.env.GIT_DIR;
     delete process.env.GIT_WORK_TREE;
   }
   const repo = await repoRoot(process.cwd());
   // An unstaged .env must not select a different Git index or hooks directory.
-  if (command !== 'hook' && !offline && !values.staged && !values.rules && existsSync(join(repo, '.env'))) {
+  const search = command === 'handoff' && id === 'create' && values.query !== undefined;
+  if (command !== 'hook' && (!local || search) && !values.staged && !values.rules && existsSync(join(repo, '.env'))) {
     process.loadEnvFile(join(repo, '.env'));
   }
   switch (command) {
     case 'submit': {
-      const file = readFileSync(required(values.file, '--file'), 'utf8');
-      let decision: unknown;
-      try {
-        decision = JSON.parse(file);
-      } catch {
-        throw new InvalidInput('The decision file is not valid JSON');
-      }
+      const decision = readJson(required(values.file, '--file'), 'The decision file');
       const { tests, ...receipt } = await submit(repo, decision);
       print({ ...receipt, tests: tests.map(test => test.path) });
       return verdictCodes[receipt.verdict];
@@ -230,12 +241,27 @@ async function main() {
       process.stdout.write(serializeRecall(answer) + (answer.commit ? '' : '\n'));
       return 0;
     }
+    case 'handoff': {
+      const tasks = readJson(required(values.file, '--file'));
+      if (id === 'create') {
+        const assignments = await createHandoff(repo, tasks, values.base, values.query);
+        console.log(JSON.stringify(assignments));
+        return 0;
+      }
+      if (id !== 'check') {
+        throw new InvalidInput('Use handoff create or handoff check');
+      }
+      const results = readJson(required(values.results, '--results'));
+      const report = await checkHandoff(repo, tasks, results, values.head ?? [], values.base, values.resolve);
+      print(report);
+      return verdictCodes[report.verdict];
+    }
     case 'review': {
       if (values.staged && (values.base !== undefined || values.head !== undefined)) {
         throw new InvalidInput('Use --staged without --base or --head');
       }
       const base = values.staged ? await resolveCommit(repo, 'HEAD') : required(values.base, '--base');
-      const head = values.staged ? await stagedCommit(repo, base) : required(values.head, '--head');
+      const head = values.staged ? await stagedCommit(repo, base) : required(values.head?.at(-1), '--head');
       // The hook's index belongs to the pending commit. Review worktrees need their own.
       delete process.env.GIT_INDEX_FILE;
       const report = await review(repo, base, head);
