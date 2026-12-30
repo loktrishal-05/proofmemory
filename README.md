@@ -107,6 +107,7 @@ Exit codes are 0 for success, 1 for an error, 2 for bad input or a share preview
 
 ### Reading the output
 
+- **Brief recall** (`--brief` or MCP `brief: true`) includes the resolved commit and exact rules. Use `show ID` or `get_receipt` for reasons, attribution and evidence. `--max-response-bytes N` (MCP `maxResponseBytes`) caps the entire minified UTF-8 JSON text and fails if warnings cannot fit. MCP submissions return only `id`, `verdict` and `detail`.
 - **Recall** returns up to five rules then five document excerpts. For `missingReceiptIds`, synchronise the trusted project ledger and retry. The UTF-8 budget covers claims, reasons and standard excerpts together. Whole items that do not fit are skipped. See `omitted` and `omittedStandards`. Failed assertions (`notTrueHere`) and unknowns (`couldNotCheck`, including errors and skips) expose only `id`, `ruleKey` and `why`.
 - **Review** reports `elapsedMs`. Base assertion failures go in `notTrueAtBase`. Base errors and skips go in `couldNotCheck` and trigger exit 5 only if `checked` is zero. Any second-run failure, error or skip is a finding (exit 3). Otherwise review exits 0. Missing case names between passing runs produce nonblocking `coverageReduced` warnings.
 - **Replacement** with the same `ruleKey` records how the old and new tests ran on base and patched code in `evidence.replacement` when a prior shared or verified receipt exists. The comparison informs the share preview without changing the verdict.
