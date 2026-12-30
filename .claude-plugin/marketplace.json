@@ -1,0 +1,8 @@
+{
+  "name": "proofmemory-local",
+  "description": "Local ProofMemory plugin for coding agents.",
+  "owner": { "name": "Loktrishal k" },
+  "plugins": [
+    { "name": "proofmemory", "source": "./" }
+  ]
+}
