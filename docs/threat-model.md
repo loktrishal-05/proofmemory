@@ -1,12 +1,12 @@
 # ProofMemory threat model
 
-ProofMemory helps a team notice broken rules, misleading search results and inconsistent receipts. It assumes a trusted machine, repository, Git configuration, agents and reviewers. The [attack tests](../test/adversarial.test.ts) demonstrate two ways to obtain misleading results.
+ProofMemory helps a team notice broken rules, misleading search results and inconsistent receipts. It assumes a trusted machine, repository, Git configuration, agents and reviewers. The [attack tests](../test/adversarial.test.ts) cover forged documents and fabricated test output.
 
 ## Search and standards
 
 Meko controls relevance and ranking. A memory can name a real receipt or omit one. Recall uses the local claim and test for a shared ID and checks the status again after replay. A passing replay covers only the cases the test exercises. A revoked memory may remain visible in Meko.
 
-**A forged standard succeeds.** With agent sign-in, the agent sees raw search text and supplies `mekoAnswer`. A caller can invent a document ID, metadata and text that appear in `approvedStandards`. That label depends on the provenance of the answer. Direct query mode relies on Meko and the people allowed to upload documents. Check unexpected standards against their source. Neither path tests standards.
+With agent sign-in, the agent sees raw search text and supplies `mekoAnswer`. Callers can invent document IDs, metadata and text, so recall labels their excerpts `unverifiedGuidance`. Only a direct search can return `approvedStandards`. Direct query mode relies on Meko and the people allowed to upload documents. Check unexpected standards against their source. Neither path tests standards.
 
 ## Proof execution
 

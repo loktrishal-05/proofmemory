@@ -8,7 +8,7 @@ import { counter } from './counter.ts';
 import { InvalidInput, submit } from './gate.ts';
 import { serve } from './mcp.ts';
 import { Meko, MekoUnavailable } from './meko.ts';
-import { memoryText, PolicyError, recall, recallOptions, recordShared, replay, review, revoke, share } from './memory.ts';
+import { memoryText, PolicyError, recallDecisions, receiptDetails, recordShared, replay, review, revoke, share } from './memory.ts';
 import { repoRoot, resolveCommit, runTests, stagedCommit } from './run.ts';
 import { audit, receipts } from './store.ts';
 
@@ -19,11 +19,13 @@ const usage = `Usage: proofmemory <command>
   show ID                         Print one receipt with its evidence and test
   counter ID --patch FILE [--patch FILE...] [--ref REF]
                                   Check which changes the saved test catches (default HEAD)
-  share ID --yes                  Put a verified decision in Meko for every agent. Cannot be undone from here
-  share ID --yes --memory-id ID   Record a decision you promoted yourself through an agent's Meko sign-in
+  share ID                        Preview the named receipt, proof and memory before sharing
+  share ID --yes                  Promote after human review and confirm with Meko. Cannot be undone from here
+  share ID --yes --memory-id ID   Report a manual promotion without Meko confirmation
   standards FILE...               Upload style guides, decision records or API rules to Meko's knowledge base
-  recall --query TEXT [--ref REF] [--path FILE]... [--max-bytes N]
-                                  Prioritize matching rules and limit rule and standard text
+  recall (--query TEXT | --meko-answer -) [--ref REF] [--path FILE]... [--max-bytes N]
+                                  Prefer a direct search. For OAuth, pipe the whole knowledgebase_search JSON
+                                  answer to stdin. Its documents are unverified guidance.
   review --base REF --head REF    Re-run every proven rule against a branch
   review --staged                  Check staged changes against HEAD
   hook install                     Install a pre-commit hook for staged review
@@ -99,6 +101,7 @@ async function main() {
       file: { type: 'string' },
       patch: { type: 'string', multiple: true },
       query: { type: 'string' },
+      'meko-answer': { type: 'string' },
       path: { type: 'string', multiple: true },
       'max-bytes': { type: 'string' },
       ref: { type: 'string' },
@@ -140,19 +143,16 @@ async function main() {
       print({ ...receipt, tests: tests.map(test => test.path) });
       return verdictCodes[receipt.verdict];
     }
-    case 'list':
-      print([...receipts(repo).values()].map(({ receipt, status }) => (
-        { id: receipt.id, status, ruleKey: receipt.ruleKey, claim: receipt.claim, detail: receipt.detail }
-      )));
-      return 0;
-    case 'show': {
-      const found = receipts(repo).get(required(id, 'ID'));
-      if (!found) {
-        throw new PolicyError(`No receipt ${id} in this project`);
-      }
-      print(found);
+    case 'list': {
+      print([...receipts(repo).values()].map(({ receipt, status, confirmedBy }) => {
+        const { id, ruleKey, claim, detail } = receipt;
+        return { id, status, confirmedBy, ruleKey, claim, detail };
+      }));
       return 0;
     }
+    case 'show':
+      print(receiptDetails(repo, required(id, 'ID')));
+      return 0;
     case 'counter': {
       const patches = values.patch ?? [];
       required(patches[0], '--patch');
@@ -164,15 +164,15 @@ async function main() {
       return report.results.some(result => result.outcome === 'unchecked') ? 5 : 0;
     }
     case 'share': {
-      const found = receipts(repo).get(required(id, 'ID'));
-      if (found && !values.yes) {
+      const found = receiptDetails(repo, required(id, 'ID'));
+      if (!values.yes) {
         print(found);
         console.error(`Memory text: ${memoryText(found.receipt)}\n`);
         console.error('Read the claim and the test above. Every member of the Meko datapack will see this decision, '
           + 'and it cannot be undone from here. To share it, run the command again with --yes');
         return 2;
       }
-      if (values['memory-id']) {
+      if (values['memory-id'] !== undefined) {
         print(recordShared(repo, id!, values['memory-id']));
         return 0;
       }
@@ -193,9 +193,22 @@ async function main() {
       if (bytes !== undefined && !/^\d+$/.test(bytes)) {
         throw new InvalidInput('--max-bytes must be a non-negative integer');
       }
-      const options = recallOptions(values.path, bytes === undefined ? undefined : Number(bytes));
-      const answer = await Meko.fromEnvironment().search(required(values.query, '--query'), 20);
-      print(await recall(repo, answer, values.ref ?? 'HEAD', options));
+      let mekoAnswer: unknown;
+      if (values['meko-answer'] !== undefined) {
+        if (values['meko-answer'] !== '-' || values.query !== undefined) {
+          throw new InvalidInput('Use --meko-answer - without --query to read JSON from stdin');
+        }
+        const input = readFileSync(0, 'utf8');
+        try {
+          mekoAnswer = JSON.parse(input);
+        } catch {
+          throw new InvalidInput('Expected the complete knowledgebase_search answer as JSON on stdin');
+        }
+      }
+      print(await recallDecisions(repo, {
+        query: values.query, mekoAnswer, ref: values.ref, paths: values.path,
+        maxBytes: bytes === undefined ? undefined : Number(bytes),
+      }));
       return 0;
     }
     case 'review': {

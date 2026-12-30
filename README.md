@@ -86,9 +86,10 @@ Run them as `node src/cli.ts <command>` inside a Git repository.
 | `submit --file decision.json` | Tests a decision and writes a receipt |
 | `list`, `show ID` | Lists receipts, or prints one with its evidence and test |
 | `share ID --yes` | Publishes a verified decision to Meko. Without `--yes` it previews the receipt, test and memory text |
-| `share ID --yes --memory-id ID` | Records a decision you promoted through an agent's sign-in |
+| `share ID --yes --memory-id ID` | Records a manual promotion as `reported`. Only `confirmedBy: "meko"` indicates a checked promotion. |
 | `standards FILE...` | Uploads style guides, decision records or API rules to Meko. Requires an API key. |
-| `recall --query TEXT [--ref REF] [--path FILE]... [--max-bytes N]` | Replays suggested shared tests at `HEAD` or `REF`. Repeat `--path` to rank matches first. |
+| `recall --query TEXT [--ref REF] [--path FILE]... [--max-bytes N]` | Replays suggested shared tests at `HEAD` or `REF`. Repeat `--path` to rank matches first. Only direct searches return `approvedStandards`. |
+| `recall --meko-answer -` | Reads the whole `knowledgebase_search` JSON answer from stdin. The same replay options apply. Documents appear in `unverifiedGuidance`. |
 | `counter ID --patch FILE [--patch FILE...] [--ref REF]` | Tries patches independently at `HEAD` or `REF`. Exits 3 for any survivor, otherwise 5 for any unchecked patch, otherwise 0. |
 | `review --base HEAD^ --head HEAD` | Compares two commits using tests that passed on the base |
 | `review --staged` | Compares the staged snapshot with `HEAD`, ignoring unstaged edits |
@@ -105,7 +106,7 @@ Exit codes are 0 for success, 1 for an error, 2 for bad input or a share preview
 
 ### Reading the output
 
-- **Recall** returns up to five rules then five standards. The UTF-8 budget covers claims, reasons and standard excerpts together. Whole items that do not fit are skipped. See `omitted` and `omittedStandards`. Failed assertions (`notTrueHere`) and unknowns (`couldNotCheck`, including errors and skips) expose only `id`, `ruleKey` and `why`.
+- **Recall** returns up to five rules then five document excerpts. For `missingReceiptIds`, synchronise the trusted project ledger and retry. The UTF-8 budget covers claims, reasons and standard excerpts together. Whole items that do not fit are skipped. See `omitted` and `omittedStandards`. Failed assertions (`notTrueHere`) and unknowns (`couldNotCheck`, including errors and skips) expose only `id`, `ruleKey` and `why`.
 - **Review** reports `elapsedMs`. Base assertion failures go in `notTrueAtBase`. Base errors and skips go in `couldNotCheck` and trigger exit 5 only if `checked` is zero. Any second-run failure, error or skip is a finding (exit 3). Otherwise review exits 0. Missing case names between passing runs produce nonblocking `coverageReduced` warnings.
 - **Replacement** with the same `ruleKey` records how the old and new tests ran on base and patched code in `evidence.replacement` when a prior shared or verified receipt exists. The comparison informs the share preview without changing the verdict.
 
@@ -117,7 +118,7 @@ The gate checks declared paths, test edits and previously passing tests. It reje
 
 ## Limits
 
-- [Adversarial tests](test/adversarial.test.ts) show two attacks that succeed. A forged document in `mekoAnswer` appears in `approvedStandards`. Fabricated TAP output with matching exit codes can earn a verified receipt without an assertion. See the [threat model](docs/threat-model.md).
+- [Adversarial tests](test/adversarial.test.ts) show that documents in `mekoAnswer` can only appear in `unverifiedGuidance`. Fabricated TAP output with matching exit codes can earn a verified receipt without an assertion. See the [threat model](docs/threat-model.md).
 - Use trusted repositories. The runner restricts file access and child processes, but the network stays open. It supports `node:test` without installed dependencies.
 - A shell user can bypass sharing controls. Audit can miss truncation or a rebuilt chain. Keep an independent Git history of `.proofmemory/`. Revocation leaves Meko’s copy in place.
 

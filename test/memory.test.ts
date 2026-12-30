@@ -49,7 +49,9 @@ describe('memory', { concurrency: 4 }, () => {
     await assert.rejects(share(repo, bad.id, connect()), PolicyError);
     assert.deepEqual(state.calls, [], 'a rejected decision must never reach Meko');
 
-    assert.equal((await share(repo, id, connect())).status, 'shared');
+    const promoted = await share(repo, id, connect());
+    assert.equal(promoted.status, 'shared');
+    assert.equal(promoted.confirmedBy, 'meko');
     assert.equal(state.promoted.length, 1);
     assert.equal(state.private.length, 0);
     assert.equal((await share(repo, id, connect())).note, 'Already shared');
@@ -61,6 +63,7 @@ describe('memory', { concurrency: 4 }, () => {
     await commit(repo, goodChange, 'Use coded errors');
     const later = await ask(repo, connect());
     assert.equal(later.rules[0]!.id, id);
+    assert.equal(later.rules[0]!.confirmedBy, 'meko');
     assert.match(later.rules[0]!.claim, /error/);
   });
 
@@ -77,7 +80,7 @@ describe('memory', { concurrency: 4 }, () => {
     assert.doesNotMatch(JSON.stringify(answer), /plain strings\.|authentication/);
   });
 
-  test('only an uploaded file can be a standard, even when it names a receipt', async t => {
+  test('only file results can supply guidance, even when they name a receipt', async t => {
     const { repo, id } = await setup(t);
     recordShared(repo, id, 'm1');
     await commit(repo, goodChange, 'Use coded errors');
@@ -88,7 +91,9 @@ describe('memory', { concurrency: 4 }, () => {
       { chunk_text: `Guide that names ${id}`, metadata_filters: {}, document_id: 'd1' },
     ];
     const answer = await recall(repo, { results }, 'HEAD');
-    assert.deepEqual(answer.approvedStandards, [`Guide that names ${id}`]);
+    assert.deepEqual(answer.approvedStandards, []);
+    assert.deepEqual(answer.unverifiedGuidance, [`Guide that names ${id}`]);
+    assert.equal(answer.rules[0]!.confirmedBy, 'reported');
     assert.equal(answer.ignoredWithoutReceipt, 1);
     assert.deepEqual(answer.rules.map(rule => rule.id), [id]);
     assert.equal(answer.omittedStandards, 0);
@@ -133,7 +138,7 @@ test('proof', () => ${body});
     assert.deepEqual(answer.couldNotCheck.map(rule => rule.id), [broken]);
     assert.equal(answer.couldNotCheck[0]!.why, 'Proof test error');
     assert.deepEqual(answer.omitted, [{ id: extra, why: 'over the limit' }]);
-    assert.deepEqual(answer.approvedStandards, ['First guide']);
+    assert.deepEqual(answer.unverifiedGuidance, ['First guide']);
     assert.equal(answer.omittedStandards, 1);
   });
 
@@ -166,7 +171,7 @@ test('proof', () => ${body});
     ];
     const answer = await recall(repo, { results }, base, { maxBytes: 9 });
     assert.deepEqual(answer.rules.map(rule => rule.id), [first]);
-    assert.deepEqual(answer.approvedStandards, ['ok']);
+    assert.deepEqual(answer.unverifiedGuidance, ['ok']);
     assert.deepEqual(answer.omitted, [
       { id: second, why: 'over the byte budget' },
       { standard: 0, why: 'over the byte budget' },
@@ -188,6 +193,7 @@ test('proof', () => ${body});
     const answer = await recall(repo, { results }, base, { maxBytes: 0 });
     assert.deepEqual(answer.rules, []);
     assert.deepEqual(answer.approvedStandards, []);
+    assert.deepEqual(answer.unverifiedGuidance, []);
     assert.equal(answer.notTrueHere[0]!.id, stale);
     assert.deepEqual(answer.omitted, [
       { id: valid, why: 'over the byte budget' },
@@ -202,7 +208,7 @@ test('proof', () => ${body});
     t.after(remove);
     const results = ['one', 'two'].map(chunk_text => ({ document_id: 'd1', metadata_filters: {}, chunk_text }));
     const answer = await recall(repo, { results }, base, { limit: 1, maxBytes: 6 });
-    assert.deepEqual(answer.approvedStandards, ['one']);
+    assert.deepEqual(answer.unverifiedGuidance, ['one']);
     assert.deepEqual(answer.omitted, [{ standard: 1, why: 'over the limit' }]);
     assert.equal(answer.omittedStandards, 1);
   });
@@ -274,7 +280,8 @@ test('proof', () => ${body});
   }
 
   test('review cites the receipt a branch breaks, and passes a branch that follows it', async t => {
-    const { repo } = await setup(t);
+    const { repo, id } = await setup(t);
+    recordShared(repo, id, 'm1');
     const early = await review(repo, 'main', 'main');
     assert.equal(early.notTrueAtBase.length, 1);
     await commit(repo, goodChange, 'Use coded errors');
@@ -290,6 +297,8 @@ test('proof', () => ${body});
     const { findings, coverageReduced } = await review(repo, 'main', 'bad');
     assert.deepEqual(coverageReduced, []);
     assert.equal(findings.length, 1);
+    assert.equal(findings[0]!.confirmedBy, 'reported');
+    assert.equal(findings[0]!.sharedInMeko, false);
     assert.match(findings[0]!.problem, /refunds\.js must return/);
   });
 
@@ -420,6 +429,10 @@ test('seeded', t => {
     await share(repo, next.id, connect());
     assert.equal(receipts(repo).get(id)!.status, 'superseded');
     assert.equal(receipts(repo).get(next.id)!.status, 'shared');
+    await commit(repo, goodChange, 'Use coded errors');
+    const answer = await recall(repo, { results: [{ chunk_text: id + next.id }] }, 'HEAD');
+    assert.deepEqual(answer.rules.map(rule => rule.id), [next.id]);
+    assert.deepEqual(answer.missingReceiptIds, []);
   });
 
   test('standards are uploaded once and stay apart from proven rules', async t => {
@@ -429,18 +442,42 @@ test('seeded', t => {
     assert.deepEqual(state.files, [file.toString()]);
     assert.equal(await connect().uploadDocument('style.md', file), 'already uploaded');
     const answer = await ask(repo, connect());
-    assert.deepEqual(answer.approvedStandards, [file.toString()]);
+    assert.deepEqual(answer.unverifiedGuidance, [file.toString()]);
+    assert.deepEqual(answer.approvedStandards, []);
     assert.deepEqual(answer.rules, []);
     assert.equal(answer.ignoredWithoutReceipt, 0);
   });
 
   test('a person can record a promotion made through an agent, but only for a verified receipt', async t => {
-    const { repo, base, id } = await setup(t);
+    const { repo, base, id, connect, state } = await setup(t);
     const bad = await submit(repo, await decide(repo, base, badChanges['no test at all']!));
     assert.throws(() => recordShared(repo, bad.id, 'm1'), PolicyError);
-    recordShared(repo, id, 'm1');
+    assert.equal(recordShared(repo, id, 'm1').confirmedBy, 'reported');
     assert.equal(receipts(repo).get(id)!.status, 'shared');
-    await assert.rejects(recall(repo, { error: 'x' }, 'HEAD'), PolicyError);
+    assert.equal((await share(repo, id, connect())).confirmedBy, 'reported');
+    assert.deepEqual(state.calls, []);
+  });
+
+  test('invalid results and explicit search errors never look like successful recall', async t => {
+    const { repo, remove } = await createShop();
+    t.after(remove);
+    for (const answer of [null, {}, { results: 'x' }, { results: [], count: 1 }]) {
+      await assert.rejects(recall(repo, answer, 'HEAD'), /results list/);
+    }
+    for (const result of [null, 'x', {}, { chunk_text: 1 }, { chunk_text: 'x', metadata_filters: [] }]) {
+      await assert.rejects(recall(repo, { results: [{ chunk_text: 'ok' }, result] }, 'HEAD'), /index 1/);
+    }
+    for (const error of [
+      { error: 'denied' },
+      { error: { message: 'denied' } },
+      { isError: true, content: [{ type: 'text', text: 'denied' }] },
+      { success: false, detail: 'denied' },
+      { status: 'error', message: 'denied' },
+      { status: 'failed', detail: 'denied' },
+    ]) {
+      await assert.rejects(recall(repo, { ...error, results: [] }, 'HEAD'), /knowledgebase_search failed: denied/);
+    }
+    assert.deepEqual((await recall(repo, { results: [] }, 'HEAD')).rules, []);
   });
 
   test('Meko problems are errors, never empty answers', async t => {

@@ -137,7 +137,7 @@ export function record(repo: string, entry: object, shouldAppend?: () => boolean
   }
 }
 
-type History = Map<string, { receipt: Receipt; status: Status }>;
+type History = Map<string, { receipt: Receipt; status: Status; confirmedBy?: 'reported' | 'meko' }>;
 
 // Invalid transitions leave the current status intact. Audit also reports the first one.
 function applyEntry(found: History, entry: LedgerRecord) {
@@ -179,6 +179,8 @@ function applyEntry(found: History, entry: LedgerRecord) {
     }
   }
   target.status = 'shared';
+  // Only a valid transition can attest to promotion. Legacy "person" records are reports.
+  target.confirmedBy = entry.confirmedBy === 'meko' ? 'meko' : 'reported';
 }
 
 export function receipts(repo: string) {

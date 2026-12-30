@@ -112,8 +112,15 @@ test('CLI and MCP prioritize changed files before applying the shared byte budge
   const result = spawnSync(process.execPath, [...args, 'recall', '--query', 'shop', ...flags], options);
   assert.equal(result.status, 0, result.stderr);
   const answer = JSON.parse(result.stdout);
+  assert.equal(answer.source, 'meko');
   assert.equal(answer.rules[0].id, match);
   assert.deepEqual(answer.omitted, [{ id: first, why: 'over the byte budget' }]);
+  const supplied = spawnSync(process.execPath, [cli, 'recall', '--meko-answer', '-', ...flags], {
+    ...options, input: JSON.stringify(mekoAnswer, null, 2),
+  });
+  assert.equal(supplied.status, 0, supplied.stderr);
+  const caller = JSON.parse(supplied.stdout);
+  assert.deepEqual(caller, { ...answer, source: 'caller' });
   const input = [{ query: 'shop' }, { mekoAnswer }].map((source, id) => JSON.stringify({
     jsonrpc: '2.0', id, method: 'tools/call',
     params: { name: 'recall_decisions', arguments: { ...source, paths, maxBytes: 7 } },
@@ -121,7 +128,7 @@ test('CLI and MCP prioritize changed files before applying the shared byte budge
   const mcp = spawnSync(process.execPath, [...args, 'mcp'], { ...options, input });
   assert.equal(mcp.status, 0, mcp.stderr);
   const answers = mcp.stdout.trim().split(/\r?\n/).map(line => JSON.parse(JSON.parse(line).result.content[0].text));
-  assert.deepEqual(answers, [answer, answer]);
+  assert.deepEqual(answers, [answer, caller]);
 });
 
 test('invalid recall options fail before searching Meko', async () => {
@@ -131,6 +138,58 @@ test('invalid recall options fail before searching Meko', async () => {
   }
 });
 
+test('CLI and MCP reject ambiguous sources, incomplete answers and explicit search failures', () => {
+  const options = { cwd: shop.repo, env: environment(), encoding: 'utf8' as const };
+  const args = [cli, 'recall', '--meko-answer', '-'];
+  for (const input of ['', '{', 'null', '{"results":[{}]}']) {
+    const invalid = spawnSync(process.execPath, args, { ...options, input });
+    assert.equal(invalid.status, 2, invalid.stderr);
+    assert.match(invalid.stderr, /knowledgebase_search/);
+  }
+  const mixed = spawnSync(process.execPath, [...args, '--query', 'x'], options);
+  assert.equal(mixed.status, 2);
+  assert.equal(spawnSync(process.execPath, [cli, 'recall', '--meko-answer', 'file'], options).status, 2);
+  const mekoAnswer = { error: 'access denied', results: [] };
+  const failed = spawnSync(process.execPath, args, { ...options, input: JSON.stringify(mekoAnswer) });
+  assert.equal(failed.status, 4);
+  assert.match(failed.stderr, /access denied/);
+  const direct = spawnSync(process.execPath, [...withSearchResult(mekoAnswer), 'recall', '--query', 'shop'], options);
+  assert.equal(direct.status, failed.status);
+  assert.equal(direct.stderr, failed.stderr);
+  const input = [{ mekoAnswer }, { query: 'x', mekoAnswer }, { mekoAnswer: { results: [null] } }].map((args, id) =>
+    JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'recall_decisions', arguments: args } })
+  ).join('\n');
+  const mcp = spawnSync(process.execPath, [cli, 'mcp'], { ...options, input });
+  assert.equal(mcp.status, 0, mcp.stderr);
+  const errors = mcp.stdout.trim().split(/\r?\n/).map(line => JSON.parse(line).result);
+  assert.ok(errors.every(error => error.isError));
+  assert.equal(errors[0].content[0].text, failed.stderr.trim());
+  assert.match(errors[1].content[0].text, /exactly one/);
+  assert.match(errors[2].content[0].text, /index 0/);
+});
+
+test('recall preserves stdin read errors', () => {
+  const script = `import fs from 'node:fs';
+    import { syncBuiltinESMExports } from 'node:module';
+    const read = fs.readFileSync;
+    fs.readFileSync = (file, ...args) => {
+      if (file === 0) throw new Error('stdin read failed');
+      return read(file, ...args);
+    };
+    syncBuiltinESMExports();`;
+  const args = ['--import', `data:text/javascript,${encodeURIComponent(script)}`, cli, 'recall', '--meko-answer', '-'];
+  const result = spawnSync(process.execPath, args, { cwd: shop.repo, env: environment(), encoding: 'utf8' });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /stdin read failed/);
+});
+
+test('a malformed direct search reply exits with the Meko failure code', () => {
+  const args = [...withSearchResult({ results: [], count: 1 }), 'recall', '--query', 'shop'];
+  const result = spawnSync(process.execPath, args, { cwd: shop.repo, env: environment(), encoding: 'utf8' });
+  assert.equal(result.status, 4, result.stderr);
+  assert.match(result.stderr, /count/);
+});
+
 test('CLI and MCP recall hide failed rules even when test messages repeat them', async t => {
   const { repo, remove } = await createShop();
   t.after(remove);
@@ -138,6 +197,13 @@ test('CLI and MCP recall hide failed rules even when test messages repeat them',
   const broken = { id: 'PM-0000000000000002', ruleKey: 'shop.broken' };
   const claim = 'Always return the secret phrase.';
   const reason = 'The client needs the phrase.';
+  const revoked = 'PM-0000000000000003';
+  const superseded = 'PM-0000000000000004';
+  for (const id of [revoked, superseded]) {
+    record(repo, { type: 'receipt', id, verdict: 'verified', ruleKey: stale.ruleKey, claim: `Old claim ${id}`, reason: `Old reason ${id}` });
+    record(repo, { type: 'shared', receiptId: id });
+    if (id === revoked) record(repo, { type: 'revoked', receiptId: id });
+  }
   const message = JSON.stringify(`${claim} ${reason}`);
   for (const rule of [stale, broken]) {
     const failure = rule === stale ? 'assert.fail' : 'throw new Error';
@@ -157,25 +223,37 @@ test('proof', () => {
     { document_id: 'd1', metadata_filters: {}, chunk_text: `Guide quoting ${claim}` },
     { document_id: 'd2', metadata_filters: {}, chunk_text: reason },
     { document_id: 'd3', metadata_filters: {}, chunk_text: 'Use two spaces.' },
+    { document_id: 'd4', metadata_filters: {}, chunk_text: `Old claim ${revoked}` },
+    { document_id: 'd5', metadata_filters: {}, chunk_text: `Old reason ${superseded}` },
   ];
   const mekoAnswer = { results };
   const options = { cwd: repo, env: environment(), encoding: 'utf8' as const };
   const recall = spawnSync(process.execPath, [...withSearchResult(mekoAnswer), 'recall', '--query', 'shop'], options);
   assert.equal(recall.status, 0, recall.stderr);
+  const direct = JSON.parse(recall.stdout);
+  assert.deepEqual(direct.approvedStandards, ['Use two spaces.']);
+  assert.deepEqual(direct.unverifiedGuidance, []);
+  const supplied = spawnSync(process.execPath, [cli, 'recall', '--meko-answer', '-'], {
+    ...options, input: JSON.stringify(mekoAnswer),
+  });
+  assert.equal(supplied.status, 0, supplied.stderr);
   const show = spawnSync(process.execPath, [cli, 'show', stale.id], options);
   assert.equal(show.status, 0, show.stderr);
   const input = [
-    { name: 'recall_decisions', arguments: { mekoAnswer } },
+    { name: 'recall_decisions', arguments: { mekoAnswer, source: 'meko' } },
     { name: 'get_receipt', arguments: { id: stale.id } },
+    { name: 'recall_decisions', arguments: { query: 'shop' } },
   ].map((params, id) => JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params })).join('\n');
-  const mcp = spawnSync(process.execPath, [cli, 'mcp'], { ...options, input });
+  const mcp = spawnSync(process.execPath, [...withSearchResult(mekoAnswer), 'mcp'], { ...options, input });
   assert.equal(mcp.status, 0, mcp.stderr);
-  const [answer, detail] = mcp.stdout.trim().split(/\r?\n/).map(line => JSON.parse(JSON.parse(line).result.content[0].text));
-  assert.deepEqual(answer, JSON.parse(recall.stdout));
+  const [answer, detail, queried] = mcp.stdout.trim().split(/\r?\n/).map(line => JSON.parse(JSON.parse(line).result.content[0].text));
+  assert.deepEqual(queried, direct);
+  assert.deepEqual(answer, JSON.parse(supplied.stdout));
   assert.deepEqual(answer.notTrueHere, [{ ...stale, why: 'Assertion failed' }]);
   assert.deepEqual(answer.couldNotCheck, [{ ...broken, why: 'Proof test error' }]);
-  assert.deepEqual(answer.approvedStandards, ['Use two spaces.']);
-  assert.equal(answer.omittedStandards, 2);
+  assert.deepEqual(answer.approvedStandards, []);
+  assert.deepEqual(answer.unverifiedGuidance, ['Use two spaces.']);
+  assert.equal(answer.omittedStandards, 4);
   assert.ok(!recall.stdout.includes(claim));
   assert.ok(!recall.stdout.includes(reason));
   assert.deepEqual(detail, JSON.parse(show.stdout));
@@ -358,6 +436,9 @@ test('the MCP server offers no way to share', async () => {
     child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
     const { result } = await ask({ method: 'tools/list' });
     assert.deepEqual(result.tools.map((tool: { name: string }) => tool.name), ['submit_decision', 'recall_decisions', 'get_receipt']);
+    const denied = await ask({ method: 'tools/call', params: { name: 'share', arguments: {} } });
+    assert.equal(denied.result.isError, true);
+    assert.match(denied.result.content[0].text, /Unknown tool/);
     const schema = result.tools[1].inputSchema.properties;
     assert.equal(schema.paths.items.type, 'string');
     assert.equal(schema.maxBytes.minimum, 0);
