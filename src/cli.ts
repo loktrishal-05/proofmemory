@@ -42,6 +42,7 @@ const usage = `Usage: proofmemory <command>
   audit                           Check the receipt chain
   doctor                          Check Node, Git, the test limits and Meko
   doctor --rules [--ref REF]      Check verified and shared rules offline (default HEAD)
+  mcp-config                      Print stdio MCP configuration for this installation
   mcp                             Start the MCP server for agents
 
 Exit codes: 0 ok, 1 error, 2 bad input, 3 rejected, rule broken or patch survived, 4 Meko unavailable, 5 inconclusive`;
@@ -152,8 +153,18 @@ async function main() {
     console.log(usage);
     return values.help ? 0 : 2;
   }
+<<<<<<< ours
   const local = command === 'counter' || command === 'map' || command === 'handoff';
   if (local) {
+=======
+  if (command === 'mcp-config') {
+    const proofmemory = { command: process.execPath, args: [import.meta.filename, 'mcp'] };
+    print({ mcpServers: { proofmemory } });
+    return 0;
+  }
+  const offline = command === 'counter' || command === 'map';
+  if (offline) {
+>>>>>>> theirs
     delete process.env.GIT_INDEX_FILE;
     delete process.env.GIT_DIR;
     delete process.env.GIT_WORK_TREE;
