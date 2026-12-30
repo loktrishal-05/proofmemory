@@ -92,6 +92,8 @@ Run them as `node src/cli.ts <command>` inside a Git repository.
 | `recall --query TEXT [--ref REF] [--path FILE]... [--max-bytes N]` | Replays suggested shared tests at `HEAD` or `REF`. Repeat `--path` to rank matches first. Only direct searches return `approvedStandards`. |
 | `recall --meko-answer -` | Reads the whole `knowledgebase_search` JSON answer from stdin. The same replay options apply. Documents appear in `unverifiedGuidance`. |
 | `counter ID --patch FILE [--patch FILE...] [--ref REF]` | Tries patches independently at `HEAD` or `REF`. Exits 3 for any survivor, otherwise 5 for any unchecked patch, otherwise 0. |
+| `handoff create --file tasks.json [--base REF] [--query TEXT]` | Give each task a `goal` and lists of `paths`, `acceptanceCriteria` and `receiptIds`. Save the returned array with its base SHA and digests. An optional query searches once for the batch. |
+| `handoff check --file assignments.json --results workers.json --head REF [--head REF...] [--base REF]` | Keep the original assignments. Supply current heads in assignment order and an array of worker reports with `digest`, `candidateSha`, `citations` and `outstanding`. Both commands default to base `HEAD`. Inspect partial reviews before acknowledging a specific warning set with `--resolve TOKEN`. Try `node demo/handoff.ts`. |
 | `review --base HEAD^ --head HEAD` | Compares two commits using tests that passed on the base |
 | `review --staged` | Compares the staged snapshot with `HEAD`, ignoring unstaged edits |
 | `hook install` | Installs a pre-commit hook in Git's configured hooks directory. If a hook already exists, prints the line to add by hand and leaves the file alone. |
