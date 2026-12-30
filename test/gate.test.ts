@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { badChanges, commit, createShop, decide, goodChange } from '../demo/fixture.ts';
+import { admitEnvelopeUpgrade, badChanges, commit, createShop, decide, goodChange } from '../demo/fixture.ts';
 import { InvalidInput, submit } from '../src/gate.ts';
 import { git, readTap, runTests } from '../src/run.ts';
-import { audit, record } from '../src/store.ts';
+import { audit, receipts, record } from '../src/store.ts';
 
 let shop: Awaited<ReturnType<typeof createShop>>;
 
@@ -73,6 +73,23 @@ test('rate', () => assert.equal(rate, 1));
   };
   const receipt = await submit(shop.repo, await decide(shop.repo, shop.base, files));
   assert.equal(receipt.verdict, 'inconclusive', receipt.detail);
+});
+
+test('a verified proof for the missing message leaves the shared envelope rule unchanged', async t => {
+  const { repo, remove } = await createShop();
+  t.after(remove);
+  const { original, replacement } = await admitEnvelopeUpgrade(repo);
+  assert.equal(original.status, 'shared');
+  assert.equal(replacement.ruleKey, original.receipt.ruleKey);
+  assert.equal(replacement.verdict, 'verified', replacement.detail);
+  assert.match(String(replacement.evidence!.failure), /invoices\.js must return a string error\.message/);
+  assert.deepEqual(replacement.evidence!.replacement, {
+    old: { id: original.receipt.id, base: 'pass', changed: 'pass' },
+    new: { id: replacement.id, base: 'fail', changed: 'pass' },
+  });
+  const current = receipts(repo);
+  assert.deepEqual(current.get(original.receipt.id), original);
+  assert.equal(current.get(replacement.id)!.status, 'verified');
 });
 
 test('errors and skips in a previous verified proof do not block a replacement', async t => {
