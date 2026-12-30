@@ -62,27 +62,43 @@ async function callTool(repo: string, name: string, args: Json) {
   }
 }
 
-async function handle(repo: string, request: Json) {
-  switch (request.method) {
+function isObject(value: unknown): value is Json {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+async function handle(repo: string, { method, params = {} }: Json) {
+  const invalid = { error: { code: -32602, message: 'Invalid params' } };
+  if (!isObject(params)) {
+    return invalid;
+  }
+  switch (method) {
     case 'initialize':
-      return {
-        protocolVersion: request.params?.protocolVersion ?? '2025-06-18',
+      if (typeof params.protocolVersion !== 'string' || !params.protocolVersion) {
+        return invalid;
+      }
+      return { result: {
+        protocolVersion: '2025-06-18',
         capabilities: { tools: {} },
         serverInfo: { name: 'proofmemory', version: '0.1.0' },
-      };
+      } };
     case 'ping':
-      return {};
+      return { result: {} };
     case 'tools/list':
-      return { tools };
+      return { result: { tools } };
     case 'tools/call':
+      if (typeof params.name !== 'string' || !params.name ||
+          (params.arguments !== undefined && !isObject(params.arguments))) {
+        return invalid;
+      }
       try {
-        const result = await callTool(repo, request.params?.name, request.params?.arguments ?? {});
-        return { content: [{ type: 'text', text: result }] };
+        const text = await callTool(repo, params.name, params.arguments ?? {});
+        return { result: { content: [{ type: 'text', text }] } };
       } catch (error) {
-        return { isError: true, content: [{ type: 'text', text: (error as Error).message }] };
+        const text = (error as Error).message;
+        return { result: { isError: true, content: [{ type: 'text', text }] } };
       }
     default:
-      return undefined;
+      return { error: { code: -32601, message: 'Unknown method' } };
   }
 }
 
@@ -99,10 +115,13 @@ export async function serve(repo: string) {
       write({ id: null, error: { code: -32700, message: 'Invalid JSON' } });
       continue;
     }
-    if (request?.id === undefined || request.id === null) {
+    if (!isObject(request) || request.jsonrpc !== '2.0' || typeof request.method !== 'string'
+        || (request.id !== undefined && typeof request.id !== 'string' && !Number.isInteger(request.id))) {
+      write({ id: null, error: { code: -32600, message: 'Invalid request' } });
       continue;
     }
-    const result = await handle(repo, request);
-    write(result ? { id: request.id, result } : { id: request.id, error: { code: -32601, message: 'Unknown method' } });
+    if (request.id !== undefined) {
+      write({ id: request.id, ...await handle(repo, request) });
+    }
   }
 }
