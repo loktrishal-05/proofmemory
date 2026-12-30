@@ -6,6 +6,7 @@ import { basename, dirname, join, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { counter } from './counter.ts';
 import { InvalidInput, submit } from './gate.ts';
+import { codeMap } from './map.ts';
 import { serve } from './mcp.ts';
 import { Meko, MekoUnavailable } from './meko.ts';
 import { memoryText, PolicyError, recallDecisions, receiptDetails, recordShared, replay, review, revoke, share } from './memory.ts';
@@ -17,6 +18,7 @@ const usage = `Usage: proofmemory <command>
   submit --file decision.json     Test a decision and write a receipt
   list                            List receipts and their status
   show ID                         Print one receipt with its evidence and test
+  map FILE [--ref REF]            Map static imports, importers, tests and ledger receipts (default HEAD)
   counter ID --patch FILE [--patch FILE...] [--ref REF]
                                   Check which changes the saved test catches (default HEAD)
   share ID                        Preview the named receipt, proof and memory before sharing
@@ -120,14 +122,15 @@ async function main() {
     console.log(usage);
     return values.help ? 0 : 2;
   }
-  if (command === 'counter') {
+  const offline = command === 'counter' || command === 'map';
+  if (offline) {
     delete process.env.GIT_INDEX_FILE;
     delete process.env.GIT_DIR;
     delete process.env.GIT_WORK_TREE;
   }
   const repo = await repoRoot(process.cwd());
   // An unstaged .env must not select a different Git index or hooks directory.
-  if (command !== 'hook' && command !== 'counter' && !values.staged && !values.rules && existsSync(join(repo, '.env'))) {
+  if (command !== 'hook' && !offline && !values.staged && !values.rules && existsSync(join(repo, '.env'))) {
     process.loadEnvFile(join(repo, '.env'));
   }
   switch (command) {
@@ -152,6 +155,9 @@ async function main() {
     }
     case 'show':
       print(receiptDetails(repo, required(id, 'ID')));
+      return 0;
+    case 'map':
+      console.log(JSON.stringify(await codeMap(repo, required(id, 'FILE'), values.ref ?? 'HEAD')));
       return 0;
     case 'counter': {
       const patches = values.patch ?? [];
