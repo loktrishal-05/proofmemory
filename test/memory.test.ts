@@ -140,6 +140,13 @@ test('proof', () => ${body});
     assert.deepEqual(answer.omitted, [{ id: extra, why: 'over the limit' }]);
     assert.deepEqual(answer.unverifiedGuidance, ['First guide']);
     assert.equal(answer.omittedStandards, 1);
+
+    const brief = await recall(repo, { results }, 'HEAD', { brief: true, limit: 1, maxResponseBytes: 1200 });
+    assert.equal(brief.commit, base);
+    assert.deepEqual(brief.notTrueHere, answer.notTrueHere);
+    assert.deepEqual(brief.couldNotCheck, answer.couldNotCheck);
+    assert.deepEqual(brief.omitted, [{ id: extra, why: 'over the limit' }, { standard: 1, why: 'over the limit' }]);
+    assert.ok(Buffer.byteLength(JSON.stringify(brief)) <= 1200);
   });
 
   test('path matches come first before the limit, preserving search order within both groups', async t => {
@@ -201,6 +208,8 @@ test('proof', () => ${body});
       { standard: 1, why: 'over the byte budget' },
     ]);
     assert.doesNotMatch(JSON.stringify(answer), /é1|é2|guide/);
+    const brief = await recall(repo, { results }, base, { brief: true, maxBytes: 0, maxResponseBytes: 800 });
+    assert.deepEqual(brief, { ...answer, commit: base });
   });
 
   test('budgeted recall identifies excess standards without returning their text', async t => {

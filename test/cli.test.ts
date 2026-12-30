@@ -131,8 +131,62 @@ test('CLI and MCP prioritize changed files before applying the shared byte budge
   assert.deepEqual(answers, [answer, caller]);
 });
 
+test('MCP submission and brief recall expand by ID, with identical CLI and MCP response bytes', async t => {
+  const { repo, base, remove } = await createShop();
+  t.after(remove);
+  const decision = await decide(repo, base, goodChange, { claim: 'Return "é"\nwith 🧭 and \\.' });
+  const options = { cwd: repo, env: environment(), encoding: 'utf8' as const };
+  function call(name: string, args: object) {
+    const input = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } });
+    const mcp = spawnSync(process.execPath, [cli, 'mcp'], { ...options, input });
+    assert.equal(mcp.status, 0, mcp.stderr);
+    return JSON.parse(mcp.stdout).result;
+  }
+  const submitted = JSON.parse(call('submit_decision', decision).content[0].text);
+  const { id } = submitted;
+  assert.deepEqual(submitted, { id, verdict: 'verified', detail: '' });
+  const show = spawnSync(process.execPath, [cli, 'show', id], options);
+  assert.equal(show.status, 0, show.stderr);
+  const detail = JSON.parse(call('get_receipt', { id }).content[0].text);
+  assert.deepEqual(detail, JSON.parse(show.stdout));
+  assert.equal(detail.receipt.reason, decision.reason);
+  assert.equal(detail.receipt.agent, decision.agent);
+  assert.ok(detail.receipt.evidence.withChange.length);
+  assert.match(detail.receipt.tests[0].content, /readdirSync/);
+
+  record(repo, { type: 'shared', receiptId: id });
+  const head = await commit(repo, goodChange, 'Use coded errors');
+  const mekoAnswer = { results: [{ chunk_text: id }] };
+  const input = JSON.stringify(mekoAnswer);
+  const args = [cli, 'recall', '--meko-answer', '-', '--brief'];
+  const first = spawnSync(process.execPath, args, { ...options, input });
+  assert.equal(first.status, 0, first.stderr);
+  const answer = JSON.parse(first.stdout);
+  assert.equal(first.stdout, JSON.stringify(answer));
+  assert.equal(answer.commit, head);
+  const { ruleKey, claim, paths } = decision;
+  assert.deepEqual(answer.rules, [{ id, ruleKey, claim, paths }]);
+  const size = Buffer.byteLength(first.stdout);
+  for (const maxResponseBytes of [size, size - 1, 0]) {
+    const result = spawnSync(process.execPath, [...args, '--max-response-bytes', String(maxResponseBytes)], { ...options, input });
+    const mcp = call('recall_decisions', { mekoAnswer, brief: true, maxResponseBytes });
+    if (!maxResponseBytes) {
+      assert.equal(result.status, 2);
+      assert.equal(mcp.isError, true);
+      assert.equal(mcp.content[0].text, result.stderr.trim());
+      assert.match(result.stderr, /maxResponseBytes/);
+    } else {
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(mcp.content[0].text, result.stdout);
+      assert.ok(Buffer.byteLength(result.stdout) <= maxResponseBytes);
+      assert.equal(JSON.parse(result.stdout).rules.length, maxResponseBytes === size ? 1 : 0);
+    }
+  }
+});
+
 test('invalid recall options fail before searching Meko', async () => {
-  for (const flag of ['--max-bytes=-1', '--max-bytes=0.5', '--max-bytes=', '--path=../other']) {
+  for (const flag of ['--max-bytes=-1', '--max-bytes=0.5', '--max-bytes=', '--path=../other',
+    '--max-response-bytes=-1', '--max-response-bytes=0.5', '--max-response-bytes=9007199254740992']) {
     const result = await run('recall', '--query', 'shop', flag);
     assert.equal(result.code, 2, result.stderr);
   }
@@ -228,11 +282,15 @@ test('proof', () => {
   ];
   const mekoAnswer = { results };
   const options = { cwd: repo, env: environment(), encoding: 'utf8' as const };
-  const recall = spawnSync(process.execPath, [...withSearchResult(mekoAnswer), 'recall', '--query', 'shop'], options);
+  const directArgs = [...withSearchResult(mekoAnswer), 'recall', '--query', 'shop', '--brief', '--max-response-bytes', '1000'];
+  const recall = spawnSync(process.execPath, directArgs, options);
   assert.equal(recall.status, 0, recall.stderr);
   const direct = JSON.parse(recall.stdout);
   assert.deepEqual(direct.approvedStandards, ['Use two spaces.']);
   assert.deepEqual(direct.unverifiedGuidance, []);
+  assert.equal(direct.omitted.length, 4);
+  assert.ok(direct.omitted.every((item: { why: string }) => item.why === 'quotes a withheld rule'));
+  assert.ok(Buffer.byteLength(recall.stdout) <= 1000);
   const supplied = spawnSync(process.execPath, [cli, 'recall', '--meko-answer', '-'], {
     ...options, input: JSON.stringify(mekoAnswer),
   });
@@ -242,7 +300,7 @@ test('proof', () => {
   const input = [
     { name: 'recall_decisions', arguments: { mekoAnswer, source: 'meko' } },
     { name: 'get_receipt', arguments: { id: stale.id } },
-    { name: 'recall_decisions', arguments: { query: 'shop' } },
+    { name: 'recall_decisions', arguments: { query: 'shop', brief: true, maxResponseBytes: 1000 } },
   ].map((params, id) => JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params })).join('\n');
   const mcp = spawnSync(process.execPath, [...withSearchResult(mekoAnswer), 'mcp'], { ...options, input });
   assert.equal(mcp.status, 0, mcp.stderr);
@@ -442,11 +500,14 @@ test('the MCP server offers no way to share', async () => {
     const schema = result.tools[1].inputSchema.properties;
     assert.equal(schema.paths.items.type, 'string');
     assert.equal(schema.maxBytes.minimum, 0);
-    for (const args of [{ paths: 'x' }, { paths: [1] }, { maxBytes: '10' }, { maxBytes: -1 }]) {
+    assert.equal(schema.brief.type, 'boolean');
+    assert.equal(schema.maxResponseBytes.minimum, 0);
+    for (const args of [{ paths: 'x' }, { paths: [1] }, { maxBytes: '10' }, { maxBytes: -1 },
+      { brief: 'true' }, { maxResponseBytes: -1 }, { maxResponseBytes: 0.1 }, { maxResponseBytes: '10' }]) {
       const params = { name: 'recall_decisions', arguments: { query: 'x', ...args } };
       const invalid = await ask({ method: 'tools/call', params });
       assert.equal(invalid.result.isError, true);
-      assert.match(invalid.result.content[0].text, /paths|maxBytes/);
+      assert.match(invalid.result.content[0].text, /paths|maxBytes|brief|maxResponseBytes/);
     }
     const bad = await ask({ method: 'tools/call', params: { name: 'submit_decision', arguments: { claim: 'x' } } });
     assert.equal(bad.result.isError, true);
