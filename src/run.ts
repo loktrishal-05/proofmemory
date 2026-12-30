@@ -1,8 +1,9 @@
 // Runs Git and tests. Everything here takes argument lists, never a shell string.
 import { execFile } from 'node:child_process';
-import { copyFileSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
 const execute = promisify(execFile);
@@ -57,26 +58,43 @@ export async function stagedCommit(repo: string, base: string) {
 }
 
 // Git's worktree commands read each other's half-written files when they overlap, seen on Windows.
-// So they take turns. The tests inside the worktrees still run side by side.
-// ponytail: one queue per process. Two ProofMemory processes can still collide, and running again fixes it.
-let queue: Promise<unknown> = Promise.resolve();
-function worktree(repo: string, args: string[]) {
-  const next = queue.then(() => git(repo, ['worktree', ...args]));
-  queue = next.catch(() => undefined);
-  return next;
+// Linked checkouts share this directory. Hold the lock only for Git administration, never for tests.
+async function worktree(repo: string, lock: string, args: string[]) {
+  const deadline = Date.now() + 60_000;
+  while (true) {
+    try {
+      mkdirSync(lock);
+      break;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || Date.now() >= deadline) {
+        throw error;
+      }
+      await delay(25);
+    }
+  }
+  try {
+    return await git(repo, ['worktree', ...args]);
+  } finally {
+    rmdirSync(lock);
+  }
 }
 
 // Gives the callback a clean checkout, and always removes it. Never touches the developer's files.
 export async function withWorktree<T>(repo: string, commit: string, use: (dir: string) => Promise<T>) {
+  const common = await git(repo, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
+  const lock = join(common.trim(), 'proofmemory-worktree.lock');
   const parent = realpathSync.native(mkdtempSync(join(tmpdir(), 'proofmemory-')));
   const dir = join(parent, 'tree');
   try {
-    await worktree(repo, ['add', '--detach', '--quiet', dir, commit]);
-    return await use(dir);
+    await worktree(repo, lock, ['add', '--detach', '--quiet', dir, commit]);
+    try {
+      return await use(dir);
+    } finally {
+      await worktree(repo, lock, ['remove', '--force', dir]).catch(() => undefined);
+    }
   } finally {
-    await worktree(repo, ['remove', '--force', dir]).catch(() => undefined);
     rmSync(parent, { recursive: true, force: true, maxRetries: 5 });
-    await worktree(repo, ['prune']).catch(() => undefined);
+    await worktree(repo, lock, ['prune']).catch(() => undefined);
   }
 }
 
