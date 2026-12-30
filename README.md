@@ -77,6 +77,16 @@ node src/cli.ts counter PM-573ada7cc5c867e5 --patch showcase/counterexamples/rem
 
 A person should read the receipt and test before sharing. See [architecture](docs/architecture.md#two-ways-to-reach-meko) for both paths. Meko failures have no local search fallback.
 
+## Coding agents
+
+Install in Claude Code (2.1.275 or later):
+
+```text
+/plugin install proofmemory --marketplace loktrishal-05/proofmemory
+```
+
+Claude Code and Codex use the local `proofmemory@proofmemory-local` plugin and [one shared skill](skills/proofmemory/SKILL.md), including handoffs for restricted agents. For other clients, `node src/cli.ts mcp-config` prints stdio JSON with absolute paths and changes no settings. Start the server in the target Git repository. The fixtures test MCP `2025-06-18`.
+
 ## Commands
 
 Run them as `node src/cli.ts <command>` inside a Git repository.
