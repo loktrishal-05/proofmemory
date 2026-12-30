@@ -1,5 +1,6 @@
 // MCP server over stdio. Agents can submit, recall and read. Sharing is left out on purpose: a human does that.
 import { createInterface } from 'node:readline';
+import { serializeRecall } from './context.ts';
 import { decisionSchema, submit } from './gate.ts';
 import { recallDecisions, receiptDetails } from './memory.ts';
 
@@ -11,7 +12,7 @@ const tools = [
   {
     name: 'submit_decision',
     description: 'Test a team decision. It is verified only if its test fails without the patch and passes with it. '
-      + 'A verified decision still waits for a human to share it.',
+      + 'Returns id, verdict and detail. Use get_receipt for evidence. A human must share verified decisions.',
     inputSchema: decisionSchema,
   },
   {
@@ -33,6 +34,8 @@ const tools = [
           description: 'Prioritize rules that cover any of these files.',
         },
         maxBytes: { type: 'integer', minimum: 0, description: 'UTF-8 byte budget for claims, reasons and standards together.' },
+        brief: { type: 'boolean', description: 'Return compact rules. Use get_receipt for reasons, attribution and tests.' },
+        maxResponseBytes: { type: 'integer', minimum: 0, description: 'UTF-8 byte limit for the complete JSON response text.' },
         ref: text('Commit or branch. Default HEAD.'),
       },
     },
@@ -46,12 +49,14 @@ const tools = [
 
 async function callTool(repo: string, name: string, args: Json) {
   switch (name) {
-    case 'submit_decision':
-      return submit(repo, args);
+    case 'submit_decision': {
+      const { id, verdict, detail } = await submit(repo, args);
+      return JSON.stringify({ id, verdict, detail });
+    }
     case 'recall_decisions':
-      return recallDecisions(repo, args);
+      return serializeRecall(await recallDecisions(repo, args));
     case 'get_receipt':
-      return receiptDetails(repo, String(args.id));
+      return JSON.stringify(receiptDetails(repo, String(args.id)), null, 2);
     default:
       throw new Error(`Unknown tool: ${name}`);
   }
@@ -72,7 +77,7 @@ async function handle(repo: string, request: Json) {
     case 'tools/call':
       try {
         const result = await callTool(repo, request.params?.name, request.params?.arguments ?? {});
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return { content: [{ type: 'text', text: result }] };
       } catch (error) {
         return { isError: true, content: [{ type: 'text', text: (error as Error).message }] };
       }

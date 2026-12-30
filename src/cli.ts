@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
 import { parseArgs } from 'node:util';
+import { serializeRecall } from './context.ts';
 import { counter } from './counter.ts';
 import { InvalidInput, submit } from './gate.ts';
 import { codeMap } from './map.ts';
@@ -26,6 +27,7 @@ const usage = `Usage: proofmemory <command>
   share ID --yes --memory-id ID   Report a manual promotion without Meko confirmation
   standards FILE...               Upload style guides, decision records or API rules to Meko's knowledge base
   recall (--query TEXT | --meko-answer -) [--ref REF] [--path FILE]... [--max-bytes N]
+         [--brief] [--max-response-bytes N]
                                   Prefer a direct search. For OAuth, pipe the whole knowledgebase_search JSON
                                   answer to stdin. Its documents are unverified guidance.
   review --base REF --head REF    Re-run every proven rule against a branch
@@ -43,6 +45,16 @@ const verdictCodes = { verified: 0, rejected: 3, inconclusive: 5 };
 
 function print(value: unknown) {
   console.log(JSON.stringify(value, null, 2));
+}
+
+function byteBudget(name: string, value?: string) {
+  if (value === undefined) {
+    return;
+  }
+  if (!/^\d+$/.test(value)) {
+    throw new InvalidInput(`--${name} must be a non-negative integer`);
+  }
+  return Number(value);
 }
 
 function required(value: string | undefined, name: string) {
@@ -106,6 +118,8 @@ async function main() {
       'meko-answer': { type: 'string' },
       path: { type: 'string', multiple: true },
       'max-bytes': { type: 'string' },
+      brief: { type: 'boolean' },
+      'max-response-bytes': { type: 'string' },
       ref: { type: 'string' },
       rules: { type: 'boolean' },
       base: { type: 'string' },
@@ -195,10 +209,8 @@ async function main() {
       return 0;
     }
     case 'recall': {
-      const bytes = values['max-bytes'];
-      if (bytes !== undefined && !/^\d+$/.test(bytes)) {
-        throw new InvalidInput('--max-bytes must be a non-negative integer');
-      }
+      const maxBytes = byteBudget('max-bytes', values['max-bytes']);
+      const maxResponseBytes = byteBudget('max-response-bytes', values['max-response-bytes']);
       let mekoAnswer: unknown;
       if (values['meko-answer'] !== undefined) {
         if (values['meko-answer'] !== '-' || values.query !== undefined) {
@@ -211,10 +223,11 @@ async function main() {
           throw new InvalidInput('Expected the complete knowledgebase_search answer as JSON on stdin');
         }
       }
-      print(await recallDecisions(repo, {
+      const answer = await recallDecisions(repo, {
         query: values.query, mekoAnswer, ref: values.ref, paths: values.path,
-        maxBytes: bytes === undefined ? undefined : Number(bytes),
-      }));
+        brief: values.brief, maxBytes, maxResponseBytes,
+      });
+      process.stdout.write(serializeRecall(answer) + (answer.commit ? '' : '\n'));
       return 0;
     }
     case 'review': {

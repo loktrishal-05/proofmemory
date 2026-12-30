@@ -1,4 +1,5 @@
 // Sharing, recall and review. All three trust the ledger, and re-run a receipt's own test to see if it still holds.
+import { type ContextOptions, packRecall } from './context.ts';
 import { digest, InvalidInput, matchesPath, normalPath, replaySeeds, writeTests } from './gate.ts';
 import { checkMekoError, Meko, MekoUnavailable } from './meko.ts';
 import { mapLimit, resolveCommit, runTests, withWorktree } from './run.ts';
@@ -47,7 +48,10 @@ export async function replay(repo: string, ref: string, list: Receipt[]) {
   if (list.length === 0) {
     return new Map<string, Replay>();
   }
-  const commit = await resolveCommit(repo, ref);
+  return replayAt(repo, await resolveCommit(repo, ref), list);
+}
+
+async function replayAt(repo: string, commit: string, list: Receipt[]) {
   // Each receipt gets a clean checkout, so one receipt's test files cannot affect another's result.
   const runs = await mapLimit(list, receipt => withWorktree(repo, commit, dir => runProof(dir, receipt)));
   return new Map(list.map((receipt, index) => [receipt.id, runs[index]!]));
@@ -131,26 +135,32 @@ export async function share(repo: string, id: string, meko: Meko) {
   return savePromotion(repo, id, promoted.id, 'meko');
 }
 
-type RecallOptions = { paths?: string[]; maxBytes?: number; limit?: number };
+type RecallOptions = ContextOptions & { paths?: string[] };
 
-export function recallOptions(paths: string[] = [], maxBytes?: number): RecallOptions {
+export function recallOptions(paths: string[] = [], maxBytes?: number, brief = false, maxResponseBytes?: number): RecallOptions {
   if (!Array.isArray(paths) || paths.some(path => typeof path !== 'string' || !path.trim() || path.includes('\0'))) {
     throw new InvalidInput('paths must be a list of file paths');
   }
   if (maxBytes !== undefined && (!Number.isSafeInteger(maxBytes) || maxBytes < 0)) {
     throw new InvalidInput('maxBytes must be a non-negative integer');
   }
-  return { paths: paths.map(path => normalPath(path.replaceAll('\\', '/'))), maxBytes };
+  if (typeof brief !== 'boolean') {
+    throw new InvalidInput('brief must be a boolean');
+  }
+  if (maxResponseBytes !== undefined && (!Number.isSafeInteger(maxResponseBytes) || maxResponseBytes < 0)) {
+    throw new InvalidInput('maxResponseBytes must be a non-negative integer');
+  }
+  return { paths: paths.map(path => normalPath(path.replaceAll('\\', '/'))), maxBytes, brief, maxResponseBytes };
 }
 
-type RecallRequest = { query?: string; mekoAnswer?: unknown; ref?: string; paths?: string[]; maxBytes?: number };
+type RecallRequest = Omit<RecallOptions, 'limit'> & { query?: string; mekoAnswer?: unknown; ref?: string };
 
 export async function recallDecisions(repo: string, request: RecallRequest) {
   const { query, mekoAnswer, ref = 'HEAD', paths, maxBytes } = request;
   if (typeof ref !== 'string' || !ref.trim() || ref.includes('\0')) {
     throw new InvalidInput('ref must be non-empty text');
   }
-  const options = recallOptions(paths, maxBytes);
+  const options = recallOptions(paths, maxBytes, request.brief, request.maxResponseBytes);
   if ((mekoAnswer === undefined) === (query === undefined)) {
     throw new InvalidInput('Supply exactly one of query and mekoAnswer');
   }
@@ -174,7 +184,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 async function replayAnswer(repo: string, answer: unknown, ref: string, options: RecallOptions, source: 'meko' | 'caller') {
-  const { paths = [], maxBytes, limit = 5 } = options;
+  const { paths = [], brief, maxResponseBytes } = options;
   const InvalidAnswer = source === 'meko' ? MekoUnavailable : InvalidInput;
   if (!isObject(answer)) {
     throw new InvalidAnswer('Pass the whole knowledgebase_search answer as a JSON object with a results list');
@@ -221,7 +231,8 @@ async function replayAnswer(repo: string, answer: unknown, ref: string, options:
     }
   }
   const suggested = [...ids].map(id => known.get(id)!.receipt);
-  const runs = await replay(repo, ref, suggested);
+  const commit = brief || maxResponseBytes !== undefined ? await resolveCommit(repo, ref) : undefined;
+  const runs = commit ? await replayAt(repo, commit, suggested) : await replay(repo, ref, suggested);
   // Tests take time. Someone may have revoked or replaced a rule meanwhile.
   const current = receipts(repo);
   const passing = [];
@@ -246,60 +257,23 @@ async function replayAnswer(repo: string, answer: unknown, ref: string, options:
   }
 
   const eligible = passing.filter(({ id }) => current.get(id)?.status === 'shared');
-  const omitted = [];
   if (paths.length) {
     const matches = (receipt: Receipt) => paths.some(path => matchesPath(receipt.paths, path));
     eligible.sort((a, b) => Number(matches(b)) - Number(matches(a)));
   }
 
-  let remaining = maxBytes ?? Infinity;
-  function reserve(count: number, bytes: number) {
-    if (count >= limit) {
-      return 'over the limit';
-    }
-    if (bytes > remaining) {
-      return 'over the byte budget';
-    }
-    remaining -= bytes;
-  }
-
-  const rules = [];
-  for (const receipt of eligible) {
-    const bytes = Buffer.byteLength(receipt.claim ?? '') + Buffer.byteLength(receipt.reason ?? '');
-    const why = reserve(rules.length, bytes);
-    if (why) {
-      omitted.push({ id: receipt.id, why });
-    } else {
-      rules.push({ ...describe(receipt), confirmedBy: current.get(receipt.id)!.confirmedBy });
-    }
-  }
+  const rules = eligible.map(receipt => ({ ...describe(receipt), confirmedBy: current.get(receipt.id)!.confirmedBy }));
   const withheld = [...inactive, ...suggested.filter(receipt => !eligible.includes(receipt))];
-  const excerpts = [];
-  for (const [standard, text] of standards.entries()) {
-    const quotes = withheld.some(({ claim, reason }) =>
-      (claim && text.includes(claim)) || (reason && text.includes(reason))
-    );
-    const why = quotes ? 'quotes a withheld rule' : reserve(excerpts.length, Buffer.byteLength(text));
-    if (!why) {
-      excerpts.push(text);
-    } else if (maxBytes !== undefined) {
-      omitted.push({ standard, why });
-    }
-  }
-  return {
+  return packRecall({
     ref,
+    commit,
     source,
-    rules,
     notTrueHere,
     couldNotCheck,
     missingReceiptIds: [...missing],
     nextSteps: missing.size ? ['Synchronise the trusted ledger for this project and retry recall.'] : [],
-    omitted,
-    approvedStandards: source === 'meko' ? excerpts : [],
-    unverifiedGuidance: source === 'caller' ? excerpts : [],
-    omittedStandards: standards.length - excerpts.length,
     ignoredWithoutReceipt: ignored,
-  };
+  }, rules, standards, withheld, options);
 }
 
 function missingCases(before: string[], after: string[]) {
