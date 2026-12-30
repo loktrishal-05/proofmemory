@@ -85,6 +85,7 @@ Run them as `node src/cli.ts <command>` inside a Git repository.
 | --- | --- |
 | `submit --file decision.json` | Tests a decision and writes a receipt |
 | `list`, `show ID` | Lists receipts, or prints one with its evidence and test |
+| `map FILE [--ref REF]` | Maps static relative imports, importers and tests at a commit (default `HEAD`) plus current ledger statuses without replay. Misses dynamic imports, computed paths and aliases. |
 | `share ID --yes` | Publishes a verified decision to Meko. Without `--yes` it previews the receipt, test and memory text |
 | `share ID --yes --memory-id ID` | Records a manual promotion as `reported`. Only `confirmedBy: "meko"` indicates a checked promotion. |
 | `standards FILE...` | Uploads style guides, decision records or API rules to Meko. Requires an API key. |
