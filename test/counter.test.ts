@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
 import { commit, createShop } from '../demo/fixture.ts';
+import { proofUpgrade } from '../demo/proof-upgrade.ts';
 import { git } from '../src/run.ts';
 import { ledgerPath, record } from '../src/store.ts';
 
@@ -85,6 +86,22 @@ test('counter uses the saved test and recorded seeds, with a clean checkout per 
 test('counter exits zero only when every patch is caught', () => {
   const report = run(0, ['bad', 'bad']);
   assert.deepEqual(report.results.map(result => result.outcome), ['caught', 'caught']);
+});
+
+test('the upgraded envelope proof catches both invoice mutations', async () => {
+  const { original, replacement, mutations } = await proofUpgrade();
+  assert.equal(mutations, 2);
+  assert.equal(original.id, 'PM-573ada7cc5c867e5');
+  assert.equal(original.caught, 1);
+  assert.equal(replacement.caught, 2);
+  assert.deepEqual(original.results.map(({ patch, outcome }) => [patch, outcome]), [
+    ['remove-code.patch', 'caught'],
+    ['remove-message.patch', 'survived'],
+  ]);
+  assert.deepEqual(replacement.results.map(({ patch, outcome }) => [patch, outcome]), [
+    ['remove-code.patch', 'caught'],
+    ['remove-message.patch', 'caught'],
+  ]);
 });
 
 test('counter leaves every patch unchecked when the unpatched proof fails at the requested ref', () => {
