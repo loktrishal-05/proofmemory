@@ -1,9 +1,7 @@
 // MCP server over stdio. Agents can submit, recall and read. Sharing is left out on purpose: a human does that.
 import { createInterface } from 'node:readline';
 import { decisionSchema, submit } from './gate.ts';
-import { recall, recallOptions } from './memory.ts';
-import { Meko } from './meko.ts';
-import { receipts } from './store.ts';
+import { recallDecisions, receiptDetails } from './memory.ts';
 
 type Json = Record<string, any>;
 
@@ -20,7 +18,9 @@ const tools = [
     name: 'recall_decisions',
     description: 'Get proven team rules before you design, edit or review code. Each rule is re-tested at the commit you name. '
       + 'First pass query: ProofMemory searches Meko itself, so unchecked memories never reach you. This needs an API key. '
-      + 'Without one, call Meko knowledgebase_search and pass its whole answer as mekoAnswer. Cite the receipt id of any rule you follow.',
+      + 'Without one, call Meko knowledgebase_search and pass its whole answer as mekoAnswer alone. '
+      + 'Its documents are unverifiedGuidance. Only direct searches can return approvedStandards. '
+      + 'Synchronise the trusted ledger for missingReceiptIds. Cite the receipt id of any rule you follow.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -48,27 +48,10 @@ async function callTool(repo: string, name: string, args: Json) {
   switch (name) {
     case 'submit_decision':
       return submit(repo, args);
-    case 'recall_decisions': {
-      if (args.ref !== undefined && typeof args.ref !== 'string') {
-        throw new Error('ref must be text');
-      }
-      const options = recallOptions(args.paths, args.maxBytes);
-      let answer = args.mekoAnswer;
-      if (answer === undefined) {
-        if (typeof args.query !== 'string' || !args.query.trim()) {
-          throw new Error('mekoAnswer or query is required');
-        }
-        answer = await Meko.fromEnvironment().search(args.query, 20);
-      }
-      return recall(repo, answer, args.ref ?? 'HEAD', options);
-    }
-    case 'get_receipt': {
-      const found = receipts(repo).get(String(args.id));
-      if (!found) {
-        throw new Error('No such receipt');
-      }
-      return { status: found.status, receipt: found.receipt };
-    }
+    case 'recall_decisions':
+      return recallDecisions(repo, args);
+    case 'get_receipt':
+      return receiptDetails(repo, String(args.id));
     default:
       throw new Error(`Unknown tool: ${name}`);
   }

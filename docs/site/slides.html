@@ -100,7 +100,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem 1.2rem;margin:.8rem 0 0
 <section><h1>What the test misses</h1><p>PM-573ada7cc5c867e5 checks for a string error.code on a missing ID. It never checks error.message.</p>
 <p><code>counter</code> reports <strong>caught</strong> for removing the code and <strong>survived</strong> for removing the message. Both test suites caught the missing message in case O2.</p>
 <p>For a replacement, the receipt compares old and new tests on base and patched code.</p></section>
-<section><h1>Where trust matters</h1><p>A caller can forge an approved standard by passing a fabricated document in mekoAnswer. Fabricated test output with matching exit codes can earn a verified receipt.</p><p>The API-key path was tested only against a stand-in server. Sessions 3 and 4 used agent sign-in.</p>
+<section><h1>Where trust matters</h1><p>Documents supplied in mekoAnswer appear only as unverified guidance. Fabricated test output with matching exit codes can earn a verified receipt.</p><p>The API-key path was tested only against a stand-in server. Sessions 3 and 4 used agent sign-in.</p>
 <p><a href="https://github.com/loktrishal-05/proofmemory/blob/main/test/adversarial.test.ts">Attack tests</a> · <a href="https://github.com/loktrishal-05/proofmemory/blob/main/docs/threat-model.md">Threat model</a></p></section>
 <section><h1>Try ProofMemory offline</h1><p>Run <code>npm run demo</code> in a clone to see the gate, branch review and receipt audit in a temporary repository.</p><p>Audit checks hashes, receipt history, recomputable IDs and recorded outcomes.</p><p>github.com/loktrishal-05/proofmemory</p></section>
 </main><script>

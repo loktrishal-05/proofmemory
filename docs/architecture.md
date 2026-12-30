@@ -73,16 +73,16 @@ Agents on the same account can see each other’s private memories. [AGENTS.md](
 
 ## Two ways to reach Meko
 
-[AGENTS.md](../AGENTS.md) asks agents to call `recall_decisions` with `query` first. The tool accepts either input. If given both, it uses `mekoAnswer`.
+[AGENTS.md](../AGENTS.md) asks agents to call `recall_decisions` with `query` first. Supply exactly one of `query` and `mekoAnswer`.
 
 1. **API key and datapack ID in the environment or `.env`.** With `query` alone, ProofMemory searches Meko and filters the answer before the agent sees it. No raw memories reach the agent through this call. `share ID --yes`, `standards`, `doctor` and `recall --query` also call Meko directly. We tested this path only against a stand-in server.
-2. **Agent sign-in (OAuth).** If recall reports missing credentials, the agent calls `knowledgebase_search`. It reads Meko's raw answer first and passes the whole answer as `mekoAnswer` to `recall_decisions`. ProofMemory needs no stored key for this path.
+2. **Agent sign-in (OAuth).** If recall reports missing credentials, the agent calls `knowledgebase_search`. It reads Meko's raw answer first and passes the whole answer as `mekoAnswer` to `recall_decisions`. The CLI accepts the same JSON on stdin with `recall --meko-answer -`. Only direct searches return `approvedStandards`. Caller-supplied documents appear in `unverifiedGuidance`.
 
-The MCP server offers no share tool. With agent sign-in, recording a promotion with `--memory-id` takes the supplied ID on trust.
+The MCP server offers no share tool. Manual promotions with `--memory-id` and legacy reports appear as `reported`. Only `confirmedBy: "meko"` indicates a checked promotion.
 
 Recall tests each distinct suggested shared receipt at the requested commit (default `HEAD`) and rechecks its shared status after replay. Failed assertions go in `notTrueHere`. Missing imports, timeouts and skipped cases go in `couldNotCheck`. Report `why` and treat those rules as unknown. Both lists contain only `id`, `ruleKey` and `why` in MCP and CLI recall. Fixed explanations keep test messages from repeating claims or reasons. Use `get_receipt` or `show ID` for the full receipt.
 
-Repeat `--path FILE` (MCP `paths`) to move matching rules first, preserving search order within each group. Exact files, enclosing directories and `.` match. Recall takes up to five rules then five standards. The optional `--max-bytes N` budget (MCP `maxBytes`) counts UTF-8 bytes in claims, reasons and standard excerpts together, skipping whole items that do not fit. `omitted` gives receipt IDs and reasons. With a budget it also lists skipped standards by zero-based excerpt index and reason. `omittedStandards` always counts omitted excerpts. Recall also withholds excerpts quoting the exact claim or reason of a suggested rule that failed, could not run or lost shared status.
+Repeat `--path FILE` (MCP `paths`) to move matching rules first, preserving search order within each group. Exact files, enclosing directories and `.` match. Recall takes up to five rules then five document excerpts. The optional `--max-bytes N` budget (MCP `maxBytes`) counts UTF-8 bytes in claims, reasons and standard excerpts together, skipping whole items that do not fit. `omitted` gives receipt IDs and reasons. With a budget it also lists skipped standards by zero-based excerpt index and reason. `omittedStandards` always counts omitted excerpts. Recall also withholds excerpts quoting the exact claim or reason of a suggested rule that failed, could not run or lost shared status.
 
 ## Commit guard and rule repair
 
@@ -108,7 +108,7 @@ Try the [invoice patches](../showcase/counterexamples/) in the [README](../READM
 
 Receipt `PM-573ada7cc5c867e5` claims shop errors carry both `code` and `message`. Its test checks only that `error.code` is a string for a missing ID. It never checks `error.message`. Both test suites caught that omission in [shop case O2](../evaluation/results.md). Review missed it. Across six regressions, branch tests caught two, protected CI five and review three. Review caught nothing protected CI missed.
 
-[Adversarial tests](../test/adversarial.test.ts) show two attacks that succeed. A forged document in `mekoAnswer` appears in `approvedStandards`. Fabricated TAP output with matching exit codes can earn a verified receipt without an assertion. The runner leaves network access open. The hash chain can reveal edits, but removing whole records from the end or rebuilding the chain can go undetected.
+[Adversarial tests](../test/adversarial.test.ts) show that documents in `mekoAnswer` can only appear in `unverifiedGuidance`. Fabricated TAP output with matching exit codes can earn a verified receipt without an assertion. The runner leaves network access open. The hash chain can reveal edits, but removing whole records from the end or rebuilding the chain can go undetected.
 
 ## Files
 

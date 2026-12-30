@@ -65,7 +65,7 @@ Round 2 is incomplete. Only 20 of 48 planned runs finished, all Claude. We draw 
 
 ## Limits
 
-[Adversarial tests](https://github.com/loktrishal-05/proofmemory/blob/main/test/adversarial.test.ts) show two attacks that succeed. A forged document in `mekoAnswer` appears in `approvedStandards`. Fabricated TAP output with matching exit codes can earn a verified receipt without an assertion. The runner supports `node:test` and leaves network access open. See the [threat model](https://github.com/loktrishal-05/proofmemory/blob/main/docs/threat-model.md).
+[Adversarial tests](https://github.com/loktrishal-05/proofmemory/blob/main/test/adversarial.test.ts) show that documents in `mekoAnswer` can only appear in `unverifiedGuidance`. Fabricated TAP output with matching exit codes can earn a verified receipt without an assertion. The runner supports `node:test` and leaves network access open. See the [threat model](https://github.com/loktrishal-05/proofmemory/blob/main/docs/threat-model.md).
 
 ## Try it offline
 

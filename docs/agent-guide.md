@@ -26,7 +26,7 @@ Removing `error.message` from invoices survived. Removing `error.code` was caugh
    - With an API key and datapack ID, a query alone keeps raw memories out of the reply. We tested this path only against a stand-in server. Without a key, call `knowledgebase_search`. You see the raw answer first. Pass it in full as `mekoAnswer` to `recall_decisions`.
    - Only failed assertions appear in `notTrueHere`. Treat `couldNotCheck` as unknown and report `why`. Both lists give only `id`, `ruleKey` and a fixed explanation in `why` through MCP and the CLI. Use `get_receipt` or `show ID` for full details.
    - Optionally pass `paths: ["showcase/src/api/orders.js"]` and `maxBytes: 2048`. The CLI equivalent is `recall --query orders --path showcase/src/api/orders.js --max-bytes 2048`. Repeat `--path` for more files. Matching rules come first, otherwise search order holds.
-   - Recall returns up to five rules then five standards. The optional budget counts UTF-8 bytes of claims, reasons and standards. Check `omitted` for receipt IDs and reasons, plus skipped standard indexes and reasons when budgeting. `omittedStandards` gives the total.
+   - Recall returns up to five rules then five document excerpts. The optional budget counts UTF-8 bytes of claims, reasons and standards. Check `omitted` for receipt IDs and reasons, plus skipped standard indexes and reasons when budgeting. `omittedStandards` gives the total.
 2. Create `showcase/src/api/<name>.js`. It exports one function named `handler`.
 3. Trim a text id before checking it. Return the 400 error object when it is missing, and `{ status: 200, body: { id } }` when it is valid.
 4. Create `showcase/test/<name>.test.js` with `node:test`.
@@ -38,7 +38,7 @@ Keep only endpoint files in `showcase/src/api/`.
 ## How do I run the ProofMemory review on my branch before merging?
 
 - Run `node src/cli.ts audit` offline to check receipt IDs, evidence and event order. Investigate a reported line against trusted Git history. Audit never reruns proofs.
-- Treat unexpected standards in an agent-supplied answer as unverified until you check the original file. A test can also fabricate TAP output. See the [threat model](threat-model.md).
+- Only direct searches can return `approvedStandards`. Check the original file before relying on caller-supplied `unverifiedGuidance`. A test can also fabricate TAP output. See the [threat model](threat-model.md).
 - Before committing, run `node src/cli.ts review --staged`. It compares `HEAD` with the staged snapshot and ignores unstaged edits.
 - To run that check before each commit, use `node src/cli.ts hook install`. It leaves an existing hook alone and prints the line to add. The hook blocks a commit on any nonzero exit. `git commit --no-verify` skips it.
 - After committing, run `node src/cli.ts review --base main --head <branch>`. Replace `<branch>` with your branch name.

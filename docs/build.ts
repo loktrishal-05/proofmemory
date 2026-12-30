@@ -297,7 +297,7 @@ footer{padding-block:2rem 4rem;color:var(--soft)}
 `;
 
 const firstShares = 'Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026.';
-const attacks = 'A caller can forge an approved standard by passing a fabricated document in mekoAnswer. Fabricated test output with matching exit codes can earn a verified receipt.';
+const attacks = 'Documents supplied in mekoAnswer appear only as unverified guidance. Fabricated test output with matching exit codes can earn a verified receipt.';
 const keyLimit = 'The API-key path was tested only against a stand-in server. Sessions 3 and 4 used agent sign-in.';
 const gap = 'PM-573ada7cc5c867e5 checks for a string error.code on a missing ID. It never checks error.message.';
 const limits = [

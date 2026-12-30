@@ -22,6 +22,14 @@ export class MekoUnavailable extends Error {}
 
 type Json = Record<string, any>;
 
+export function checkMekoError(name: string, value: Json, isError = false, text = '') {
+  if (isError || value?.isError || value?.error || value?.success === false || value?.ok === false
+      || value?.status === 'error' || value?.status === 'failed') {
+    const detail = value?.detail ?? value?.error?.message ?? value?.error ?? value?.message ?? value?.content?.[0]?.text ?? text;
+    throw new MekoUnavailable(`${name} failed: ${String(detail || 'Meko reported an error').slice(0, 300)}`);
+  }
+}
+
 // Meko may reword a memory. It must still name its receipt, or recall could not find it.
 function matchesMemory(row: Json, text: string, receiptId: string, receiptHash: string) {
   if (!row?.id) {
@@ -60,8 +68,8 @@ export class Meko {
   }
 
   static fromEnvironment() {
-    const key = process.env.MEKO_API_KEY;
-    const datapack = process.env.MEKO_DATAPACK_ID;
+    const key = process.env.MEKO_API_KEY?.trim();
+    const datapack = process.env.MEKO_DATAPACK_ID?.trim();
     if (!key || !datapack) {
       throw new MekoUnavailable('Set MEKO_API_KEY and MEKO_DATAPACK_ID in the environment or .env');
     }
@@ -145,9 +153,7 @@ export class Meko {
         value = { text };
       }
     }
-    if (result.isError || value?.error) {
-      throw new MekoUnavailable(`${name} failed: ${String(value?.detail ?? value?.error ?? text).slice(0, 300)}`);
-    }
+    checkMekoError(name, value, result.isError, text);
     return value;
   }
 
