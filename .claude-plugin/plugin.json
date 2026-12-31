@@ -3,6 +3,16 @@
   "version": "0.1.0",
   "description": "Check team decisions against the current Git repository and inspect their proof tests.",
   "author": { "name": "Loktrishal k" },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "brief", "show", "--max-bytes", "8000"] }
+        ]
+      }
+    ]
+  },
   "mcpServers": {
     "proofmemory": {
       "command": "node",
