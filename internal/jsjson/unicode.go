@@ -2,6 +2,7 @@ package jsjson
 
 import (
 	"strings"
+	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
 )
@@ -35,6 +36,32 @@ func Length(s string) int {
 		s = s[n:]
 	}
 	return units
+}
+
+// TrimSpace follows JavaScript String.prototype.trim.
+func TrimSpace(s string) string {
+	return strings.TrimFunc(s, func(r rune) bool {
+		return r == '\ufeff' || (unicode.IsSpace(r) && r != '\u0085')
+	})
+}
+
+// UTF8 encodes a JavaScript string as Node does for files and hashes.
+func UTF8(s string) string {
+	if utf8.ValidString(s) {
+		return s
+	}
+	var out strings.Builder
+	for len(s) > 0 {
+		r, n := DecodeRune(s)
+		out.WriteRune(r)
+		s = s[n:]
+	}
+	return out.String()
+}
+
+// Compare compares strings in JavaScript's default UTF-16 sort order.
+func Compare(a, b string) int {
+	return compareUTF16(a, b)
 }
 
 func Prefix(s string, units int) string {
