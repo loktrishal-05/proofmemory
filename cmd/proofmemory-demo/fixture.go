@@ -15,6 +15,7 @@ import (
 	"github.com/loktrishal-05/proofmemory/internal/gate"
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
 	"github.com/loktrishal-05/proofmemory/internal/run"
+	"github.com/loktrishal-05/proofmemory/internal/safepath"
 	"github.com/loktrishal-05/proofmemory/internal/store"
 )
 
@@ -143,7 +144,10 @@ func sortedKeys(f files) []string {
 func writeFiles(repo string, f files) error {
 	for _, rel := range sortedKeys(f) {
 		content := f[rel]
-		target := filepath.Join(repo, filepath.FromSlash(rel))
+		target, err := safepath.SafePath(repo, rel)
+		if err != nil {
+			return err
+		}
 		if content == nil {
 			if err := os.Remove(target); err != nil {
 				return err
@@ -179,6 +183,12 @@ func commit(repo string, f files, message string) (string, error) {
 }
 
 func createShop() (repo, base string, remove func(), err error) {
+	// All demo Git commands must stay in the disposable shop, even from a hook.
+	for _, name := range []string{"GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY"} {
+		if err := os.Unsetenv(name); err != nil {
+			return "", "", nil, err
+		}
+	}
 	dir, err := os.MkdirTemp("", "proofmemory-shop-")
 	if err != nil {
 		return "", "", nil, err
@@ -265,26 +275,12 @@ func removeMessagePath(root string) string {
 	return filepath.Join(root, "showcase", "counterexamples", "remove-message.patch")
 }
 
-func isDemoRoot(dir string) bool {
-	required := []string{
-		store.LedgerPath(dir),
-		filepath.Join(dir, filepath.FromSlash(invoiceRel)),
-		removeCodePath(dir),
-		removeMessagePath(dir),
-	}
-	for _, path := range required {
-		info, err := os.Stat(path)
-		if err != nil || info.IsDir() {
-			return false
-		}
-	}
-	return true
-}
-
 func findDemoRootFrom(start string) string {
 	dir := start
 	for {
-		if isDemoRoot(dir) {
+		// Anchor at the nearest project even if a required input is missing.
+		// Opening that input must fail here, not select an ancestor's output.
+		if _, err := os.Lstat(filepath.Join(dir, ".proofmemory")); !os.IsNotExist(err) {
 			return dir
 		}
 		parent := filepath.Dir(dir)
@@ -310,7 +306,7 @@ func repoRoot() (string, error) {
 }
 
 func admitEnvelopeUpgrade(root, repo string) (original *store.State, replacement *jsjson.Object, healthy string, err error) {
-	if err := os.MkdirAll(filepath.Join(repo, ".proofmemory"), 0o755); err != nil {
+	if err := os.Mkdir(filepath.Join(repo, ".proofmemory"), 0o755); err != nil {
 		return nil, nil, "", err
 	}
 	ledgerData, err := os.ReadFile(store.LedgerPath(root))
