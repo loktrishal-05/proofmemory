@@ -623,12 +623,7 @@ func TestExtraGateCounterParity(t *testing.T) {
 		})
 		v1 := submit(t, makeDecision("shared.rule", p1, false), "verified", "")
 		event := jsjson.New("type", "shared", "receiptId", v1.Get("id"), "memoryId", "m1", "confirmedBy", "reported", "at", v1.String("at"))
-		_, err := store.Record(repo, event, nil)
-		check(t, err)
-		data, err := os.ReadFile(store.LedgerPath(repo))
-		check(t, err)
-		check(t, os.MkdirAll(filepath.Dir(store.LedgerPath(tsRepo)), 0777))
-		check(t, os.WriteFile(store.LedgerPath(tsRepo), data, 0600))
+		s3RecordBoth(t, repo, tsRepo, event)
 		p2 := makePatch(t, repo, base, map[string]string{
 			"src/value.mjs": "export const value = 4;\n",
 			proofPath:       testHeader + valueImport + "test('v2', () => assert.equal(value, 4));\n",

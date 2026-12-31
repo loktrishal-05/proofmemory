@@ -129,9 +129,11 @@ func s3CopyLedger(t *testing.T, fromRepo, toRepo string) {
 
 func s3RecordBoth(t *testing.T, goRepo, tsRepo string, entry *jsjson.Object) {
 	t.Helper()
-	_, err := store.Record(goRepo, entry, nil)
+	got, err := store.Record(goRepo, entry, nil)
 	check(t, err)
-	s3CopyLedger(t, goRepo, tsRepo)
+	want := tsGate(t, "record", tsRepo, "entry", entry)
+	compareJSON(t, got, want.Get("result"))
+	s3CompareFiles(t, store.LedgerPath(goRepo), store.LedgerPath(tsRepo))
 }
 
 func s3StripElapsed(t *testing.T, report *jsjson.Object) *jsjson.Object {
@@ -719,6 +721,10 @@ func TestContextPackParity(t *testing.T) {
 	mekoDiag.Source = "meko"
 	mekoDiag.Commit = ""
 	runCase(t, mekoDiag, []contextfit.Rule{rule}, []string{"standard"}, contextfit.Options{})
+	nulls := rule
+	nulls.Reason = nil
+	nulls.Paths = nil
+	runCase(t, diagnostics, []contextfit.Rule{nulls}, nil, contextfit.Options{})
 }
 
 type s3PromoteSpoof struct {
