@@ -238,15 +238,41 @@ func Audit(repo string, found History) (Result, error) {
 }
 
 func Receipts(repo string) (History, error) {
-	records, err := readRecords(repo)
+	found, _, err := readHistory(repo)
+	return found, err
+}
+
+// ReceiptsOrdered preserves first insertion order, including when an
+// inconclusive receipt is retried and replaced by a new record.
+func ReceiptsOrdered(repo string) ([]*State, error) {
+	found, order, err := readHistory(repo)
 	if err != nil {
 		return nil, err
 	}
-	found := History{}
-	for _, v := range records {
-		found.apply(v.(*jsjson.Object))
+	states := make([]*State, len(order))
+	for i, id := range order {
+		states[i] = found[id]
 	}
-	return found, nil
+	return states, nil
+}
+
+func readHistory(repo string) (History, []string, error) {
+	records, err := readRecords(repo)
+	if err != nil {
+		return nil, nil, err
+	}
+	found := History{}
+	var order []string
+	for _, v := range records {
+		entry := v.(*jsjson.Object)
+		id := entry.String("id")
+		prior := found[id]
+		found.apply(entry)
+		if prior == nil && found[id] != nil {
+			order = append(order, id)
+		}
+	}
+	return found, order, nil
 }
 
 func FindReceipt(repo, id string) (*jsjson.Object, error) {
