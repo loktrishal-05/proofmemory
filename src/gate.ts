@@ -50,7 +50,7 @@ export function digest(text: string | Buffer) {
   return createHash('sha256').update(text).digest('hex');
 }
 
-function requireText(value: unknown, name: string, limit: number) {
+export function requireText(value: unknown, name: string, limit: number): asserts value is string {
   if (typeof value !== 'string' || !value.trim() || value.includes('\0') || value.length > limit) {
     throw new InvalidInput(`${name} must be text of 1 to ${limit} characters`);
   }

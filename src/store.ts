@@ -1,7 +1,7 @@
 // The receipt ledger: append-only and hash-chained, kept in the project at .proofmemory/ledger.jsonl.
 import { hash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { appendLine, canonicalJson, InvalidLedgerJson, loadLines, verifyChain } from './vendor/ledger.ts';
 import type { LedgerRecord } from './vendor/ledger.ts';
 
@@ -146,19 +146,25 @@ function lock(path: string) {
   }
 }
 
-export function record(repo: string, entry: object, shouldAppend?: () => boolean) {
-  const path = ledgerPath(repo);
-  mkdirSync(join(repo, '.proofmemory'), { recursive: true });
+export function withFileLock<T>(path: string, write: () => T) {
+  mkdirSync(dirname(path), { recursive: true });
   lock(`${path}.lock`);
   try {
+    return write();
+  } finally {
+    rmSync(`${path}.lock`, { force: true });
+  }
+}
+
+export function record(repo: string, entry: object, shouldAppend?: () => boolean) {
+  const path = ledgerPath(repo);
+  return withFileLock(path, () => {
     readRecords(repo);
     if (shouldAppend && !shouldAppend()) {
       return;
     }
     return appendLine(path, entry);
-  } finally {
-    rmSync(`${path}.lock`, { force: true });
-  }
+  });
 }
 
 type History = Map<string, { receipt: Receipt; status: Status; confirmedBy?: 'reported' | 'meko' }>;

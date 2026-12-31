@@ -134,13 +134,17 @@ export async function share(repo: string, id: string, meko: Meko) {
 
 type RecallOptions = ContextOptions & { paths?: string[] };
 
+export function checkBytes(maxBytes?: number) {
+  if (maxBytes !== undefined && (!Number.isSafeInteger(maxBytes) || maxBytes < 0)) {
+    throw new InvalidInput('maxBytes must be a non-negative integer');
+  }
+}
+
 export function recallOptions(paths: string[] = [], maxBytes?: number, brief = false, maxResponseBytes?: number): RecallOptions {
   if (!Array.isArray(paths) || paths.some(path => typeof path !== 'string' || !path.trim() || path.includes('\0'))) {
     throw new InvalidInput('paths must be a list of file paths');
   }
-  if (maxBytes !== undefined && (!Number.isSafeInteger(maxBytes) || maxBytes < 0)) {
-    throw new InvalidInput('maxBytes must be a non-negative integer');
-  }
+  checkBytes(maxBytes);
   if (typeof brief !== 'boolean') {
     throw new InvalidInput('brief must be a boolean');
   }
