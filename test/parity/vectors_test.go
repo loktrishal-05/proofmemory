@@ -2,10 +2,12 @@ package parity
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -54,10 +56,14 @@ func clearEnvironmentSecrets(t *testing.T) {
 
 func TestReferenceVectors(t *testing.T) {
 	clearEnvironmentSecrets(t)
-	f, err := os.Open("vectors.jsonl")
+	fixture, err := os.ReadFile("vectors.jsonl")
 	check(t, err)
-	defer f.Close()
-	scan := bufio.NewScanner(f)
+	reference, err := exec.Command("node", "generate.mjs", "--stdout").Output()
+	check(t, err)
+	if !bytes.Equal(fixture, reference) {
+		t.Fatal("vectors.jsonl differs from the TypeScript reference, run node test/parity/generate.mjs and review the diff")
+	}
+	scan := bufio.NewScanner(bytes.NewReader(reference))
 	repo := t.TempDir()
 	path := store.LedgerPath(repo)
 	check(t, os.MkdirAll(filepath.Dir(path), 0755))
@@ -95,7 +101,7 @@ func TestReferenceVectors(t *testing.T) {
 			equal(ledger.EffectKey("x", hostile, "y"), v.Effect)
 		case "entropy":
 			bits := security.Entropy(parse(t, v.Input).(string))
-			if math.Abs(bits-v.Value) > 1e-14 {
+			if math.IsNaN(bits) || math.Abs(bits-v.Value) > 1e-14 {
 				t.Errorf("line %d entropy %g, want %g", count, bits, v.Value)
 			}
 		case "env":
@@ -122,6 +128,16 @@ func TestReferenceVectors(t *testing.T) {
 			receipt := parse(t, v.Input).(*jsjson.Object)
 			equal(store.ReceiptID(receipt), v.ID)
 			equal(store.CheckReceipt(receipt), v.Reason)
+			// Decode just the evidence with encoding/json so the receipt's
+			// unpaired surrogates in identity fields stay intact.
+			var native struct {
+				Evidence map[string][]map[string]any
+			}
+			check(t, json.Unmarshal([]byte(v.Input), &native))
+			if native.Evidence != nil {
+				receipt.Set("evidence", native.Evidence)
+				equal(store.CheckReceipt(receipt), v.Reason)
+			}
 		case "line":
 			_, err := ledger.AppendLine(chain, parse(t, v.Input), nil, v.Secrets)
 			check(t, err)
@@ -159,9 +175,6 @@ func TestReferenceVectors(t *testing.T) {
 		}
 	}
 	check(t, scan.Err())
-	if count < 2800 {
-		t.Fatal("incomplete parity fixture")
-	}
 	t.Logf("checked %d TypeScript vectors", count)
 }
 

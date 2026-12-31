@@ -3,6 +3,7 @@ package parity
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -11,6 +12,8 @@ import (
 	"time"
 
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
+	"github.com/loktrishal-05/proofmemory/internal/ledger"
+	"github.com/loktrishal-05/proofmemory/internal/security"
 	"github.com/loktrishal-05/proofmemory/internal/store"
 )
 
@@ -51,6 +54,28 @@ func TestCrossLanguageReceipts(t *testing.T) {
 		t.Fatal("different ledger bytes or failed secret redaction")
 	}
 	t.Logf("both writers produced identical %d-byte receipt %s", len(a), id)
+}
+
+func TestRedactGoContainers(t *testing.T) {
+	clearEnvironmentSecrets(t)
+	repo := t.TempDir()
+	var decoded any
+	check(t, json.Unmarshal([]byte(`{"password":"dummy","nested":[{"token":"dummy"}]}`), &decoded))
+	input := []any{decoded, []string{"password=dummy"}, map[string]string{"cookie": "dummy"}}
+	check(t, os.WriteFile(filepath.Join(repo, "input.json"), []byte(jsjson.Stringify(input, 0)), 0600))
+	check(t, node(repo, "redact", ""))
+	want, err := os.ReadFile(filepath.Join(repo, "expected.json"))
+	check(t, err)
+	got, err := security.Redact(input, security.Options{Secrets: []string{}})
+	check(t, err)
+	if jsjson.CanonicalJSON(got) != string(want) {
+		t.Errorf("got %s, TypeScript produced %s", jsjson.CanonicalJSON(got), want)
+	}
+	message, err := os.ReadFile(filepath.Join(repo, "diagnostic.txt"))
+	check(t, err)
+	if got := ledger.Diagnostic(input); got != string(message) {
+		t.Errorf("diagnostic got %q, TypeScript produced %q", got, message)
+	}
 }
 
 func TestMixedWriters(t *testing.T) {
@@ -124,5 +149,17 @@ func TestMixedWriters(t *testing.T) {
 		}
 	}
 	check(t, node(repo, "verify", "40"))
+	// These ASCII notes also round-trip losslessly through encoding/json.
+	data, err := os.ReadFile(path)
+	check(t, err)
+	var records []any
+	for line := range bytes.Lines(data) {
+		var record map[string]any
+		check(t, json.Unmarshal(line, &record))
+		records = append(records, record)
+	}
+	if chain := ledger.VerifyChain(records); !chain.OK {
+		t.Fatalf("TypeScript verified the chain, Go rejected line %d: %s", chain.FirstBadSeq, chain.Reason)
+	}
 	t.Log("both readers verified all 40 writes from two Node and two Go writers")
 }

@@ -126,6 +126,31 @@ func TestFileLockReclaimsStaleLockAndReleasesOnError(t *testing.T) {
 	}
 }
 
+func TestLockPreservesDirectory(t *testing.T) {
+	for _, phase := range []string{"stale", "release"} {
+		t.Run(phase, func(t *testing.T) {
+			check(t, node(t.TempDir(), "lock-directory", phase))
+			path := store.LedgerPath(t.TempDir())
+			lock := path + ".lock"
+			if phase == "stale" {
+				check(t, os.MkdirAll(lock, 0755))
+				old := time.Now().Add(-time.Minute)
+				check(t, os.Chtimes(lock, old, old))
+			}
+			entered := false
+			err := store.WithFileLock(path, func() error {
+				entered = true
+				check(t, os.Remove(lock))
+				return os.Mkdir(lock, 0755)
+			})
+			info, statErr := os.Stat(lock)
+			if err == nil || entered != (phase == "release") || statErr != nil || !info.IsDir() {
+				t.Fatalf("TypeScript preserved lock directory, Go entered=%t err=%v stat=%v", entered, err, statErr)
+			}
+		})
+	}
+}
+
 func TestSafePathContainment(t *testing.T) {
 	parent := t.TempDir()
 	base := filepath.Join(parent, "base")

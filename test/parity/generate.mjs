@@ -18,11 +18,13 @@ const hostile = '💡\ud800!\udfff <>&\u2028\u2029\u0000\t\\/"';
 const mixed = JSON.parse('{"z":0,"01":1,"10":2,"2":3,"4294967295":4,"4294967294":5,"0":6,"-0":7,"__proto__":8,"constructor":9,"z":10}');
 const keys = ['😊', '\ue000', '\ud800', '𐀀', '\ud800z', '\udfff', '\ud800\udfff', 'a', 'á', 'á', '', '7', '42', '09', '5', 'A', '中', 'ß', '\u0000', '\u2029'];
 const nested = Object.fromEntries(keys.map((key, i) => [key, [i, { z: key, a: i }]]));
+const sharedHigh = { '\ud800\ue000': 1, '𐀀': 2, '\ud800': 3, '\ud800z': 4 };
 const controls = Array.from({ length: 32 }, (_, i) => String.fromCharCode(i)).join('');
 for (const value of [hostile, controls, mixed, nested, [null, true, {}, [], false], { z: mixed, x: [nested, hostile] }]) {
   add('json', { input: JSON.stringify(value), canonical: canonicalJson(value), pretty: JSON.stringify(value, null, 2) });
 }
 add('json', { input: '{"b":1,"x":2,"b":3}', canonical: '{"b":3,"x":2}', pretty: JSON.stringify({ b: 3, x: 2 }, null, 2) });
+add('json', { input: JSON.stringify(sharedHigh), canonical: canonicalJson(sharedHigh), pretty: JSON.stringify(sharedHigh, null, 2) });
 const missing = { z: undefined, a: [undefined, { x: undefined }], b: null };
 add('undefined', { canonical: canonicalJson(missing), pretty: JSON.stringify(missing, null, 12) });
 
@@ -128,6 +130,10 @@ for (const input of [null, [1e-7, null, ['nested', 1e21]], { inert: true }, fals
 }
 
 const receipt = { type: 'receipt', ruleKey: 'r', claim: hostile, reason: 'because', paths: ['z', 'b', 'a'], baseSha: 'abcd', patchHash: 'ef', policy: 1, verdict: 'verified' };
+// Audit recomputes the ID even for historical records with non-string fields.
+const unusual = { ...receipt, claim: sharedHigh, verdict: 'rejected' };
+unusual.id = receiptId(unusual);
+add('receipt', { input: JSON.stringify(unusual), id: unusual.id, reason: checkReceipt(unusual) ?? '' });
 function runs(n, outcome) {
   return Array.from({ length: n }, (_, i) => ({ seed: i + 1, outcome }));
 }
@@ -148,7 +154,7 @@ try {
   const path = ledgerPath(temp);
   mkdirSync(dirname(path));
   for (const input of [{ type: 'note', value: hostile, nested }, { type: 'note', seq: 0, prevHash: 'old', hash: 'old', ...mixed },
-    { type: 'note', password: 'test', text: fake }, [hostile, mixed, { secret: fake }]]) {
+    { type: 'note', password: 'test', text: fake }, [hostile, mixed, { secret: fake }], { type: 'note', sharedHigh }]) {
     const line = appendLine(path, input, undefined, secrets);
     add('line', { input: JSON.stringify(input), secrets, expected: canonicalJson(line) + '\n' });
   }
@@ -196,5 +202,10 @@ try {
 } finally {
   rmSync(temp, { recursive: true });
 }
-writeFileSync(new URL('vectors.jsonl', import.meta.url), vectors.join('\n') + '\n');
-console.log('Wrote', vectors.length, 'vectors');
+const data = vectors.join('\n') + '\n';
+if (process.argv[2] === '--stdout') {
+  process.stdout.write(data);
+} else {
+  writeFileSync(new URL('vectors.jsonl', import.meta.url), data);
+  console.log('Wrote', vectors.length, 'vectors');
+}
