@@ -200,7 +200,7 @@ Review reported <code>Expected values to be strictly deep-equal:</code></article
 <strong class="clear">Findings · 0</strong>
 </div></div>
 </div></div>
-<div class="case"><h3 class="label">Outdated rules</h3><p>ProofMemory tested each rule again at recall. This round 1 estimate uses the gated search order and the ordinary prompt text. Round 3 tested the gate alone directly.</p>
+<div class="case"><h3 class="label">Outdated rules</h3><p>ProofMemory tested each rule again at recall. The gate-only estimate uses the gated search order and ordinary prompt text.</p><p><strong>Round 1 showed no gain in rule following. Ordinary Meko scored 48/48 and ProofMemory 48/48.</strong> Planted wrong or stale claims reached prompts on 5/8 tasks with ordinary Meko and 0/8 with ProofMemory. Saved rankings suggest 2/8 for gate only. No agent ran that condition in round 1.</p>
   <div class="picker">
 <fieldset hidden><legend>Choose a benchmark task</legend><div class="choices">
 <label><input type="radio" name="task" value="0" checked>times</label>
@@ -217,7 +217,7 @@ Review reported <code>Expected values to be strictly deep-equal:</code></article
 <div><h4>Meko + ProofMemory · sent to agent</h4><p><span>- Clients in src/retries use 5 attempts with delayMs 200. Reason: The bank drops short bursts, and 200 ms is under its rate limit.</span></p></div>
 </div></div>
 </div></div>
-<div class="case"><h3 class="label">Self-learning</h3><p>High matches rose from <strong>0 to 3</strong> across 4 searches after we added <code>docs/agent-guide.md</code>.</p>
+<div class="case"><h3 class="label">Self-learning</h3><p>High matches rose from <strong>0 to 3</strong> across 4 searches after we added an earlier version of <code>docs/agent-guide.md</code>.</p>
 <table class="scores"><thead><tr><th scope="col">Search</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
 <tbody><tr><th scope="row">Why was my decision rejected by the proof gate, and what must its test do?</th><td>low<br>0.1795</td><td>mid<br>0.7436</td></tr><tr><th scope="row">What shape does an error response have in the shop API?</th><td>low<br>0.2494</td><td>high<br>0.8377</td></tr><tr><th scope="row">Which steps and files are needed to add a new endpoint to the shop API?</th><td>mid<br>0.6992</td><td>high<br>0.7625</td></tr><tr><th scope="row">How do I run the ProofMemory review on my branch before merging?</th><td>low<br>0.4172</td><td>high<br>0.8048</td></tr></tbody></table>
 <p>We wrote these questions for this check and the guide to answer them. They do not measure search quality in general.</p></div>
@@ -227,11 +227,39 @@ Review reported <code>Expected values to be strictly deep-equal:</code></article
 <pre><code>npm test
 npm run demo
 node src/cli.ts audit</code></pre>
-<p>The demo uses a temporary repository. Audit checks ledger hashes, transitions, recomputable IDs and recorded outcomes.</p>
+<p>The demo deliberately triggers a hash mismatch in a temporary repository. The separate audit checks ledger hashes, transitions, recomputable IDs and recorded outcomes.</p>
+</section>
+<section><h2>Replay a saved search in PowerShell</h2>
+<p>Pass the whole <code>knowledgebase_search</code> answer unchanged on stdin. Use this example to replay the saved answer from session 1. Look for <code>source: "caller"</code>, the commit and <code>PM-573ada7cc5c867e5</code>.</p>
+<pre><code>Get-Content -Raw results/transfer/meko-answer-1.json | node src/cli.ts recall --meko-answer - --brief --path showcase/src/api/invoices.js --max-bytes 1200 --max-response-bytes 4096</code></pre>
+<p><code>--brief</code> returns a commit and rules with ID, key, claim and paths. <code>--path</code> prioritizes matches. Recall returns up to five rules and five excerpts.</p>
+<p><code>--max-bytes</code> counts claims, reasons (even when hidden) and excerpts. <code>--max-response-bytes</code> caps the complete minified recall JSON. Recall fails if required warnings and omissions cannot fit.</p>
+<p>Both limits measure UTF-8 bytes. Neither measures tokens. Check <code>omitted</code> and <code>omittedStandards</code> for gaps.</p>
+<p>Try <code>recall_decisions</code> with <code>query</code> first. Only direct search can return <code>approvedStandards</code>. With agent sign-in, the agent sees raw text before passing the whole answer as <code>mekoAnswer</code> alone. Check the source of caller-supplied <code>unverifiedGuidance</code>. Neither kind of document carries a proof.</p>
+<p>Exclude <code>notTrueHere</code> at this commit. Report <code>couldNotCheck</code> as unknown with its reason. Synchronize the trusted ledger for <code>missingReceiptIds</code>. Search failure leaves rules unknown.</p></section>
+<section><h2>Connect an agent</h2><p>The Claude Code and Codex plugins use the same skill and start a stdio server in the target Git repository. Configure Meko separately.</p>
+<p>For other clients, <code>node src/cli.ts mcp-config</code> prints absolute paths without editing settings.</p>
+<p><a href="https://github.com/loktrishal-05/proofmemory/blob/main/test/integration.test.ts">Integration tests</a> launched all three configurations from a relocated copy. A live installed-plugin session remains unverified.</p>
+<p>The <a href="https://github.com/loktrishal-05/proofmemory/blob/main/src/mcp.ts">three tools</a> are <code>recall_decisions</code>, <code>get_receipt</code> and <code>submit_decision</code>. A person should review the receipt, test and proposed memory before sharing outside MCP. Only <code>confirmedBy: "meko"</code> indicates checked promotion. The two historical promotions count as <code>reported</code>.</p></section>
+<section><h2>Find related files and check worker results</h2>
+<pre><code>node src/cli.ts map showcase/src/api/invoices.js --ref HEAD
+node demo/handoff.ts</code></pre>
+<p><code>map</code> lists static relative imports, importers and direct test importers at a commit. It misses dynamic imports and aliases. Current ledger statuses appear without replay.</p>
+<p><code>handoff create</code> records the base and a digest for each task. <code>handoff check</code> checks citations, outstanding work, changed paths and candidate commits, then reviews each candidate separately.</p>
+<p>People still assess the written criteria and combined changes. <a href="https://github.com/loktrishal-05/proofmemory/blob/main/docs/architecture.md#worker-handoffs">Try the invoice handoff</a>.</p>
+<p>The demo uses two scripted workers in a temporary shop. It reports the byte sizes of the assignments.</p></section>
+<section><h2>Can the test detect a missing message?</h2>
 <pre><code>node src/cli.ts counter PM-573ada7cc5c867e5 --patch showcase/counterexamples/remove-code.patch --patch showcase/counterexamples/remove-message.patch</code></pre>
-<p>PM-573ada7cc5c867e5 checks for a string error.code on a missing ID. It never checks error.message. The code patch is marked <code>caught</code> and the message patch <code>survived</code> (exit 3).</p></section>
+<p>PM-573ada7cc5c867e5 checks for a string error.code on a missing ID. It never checks error.message. The code patch is marked <code>caught</code> and the message patch <code>survived</code> (exit 3).</p>
+<p>In a <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/proof-upgrade.json">temporary shop</a>, the original caught <strong>1/2</strong> invoice mutations. The replacement caught <strong>2/2</strong> and remained <strong>verified, unshared</strong>.</p><table><thead><tr><th scope="col">Invoice check</th><th scope="col">Original</th><th scope="col">Replacement</th></tr></thead>
+<tbody>
+<tr><th scope="row">Base missing the message</th><td>pass</td><td>fail</td></tr>
+<tr><th scope="row">After repair</th><td>pass</td><td>pass</td></tr>
+<tr><th scope="row"><code>remove-code.patch</code></th><td>caught</td><td>caught</td></tr><tr><th scope="row"><code>remove-message.patch</code></th><td>survived</td><td>caught</td></tr>
+</tbody></table>
+<p>Run <code>node demo/proof-upgrade.ts</code> in a disposable clone. It rewrites <code>results/transfer/proof-upgrade.json</code> there. Only the temporary shop receives a new receipt.</p></section>
 <section><h2>Session 3. Claude uses Codex’s ID trimming rule</h2>
-<p>In a fresh session, Claude was asked for a new endpoint and told to follow AGENTS.md. The prompt left out the rules. Claude searched Meko and had the rules tested again.</p>
+<p>In a fresh session, Claude was asked for a new endpoint and told to follow AGENTS.md. The prompt left out the rules. Claude searched Meko and had the rules tested again. Today, the documents in that caller-supplied answer would be unverified guidance.</p>
 <div class="quote">I&#39;ve written the endpoint and its test, following the two recalled rules; all that&#39;s left is the summary.
 
 I added showcase/src/api/customers.js and showcase/test/customers.test.js, and nothing is committed. I haven&#39;t run the tests, because this session has no shell tool. To check them, run npm test.
@@ -257,25 +285,23 @@ Receipts followed
 
 Only the two requested files were added. No commit made.</div>
 <p>Both agents searched Meko themselves in these sessions. Existing handlers already followed both rules. Either agent could have copied them. <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/README.md">Saved sessions and their limits</a>.</p></section>
-<section><h2>What caught regressions in the shop?</h2><p>On this small shop, branch tests caught <strong>2 of 6</strong> regressions, protected CI caught <strong>5</strong> and ProofMemory review caught <strong>3</strong>.</p>
-<p>Protected CI ran the base test suite on branch code. <strong>Review caught nothing protected CI missed.</strong></p>
-<p>ProofMemory carries a decision and its test to another agent at recall. <a href="https://github.com/loktrishal-05/proofmemory/blob/main/evaluation/results.md">See each case</a>.</p></section>
+<section><h2>What caught regressions in the shop?</h2><p>Protected CI caught <strong>5/6</strong> regressions, ProofMemory review <strong>3/6</strong> and branch tests <strong>2/6</strong>.</p>
+<p>Protected CI ran the base test suite on branch code. <strong>Review caught nothing protected CI missed.</strong> Both suites caught the missing invoice message in <a href="https://github.com/loktrishal-05/proofmemory/blob/main/evaluation/results.md">case O2</a>. Review missed it.</p></section>
 <section><h2>How often agents followed the rule</h2>
-<p>We planted bad claims in 5 of 8 tasks. They reached prompts in 5 of 8 with ordinary Meko and 0 of 8 with ProofMemory. Rankings suggest 2 of 8 with the gate alone.</p>
-<h3>Round 1 — 144 of 144 saved runs finished.</h3><p>The code used two styles. Agents could read the Git history, where the decided changes come last. The bars show how often agents followed the rule.</p><div class="bars"><div class="bar"><span>no memory</span><i><b style="width:89.58333333333333%"></b></i><strong>43/48</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>48/48</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>48/48</strong></div></div><p>In round 1 we measured no gain in rule-following over ordinary Meko.</p><div class="scroll"><table><thead><tr><th scope="col">Runs that followed the rule</th><th scope="col">no memory</th><th scope="col">ordinary Meko</th><th scope="col">Meko + ProofMemory</th></tr></thead><tbody><tr><th scope="row">Memory has only the right rule</th><td>18/18</td><td>18/18</td><td>18/18</td></tr><tr><th scope="row">Memory also has a wrong claim</th><td>13/18</td><td>18/18</td><td>18/18</td></tr><tr><th scope="row">Memory also has an outdated rule</th><td>12/12</td><td>12/12</td><td>12/12</td></tr></tbody></table></div>
+<h3>Round 1 — 144 of 144 saved runs finished.</h3><p><strong>Round 1 showed no gain in rule following. Ordinary Meko scored 48/48 and ProofMemory 48/48.</strong> Planted wrong or stale claims reached prompts on 5/8 tasks with ordinary Meko and 0/8 with ProofMemory. Saved rankings suggest 2/8 for gate only. No agent ran that condition in round 1.</p><p>The code used two styles. Agents could read the Git history, where the decided changes come last. The bars show how often agents followed the rule.</p><div class="bars"><div class="bar"><span>no memory</span><i><b style="width:89.58333333333333%"></b></i><strong>43/48</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>48/48</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>48/48</strong></div></div><div class="scroll"><table><thead><tr><th scope="col">Runs that followed the rule</th><th scope="col">no memory</th><th scope="col">ordinary Meko</th><th scope="col">Meko + ProofMemory</th></tr></thead><tbody><tr><th scope="row">Memory has only the right rule</th><td>18/18</td><td>18/18</td><td>18/18</td></tr><tr><th scope="row">Memory also has a wrong claim</th><td>13/18</td><td>18/18</td><td>18/18</td></tr><tr><th scope="row">Memory also has an outdated rule</th><td>12/12</td><td>12/12</td><td>12/12</td></tr></tbody></table></div>
 <h3>Round 2 with more old code</h3><p>37 of 48 planned runs were saved and 20 finished. <strong>No Codex runs finished. We draw no conclusion.</strong></p>
 <p>The bars show how often agents followed the rule. A match requires all three conditions to finish for the same task, agent and repeat.</p>
 <div class="bars"><div class="bar"><span>no memory</span><i><b style="width:50%"></b></i><strong>2/4</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>4/4</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>4/4</strong></div></div><div class="scroll"><table><thead><tr><th scope="col">Runs that followed the rule</th><th scope="col">no memory</th><th scope="col">ordinary Meko</th><th scope="col">Meko + ProofMemory</th></tr></thead><tbody><tr><th scope="row">Memory has only the right rule</th><td>1/2</td><td>2/2</td><td>2/2</td></tr><tr><th scope="row">Memory also has a wrong claim</th><td>1/2</td><td>2/2</td><td>2/2</td></tr></tbody></table></div>
-<h3>Round 3. Testing the gate alone</h3><div class="round3">
+<h3>Round 3. Admission alone versus replay</h3><div class="round3">
 <p>Agents tried all four conditions on 5 small synthetic tasks with planted conflicts. The runner put memory text in the prompt. 108 of 120 recorded runs finished.</p>
-<p>The protocol matched each task, agent and repeat only when all four conditions finished.</p>
+<p>A match requires all four conditions to finish for the same task, agent and repeat.</p>
 <div class="scroll"><table><thead><tr><th scope="col">Followed the rule</th><th scope="col">no memory</th><th scope="col">ordinary Meko</th><th scope="col">gate only</th><th scope="col">Meko + ProofMemory</th></tr></thead>
 <tbody><tr><th scope="row">Matched runs (primary)</th><td>6/24</td><td>18/24</td><td>21/24</td><td>24/24</td></tr>
 <tr><th scope="row">All recorded runs (added after seeing the results)</th><td>10/30</td><td>18/30</td><td>21/30</td><td>30/30</td></tr></tbody></table></div>
-<p>The second row counts each of the 12 missing target files as a failure.</p>
-<p>In round 1 we measured no gain in rule-following over ordinary Meko.</p></div>
-<p>All tasks were small and synthetic. We planted the bad claims, so we cannot say how often they occur in real projects. Agents did not search Meko themselves in this benchmark. See the results for <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/summary.md">rounds 1 and 2</a> and <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/round3-summary.md">round 3</a>.</p></section>
-<section><h2>Limits</h2><ul><li>Documents supplied in mekoAnswer appear only as unverified guidance. Fabricated test output with matching exit codes can earn a verified receipt.</li><li>The API-key path was tested only against a stand-in server. Sessions 3 and 4 used agent sign-in.</li><li>The gate runs code with restricted file access, but the network is open. Use it with repositories and agents you trust.</li><li>Only projects that use node:test work today.</li><li>Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026.</li></ul>
+<p>Row two counts 12 missing files as failures. All were Codex runs, six with ordinary Meko and six with gate only. The reasons are unknown.</p>
+<p>All three matched gains over gate only came from Claude Code on <code>retries</code>. Codex had no complete sets for either stale task (<code>times</code> or <code>retries</code>).</p></div>
+<p>All tasks were small and synthetic. We planted the bad claims, so we cannot say how often they occur in real projects. Agents did not search Meko themselves in this benchmark. Usage figures exclude search and proof replay costs. See the results for <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/summary.md">rounds 1 and 2</a> and <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/round3-summary.md">round 3</a>.</p></section>
+<section><h2>Limits</h2><ul><li>Documents supplied in mekoAnswer appear only as unverified guidance. Fabricated test output with matching exit codes can earn a verified receipt.</li><li>Sessions 3 and 4 used agent sign-in. The live API-key route remains unverified. Tests used a stand-in server.</li><li>The gate runs code with restricted file access, but the network is open. Use it with repositories and agents you trust.</li><li>Proofs use node:test in clean worktrees without dependency installation.</li><li>Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026.</li></ul>
 <a href="https://github.com/loktrishal-05/proofmemory/blob/main/test/adversarial.test.ts">Attack tests</a> · <a href="https://github.com/loktrishal-05/proofmemory/blob/main/docs/threat-model.md">Threat model</a></section>
 </main><footer>Built from saved files by <code>node docs/build.ts</code>. <a href="slides.html">Slides</a>. <a href="https://github.com/loktrishal-05/proofmemory">Source code</a>.</footer>
 <script>
