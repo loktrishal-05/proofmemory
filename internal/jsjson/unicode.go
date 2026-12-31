@@ -59,20 +59,29 @@ func Prefix(s string, units int) string {
 	return s
 }
 
-// Compare supplementary characters as surrogate pairs, including when
-// one key contains the corresponding unpaired high surrogate.
+func sortUnits(r rune, rest string) (rune, rune) {
+	if r > 0xffff {
+		return utf16.EncodeRune(r)
+	}
+	// A lone high surrogate can tie the first unit of a pair. Compare
+	// the following unit against the low surrogate, unless the key ends.
+	if r >= 0xd800 && r <= 0xdbff && rest != "" {
+		next, _ := DecodeRune(rest)
+		if next > 0xffff {
+			next, _ = utf16.EncodeRune(next)
+		}
+		return r, next
+	}
+	return r, -1
+}
+
 func compareUTF16(a, b string) int {
 	for len(a) > 0 && len(b) > 0 {
 		x, n := DecodeRune(a)
 		y, m := DecodeRune(b)
 		if x != y {
-			x2, y2 := rune(-1), rune(-1)
-			if x > 0xffff {
-				x, x2 = utf16.EncodeRune(x)
-			}
-			if y > 0xffff {
-				y, y2 = utf16.EncodeRune(y)
-			}
+			x, x2 := sortUnits(x, a[n:])
+			y, y2 := sortUnits(y, b[m:])
 			if x == y {
 				return int(x2 - y2)
 			}
