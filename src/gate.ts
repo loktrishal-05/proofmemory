@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
 import { git, mapLimit, resolveCommit, runTests, withWorktree } from './run.ts';
 import type { TestRun } from './run.ts';
-import { findReceipt, proofRuns, receiptId, receipts, record } from './store.ts';
+import { checkReceipt, findReceipt, proofRuns, receiptId, receipts, record } from './store.ts';
 import type { Receipt, TestFile } from './store.ts';
 import { canonicalJson } from './vendor/ledger.ts';
 import { safePath } from './vendor/safe-path.ts';
@@ -246,8 +246,11 @@ function checkSeeds(before: TestRun[], after: TestRun[], flaky: boolean) {
   }
 }
 
-export function replaySeeds(receipt: Receipt) {
-  return receipt.flaky ? (receipt.evidence?.withChange ?? []) as { seed: number }[] : [{ seed: 1 }];
+export function replaySeeds(receipt: Receipt, strict = false) {
+  if (strict && (checkReceipt(receipt) || !receipt.tests?.length)) {
+    return [];
+  }
+  return strict || receipt.flaky ? (receipt.evidence?.withChange ?? []) as { seed: number }[] : [{ seed: 1 }];
 }
 
 function outcome(runs: TestRun[]) {

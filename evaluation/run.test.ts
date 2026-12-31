@@ -14,4 +14,8 @@ test('only confirmed assertion failures count, even with review exit 3', () => {
   assert.equal(classify(0, [{ ...pass, skipped: 1 }]), 'blocked-inconclusive');
   assert.equal(classify(null, [fail]), 'blocked-inconclusive');
   assert.equal(classify(5, [], 3), 'blocked-inconclusive');
+  assert.equal(classify(0, [], 3), 'blocked-inconclusive');
+  assert.equal(classify(5, [pass, error], 3), 'blocked-inconclusive');
+  assert.equal(classify(5, [pass, { ...pass, skipped: 1 }], 3), 'blocked-inconclusive');
+  assert.equal(classify(0, [pass, pass, pass], 3), 'pass');
 });

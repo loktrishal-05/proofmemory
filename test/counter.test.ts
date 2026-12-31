@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
 import { commit, createShop } from '../demo/fixture.ts';
 import { proofUpgrade } from '../demo/proof-upgrade.ts';
+import { review } from '../src/memory.ts';
 import { git } from '../src/run.ts';
 import { ledgerPath, record } from '../src/store.ts';
 
@@ -81,6 +82,13 @@ test('counter uses the saved test and recorded seeds, with a clean checkout per 
   assert.deepEqual(report.results.map(result => result.outcome), ['caught', 'unchecked', 'survived']);
   assert.deepEqual(files.map(file => readFileSync(file)), before);
   assert.equal((await git(repo, ['worktree', 'list'])).trim().split('\n').length, 1);
+});
+
+test('strict review rejects the partial seed fixture that counter still exercises', async () => {
+  const result = await review(shop.repo, 'HEAD', 'HEAD', true);
+  assert.equal(result.inconclusive, true);
+  assert.equal(result.checked, 0);
+  assert.match(result.couldNotCheck[0]!.why, /evidence/);
 });
 
 test('counter exits zero only when every patch is caught', () => {

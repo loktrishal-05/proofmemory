@@ -1,16 +1,24 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { resolve } from 'node:path';
+import { ChildProcess, execFile, execFileSync } from 'node:child_process';
 import { describe, test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { promisify } from 'node:util';
 import { badChanges, commit, createShop, decide, goodChange, newStyleHandler, oldStyleHandler } from '../demo/fixture.ts';
-import { submit } from '../src/gate.ts';
+import { digest, submit } from '../src/gate.ts';
 import { Meko, MekoUnavailable } from '../src/meko.ts';
-import { memoryText, PolicyError, recall, recordShared, review, revoke, share } from '../src/memory.ts';
+import { memoryText, PolicyError, publication, recall, recallDecisions, review, revoke, share as publish } from '../src/memory.ts';
 import { git } from '../src/run.ts';
 import { audit, receipts, record } from '../src/store.ts';
+import { canonicalJson } from '../src/vendor/ledger.ts';
 import { startFakeMeko } from './fake-meko.ts';
+
+function share(repo: string, id: string, target: Parameters<typeof publish>[2]) {
+  return publish(repo, id, target, async plan => `${id} ${plan.digest}`);
+}
+
+function recordShared(repo: string, receiptId: string, memoryId: string) {
+  record(repo, { type: 'shared', receiptId, memoryId, confirmedBy: 'reported' });
+}
 
 async function ask(repo: string, meko: Meko) {
   return recall(repo, await meko.search('errors', 20), 'HEAD');
@@ -43,18 +51,92 @@ async function setup(t: TestContext) {
 
 // Every test has its own repository and server, so they can run side by side.
 describe('memory', { concurrency: 4 }, () => {
+  test('cancel, wrong ID, changed target and stale predecessor never contact Meko', async t => {
+    const { repo, base, state, connect, id } = await setup(t);
+    const plan = publication(repo, id, 'd1');
+    const other = publication(repo, id, 'd2');
+    for (const line of [undefined, '', 'other ' + plan.digest, id + ' ' + other.digest]) {
+      await assert.rejects(publish(repo, id, connect(), async () => line), /cancelled/);
+    }
+    const report = { datapackId: 'd1', memoryId: 'm1' };
+    await assert.rejects(publish(repo, id, report, async () => id + ' ' + plan.digest), /mismatched/);
+    const next = await submit(repo, await decide(repo, base, goodChange, { claim: 'Another version' }));
+    await assert.rejects(publish(repo, id, connect(), async () => {
+      recordShared(repo, next.id, 'other');
+      return id + ' ' + plan.digest;
+    }), /changed/);
+    assert.equal(publication(repo, id, 'd1').predecessor, next.id);
+    assert.deepEqual(state.calls, []);
+    assert.equal(receipts(repo).get(id)!.status, 'verified');
+  });
+
+  for (const step of ['memory_get_all', 'memory_add']) {
+    test(`revocation after ${step} stops subsequent writes and requests reconciliation`, async t => {
+      const { repo, state, connect, id } = await setup(t);
+      state.afterCall = name => {
+        if (name === step) {
+          revoke(repo, id, 'Withdrawn');
+        }
+      };
+      await assert.rejects(share(repo, id, connect()), /revoked.*Reconcile/);
+      assert.equal(state.calls.includes('artifact_put'), step === 'memory_add');
+      assert.equal(state.private.length, Number(step === 'memory_add'));
+      assert.ok(!state.calls.includes('conversation_add_message'));
+      assert.ok(!state.calls.includes('memory_promote'));
+    });
+  }
+
+  test('a new predecessor after promotion blocks the final append', async t => {
+    const { repo, base, state, connect, id } = await setup(t);
+    const other = await submit(repo, await decide(repo, base, goodChange, { claim: 'Another version' }));
+    state.afterCall = name => {
+      if (name === 'memory_promote') {
+        recordShared(repo, other.id, 'outside');
+      }
+    };
+    await assert.rejects(share(repo, id, connect()), /changed.*memory_promote.*Reconcile/);
+    assert.equal(state.promoted.length, 1);
+    assert.equal(receipts(repo).get(id)!.status, 'verified');
+    assert.equal(receipts(repo).get(other.id)!.status, 'shared');
+  });
+
   test('shares only verified receipts, and recalls them only where they hold', async t => {
     const { repo, base, state, connect, id } = await setup(t);
     const bad = await submit(repo, await decide(repo, base, badChanges['no test at all']!));
     await assert.rejects(share(repo, bad.id, connect()), PolicyError);
     assert.deepEqual(state.calls, [], 'a rejected decision must never reach Meko');
 
-    const promoted = await share(repo, id, connect());
+    const reviewed = publication(repo, id, 'd1');
+    const promoted = await publish(repo, id, connect(), async () => id + ' ' + reviewed.digest);
     assert.equal(promoted.status, 'shared');
     assert.equal(promoted.confirmedBy, 'meko');
     assert.equal(state.promoted.length, 1);
     assert.equal(state.private.length, 0);
     assert.equal((await share(repo, id, connect())).note, 'Already shared');
+    const { digest: hash, ...fields } = reviewed;
+    assert.equal(hash, digest(canonicalJson(fields)));
+    const common = { agent_id: 'proofmemory:gate', datapack_id: 'd1' };
+    const args = { ...common, conversation_id: 'c1' };
+    const lookup = (promoted: boolean) => ({
+      name: 'memory_get_all', args: { ...args, promoted, page: 1, page_size: 100 },
+    });
+    const content = canonicalJson(fields.receipt);
+    assert.equal(fields.artifact.hash, digest(content));
+    assert.ok(fields.trace.reasoning.includes(String(fields.receipt.evidence!.failure)));
+    assert.deepEqual(state.requests, [
+      { name: 'conversation_create', args: { ...common, session_id: 'proofmemory-gate', title: 'ProofMemory gate' } },
+      lookup(true),
+      lookup(false),
+      { name: 'artifact_put', args: {
+        ...args, filename: fields.artifact.filename, content_type: 'application/json',
+        content_base64: Buffer.from(content).toString('base64'),
+      } },
+      { name: 'memory_add', args: { ...args, text: fields.text, metadata: JSON.stringify(fields.metadata) } },
+      lookup(false),
+      { name: 'conversation_add_message', args: { ...args, ...fields.trace } },
+      { name: 'memory_promote', args: { ...args, memory_ids: ['m1'] } },
+      lookup(true),
+    ]);
 
     const early = await ask(repo, connect());
     assert.deepEqual(early.rules, []);
@@ -147,6 +229,11 @@ test('proof', () => ${body});
     assert.deepEqual(brief.couldNotCheck, answer.couldNotCheck);
     assert.deepEqual(brief.omitted, [{ id: extra, why: 'over the limit' }, { standard: 1, why: 'over the limit' }]);
     assert.ok(Buffer.byteLength(JSON.stringify(brief)) <= 1200);
+    const search = t.mock.fn(async () => ({ results }));
+    t.mock.method(Meko, 'fromEnvironment', () => ({ search }));
+    const explained = await recallDecisions(repo, { query: 'proof', explain: true });
+    assert.equal(search.mock.callCount(), 1);
+    assert.deepEqual(explained.events?.map(event => event.status), ['failed', 'passed', 'passed', 'unknown', 'failed']);
   });
 
   test('path matches come first before the limit, preserving search order within both groups', async t => {
@@ -161,7 +248,10 @@ test('proof', () => ${body});
     const answer = { results: [{ chunk_text: ids.join(' ') }] };
     const plain = await recall(repo, answer, base);
     assert.deepEqual(plain.rules.map(rule => rule.id), ids);
-    const ranked = await recall(repo, answer, base, { paths: ['src/api/new.js', 'test/orders.test.js'], limit: 4 });
+    const ranked = await recall(repo, answer, base, { paths: ['src/api/new.js', 'test/orders.test.js'], limit: 4, explain: true });
+    assert.deepEqual(ranked.events?.map(event => event.id), ids);
+    assert.equal(ranked.events?.[2]?.status, 'omitted');
+    assert.equal(plain.events, undefined);
     assert.deepEqual(ranked.rules.map(rule => rule.id), [exact, folder, root, sibling]);
     assert.deepEqual(ranked.omitted, [{ id: unrelated, why: 'over the limit' }]);
   });
@@ -258,13 +348,18 @@ test('proof', () => ${body});
   }
 
   for (const tool of ['memory_add', 'memory_promote']) {
-    test(`a fresh CLI resumes after a kill immediately following ${tool}`, async t => {
+    test(`a fresh process resumes after a kill immediately following ${tool}`, async t => {
       const { repo, id, state, url } = await setup(t);
       const client = new URL('../src/meko.ts', import.meta.url).href;
-      const preload = `import { Meko } from ${JSON.stringify(client)};
-        Meko.fromEnvironment = () => new Meko('test-key', 'd1', ${JSON.stringify(url)});`;
+      const memory = new URL('../src/memory.ts', import.meta.url).href;
+      const script = `import { Meko } from ${JSON.stringify(client)};
+        import { share } from ${JSON.stringify(memory)};
+        const meko = new Meko('test-key', 'd1', ${JSON.stringify(url)});
+        const id = process.argv[1];
+        const result = await share(process.cwd(), id, meko, async plan => id + ' ' + plan.digest);
+        console.log(JSON.stringify(result));`;
       const run = () => promisify(execFile)(process.execPath, [
-        '--import', `data:text/javascript,${encodeURIComponent(preload)}`, resolve('src/cli.ts'), 'share', id, '--yes',
+        '--input-type=module', '-e', script, id,
       ], { cwd: repo });
       const first = run();
       state.afterCall = name => {
@@ -335,6 +430,89 @@ describe('api', () => {
     ]);
   });
 
+  test('strict review counts duplicate losses, skips and timeouts by seed and separates broken bases', async t => {
+    const { repo, base, remove } = await createShop();
+    t.after(remove);
+    const proof = await submit(repo, await decide(repo, base, goodChange));
+    const content = `import { test } from 'node:test';
+import { existsSync } from 'node:fs';
+const changed = existsSync('changed');
+const seed = process.env.FLAKE_SEED;
+test('same', () => {});
+test(changed && seed === '1' ? 'other' : 'same', () => {});
+test('late', { timeout: 100 }, async t => {
+  if (changed && seed === '2') {
+    t.skip();
+  }
+  if (changed && seed === '3') {
+    await new Promise(resolve => setTimeout(resolve, 300));
+  }
+});`;
+    for (const [id, source] of [['mixed', content], ['broken', "import './missing.js';"]] as const) {
+      record(repo, {
+        type: 'receipt', id, ruleKey: id, verdict: 'verified', evidence: proof.evidence,
+        tests: [{ path: 'test/extra.test.js', content: source }],
+      });
+    }
+    const healthy = await commit(repo, goodChange, 'Use coded errors');
+    const head = await commit(repo, { changed: '' }, 'Change discovery and skip later cases');
+    const report = await review(repo, healthy, head, true);
+    assert.ok('totals' in report);
+    assert.equal(report.inconclusive, true);
+    assert.equal(report.totals.active, 3);
+    assert.equal(report.totals.eligible, 2);
+    assert.equal(report.totals.base.errors, 3);
+    assert.equal(report.totals.head.errors, 1);
+    assert.equal(report.totals.head.skipped, 1);
+    assert.deepEqual(report.findings, []);
+    assert.deepEqual(report.coverageReduced, [{ id: 'mixed', ruleKey: 'mixed', seed: 1, missing: ['same'] }]);
+    assert.equal(report.couldNotCheck.length, 5);
+  });
+
+  test('strict review rechecks refs and active proofs after execution', async t => {
+    const { repo, base, id } = await setup(t);
+    const healthy = await commit(repo, goodChange, 'Use coded errors');
+    await git(repo, ['branch', 'candidate', healthy]);
+    const spawn = ChildProcess.prototype.spawn;
+    let moved = false;
+    t.mock.method(ChildProcess.prototype, 'spawn', function (options) {
+      if (!moved && options.cwd === repo && options.args.includes('--git-common-dir')) {
+        moved = true;
+        execFileSync('git', ['update-ref', 'refs/heads/candidate', base], { cwd: repo });
+        revoke(repo, id, 'Withdraw during review');
+      }
+      return spawn.call(this, options);
+    });
+    const result = await review(repo, healthy, 'candidate', true);
+    assert.ok('incomplete' in result);
+    assert.equal(result.head, healthy);
+    assert.deepEqual(result.findings, []);
+    assert.deepEqual(result.incomplete, ['Head ref changed or became unavailable', 'Active proofs changed']);
+    assert.equal(result.inconclusive, true);
+  });
+
+  test('known limit: a weaker assertion in an imported helper can keep the same passing name', async t => {
+    const { repo, base, remove } = await createShop();
+    t.after(remove);
+    const helper = 'src/api/check.js';
+    const files = {
+      [helper]: "import assert from 'node:assert/strict';\nexport const check = n => assert.equal(n, 1);",
+      'test/helper.test.js': "import { test } from 'node:test';\nimport { check } from '../src/api/check.js';\ntest('same', () => check(1));",
+    };
+    const proof = await submit(repo, await decide(repo, base, goodChange));
+    record(repo, {
+      type: 'receipt', id: 'helper', verdict: 'verified', evidence: proof.evidence,
+      tests: [{ path: 'test/helper.test.js', content: files['test/helper.test.js'] }],
+    });
+    revoke(repo, proof.id, 'Focus on the helper');
+    const healthy = await commit(repo, files, 'Check equality');
+    const head = await commit(repo, { [helper]: files[helper].replace('equal(n, 1)', 'ok(n)') }, 'Weaken the assertion');
+    const result = await review(repo, healthy, head, true);
+    assert.deepEqual(result.coverageReduced, []);
+    assert.deepEqual(result.findings, []);
+    assert.equal(result.inconclusive, false);
+  });
+
   test('a late promotion cannot undo revocation or replace the current rule', async t => {
     const { repo, connect, id } = await setup(t);
     const meko = connect();
@@ -344,7 +522,7 @@ describe('api', () => {
       revoke(repo, id, 'Withdrawn during promotion');
     };
     await assert.rejects(share(repo, id, meko), /revoked/);
-    assert.throws(() => recordShared(repo, id, 'm1'), /revoked/);
+    await assert.rejects(share(repo, id, { datapackId: 'd1', memoryId: 'm1' }), /revoked/);
     const ruleKey = receipts(repo).get(id)!.receipt.ruleKey;
     record(repo, { type: 'receipt', id: 'old', ruleKey, verdict: 'verified' });
     recordShared(repo, 'old', 'm0');
@@ -432,9 +610,10 @@ test('failed', () => assert.fail());
     const { repo, id } = await setup(t);
     recordShared(repo, id, 'm1');
     await commit(repo, goodChange, 'Use coded errors');
-    const pending = recall(repo, { results: [{ chunk_text: id }] }, 'HEAD');
+    const pending = recall(repo, { results: [{ chunk_text: id }] }, 'HEAD', { explain: true });
     revoke(repo, id, 'Withdrawn during replay');
     const answer = await pending;
+    assert.equal(answer.events?.[0]?.status, 'revoked');
     assert.deepEqual(answer.rules, []);
     assert.deepEqual(answer.omitted, []);
   });
@@ -447,6 +626,39 @@ test('failed', () => assert.fail());
     assert.deepEqual((await ask(repo, connect())).rules, []);
     assert.equal((await review(repo, 'main', 'main')).checked, 0);
     await assert.rejects(share(repo, id, connect()), PolicyError);
+  });
+
+  test('explain distinguishes the next share from the current share and never follows a stale hit', async t => {
+    const { repo, base, remove } = await createShop();
+    t.after(remove);
+    const a = sharedProof(repo, 1, ['src'], 'key');
+    const b = sharedProof(repo, 2, ['src'], 'key');
+    const c = sharedProof(repo, 3, ['src'], 'key');
+    const draft = 'PM-0000000000000004';
+    const tests = receipts(repo).get(c)!.receipt.tests;
+    record(repo, { type: 'receipt', id: draft, ruleKey: 'key', verdict: 'verified', claim: 'draft', tests });
+    const explain = (...ids: string[]) => recall(repo, {
+      results: [{ chunk_text: [a, a, ...ids].join(' '), metadata_filters: { successor: draft } }],
+    }, 'HEAD', { explain: true });
+    const stale = await explain();
+    assert.equal(stale.commit, base);
+    assert.deepEqual(stale.events, [{ id: a, status: 'superseded', successor: b, current: c, currentCheck: 'untested' }]);
+    assert.deepEqual(stale.rules, []);
+    assert.doesNotMatch(JSON.stringify(stale), /é1|why1|draft|0000000000000004/);
+    const both = await explain(c, c);
+    assert.deepEqual(both.events, [
+      { id: a, status: 'superseded', successor: b, current: c, currentCheck: 'passed' },
+      { id: c, status: 'passed' },
+    ]);
+    assert.deepEqual(both.rules.map(rule => rule.id), [c]);
+    revoke(repo, c, 'obsolete');
+    assert.equal((await explain()).events?.[0]?.current, null);
+    recordShared(repo, draft, 'later');
+    const later = await explain();
+    assert.equal(later.events?.[0]?.current, draft);
+    assert.equal(later.events?.[0]?.currentCheck, 'untested');
+    assert.equal(later.events?.[0]?.successor, b);
+    assert.deepEqual(later.rules, []);
   });
 
   test('sharing a new version of a rule replaces the old one', async t => {
@@ -479,8 +691,9 @@ test('failed', () => assert.fail());
   test('a person can record a promotion made through an agent, but only for a verified receipt', async t => {
     const { repo, base, id, connect, state } = await setup(t);
     const bad = await submit(repo, await decide(repo, base, badChanges['no test at all']!));
-    assert.throws(() => recordShared(repo, bad.id, 'm1'), PolicyError);
-    assert.equal(recordShared(repo, id, 'm1').confirmedBy, 'reported');
+    const report = { datapackId: 'd1', memoryId: 'm1' };
+    await assert.rejects(share(repo, bad.id, report), PolicyError);
+    assert.equal((await share(repo, id, report)).confirmedBy, 'reported');
     assert.equal(receipts(repo).get(id)!.status, 'shared');
     assert.equal((await share(repo, id, connect())).confirmedBy, 'reported');
     assert.deepEqual(state.calls, []);
@@ -490,7 +703,7 @@ test('failed', () => assert.fail());
     const { repo, remove } = await createShop();
     t.after(remove);
     for (const answer of [null, {}, { results: 'x' }, { results: [], count: 1 }]) {
-      await assert.rejects(recall(repo, answer, 'HEAD'), /results list/);
+      await assert.rejects(recall(repo, answer, 'HEAD', { explain: true }), /results list/);
     }
     for (const result of [null, 'x', {}, { chunk_text: 1 }, { chunk_text: 'x', metadata_filters: [] }]) {
       await assert.rejects(recall(repo, { results: [{ chunk_text: 'ok' }, result] }, 'HEAD'), /index 1/);

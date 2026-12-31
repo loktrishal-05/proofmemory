@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { admitEnvelopeUpgrade, badChanges, commit, createShop, decide, goodChange } from '../demo/fixture.ts';
-import { InvalidInput, submit } from '../src/gate.ts';
+import { InvalidInput, replaySeeds, submit } from '../src/gate.ts';
 import { git, readTap, runTests } from '../src/run.ts';
 import { audit, receipts, record } from '../src/store.ts';
 
@@ -19,6 +19,10 @@ test('verifies a change its test needs, once', async () => {
   const decision = await decide(shop.repo, shop.base, goodChange);
   const receipt = await submit(shop.repo, decision);
   assert.equal(receipt.verdict, 'verified', receipt.detail);
+  assert.deepEqual(replaySeeds(receipt), [{ seed: 1 }]);
+  assert.deepEqual(replaySeeds(receipt, true).map(run => run.seed), [1, 2, 3]);
+  const evidence = { ...receipt.evidence, withChange: [{ seed: 1, outcome: 'pass' }, { seed: 3, outcome: 'pass' }] };
+  assert.deepEqual(replaySeeds({ ...receipt, evidence }, true), []);
   assert.match(String(receipt.evidence!.failure), /orders\.js must return/);
   assert.equal(receipt.tests[0]!.content, goodChange['test/error-envelope.test.js']);
   const again = await submit(shop.repo, decision);
@@ -167,6 +171,8 @@ test('a flaky failure needs flaky: true and gets 20 recorded seeds', async () =>
   assert.equal(receipt.verdict, 'verified', receipt.detail);
   const evidence = receipt.evidence as { withoutChange: { outcome: string }[]; withChange: unknown[] };
   assert.equal(evidence.withChange.length, 20);
+  assert.deepEqual(replaySeeds(receipt, true), evidence.withChange);
+  assert.deepEqual(replaySeeds(receipt), evidence.withChange);
   assert.equal(evidence.withoutChange.filter(run => run.outcome === 'fail').length, 10);
 });
 

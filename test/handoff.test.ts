@@ -75,6 +75,7 @@ test('one scoped search supplies both assignments, independent CLI processes rev
     assert.equal(report.verdict, 'verified');
     assert.deepEqual(report.checks.map(check => check.paths), tasks.map(task => task.paths));
     assert.deepEqual(report.checks.map(check => check.review.checked), [1, 1]);
+    assert.ok(report.checks.every(check => !('totals' in check.review)), 'handoff retains normal review');
   }
   assert.equal((await git(repo, ['worktree', 'list'])).trim().split('\n').length, 1);
 });

@@ -218,6 +218,7 @@ Run `node src/cli.ts --help` for the full [CLI](src/cli.ts). Prefix the commands
 | `audit` | Check hashes, event order, recomputable IDs and recorded outcomes for each seed. |
 | `review --staged` | Compare the index with `HEAD`, excluding unstaged changes. |
 | `review --base HEAD^ --head HEAD` | Compare two revisions. Only proofs passing on the base reach the second run. |
+| `review --strict --base HEAD^ --head HEAD` | Pin both commits and compare every recorded seed for eligible proofs. Inspect `totals` and per-seed diagnostics. |
 | `counter ID --patch FILE` | Try a regression at `HEAD` or specify `--ref REF`. Repeat `--patch` for independent trials. |
 | `hook install` | Install staged review as a pre-commit check. If a hook exists, the command preserves it and prints the line to add. |
 | `mcp-config` · `mcp` | Print the client configuration or run the stdio server. |
@@ -233,6 +234,7 @@ Use `recall --meko-answer -` for a complete JSON answer on stdin. Both routes su
 
 - Repeat `--path` to put matching rules first. Recall returns up to five rules and five document excerpts.
 - `--brief` includes the commit, receipt IDs, rule keys, claims and paths. Inspect one receipt for reasons and attribution.
+- `--explain` (MCP `explain: true`) adds the replay SHA and compact `events` for distinct hit IDs in first-hit order. Explained hits must occur in `chunk_text`, so forged replacement metadata cannot trigger replay. Default recall retains metadata matching. Only a valid local share creates a replacement edge. For A → B → C, an A hit names B as `successor` and C as `current`. C remains `untested` unless independently selected for replay. Revoking C leaves `current` null until another share. These are observations of the current ledger. No extra search or automatic replay follows a link.
 - `--max-bytes` budgets claims, reasons and standard excerpts together. `--max-response-bytes` caps the complete minified JSON text. If essential warnings cannot fit, recall fails.
 
 | Field | Action |
@@ -242,6 +244,7 @@ Use `recall --meko-answer -` for a complete JSON answer on stdin. Both routes su
 | `couldNotCheck` | A test errored or skipped cases. Report `why` and treat the rule as unknown. |
 | `missingReceiptIds` | Ask the team to synchronize the trusted ledger before retrying. Never rebuild receipts from search text. |
 | `omitted` · `omittedStandards` | Check which items were withheld and how many excerpts were dropped. |
+| `events` | A passing proof can be `omitted` for space. `unknown` means evaluation failed. Check the ordinary warnings for details. Events and omissions must fit the response cap. |
 | `approvedStandards` · `unverifiedGuidance` | Neither carries a proof. Check the source of caller-supplied guidance. |
 
 </details>
@@ -257,13 +260,13 @@ Use `recall --meko-answer -` for a complete JSON answer on stdin. Both routes su
 
 | Command | Effect |
 | --- | --- |
-| `share ID` | Preview the receipt, test and memory text. Exits 2. |
-| `share ID --yes` | Publish the verified decision to the datapack. Only `confirmedBy: "meko"` means ProofMemory checked promotion. |
-| `share ID --yes --memory-id ID` | Record a manual promotion as `reported`. Legacy reports have the same status. |
-| `standards docs/agent-guide.md` | Upload a document to Meko’s knowledge base with an API key. Accepts multiple paths. |
+| `share ID` | Preview the test, evidence, predecessor, memory, artifact identity, trace, mode, datapack and digest. Already shared receipts return their existing status without a write. |
+| `share ID --confirm` | Prompt before promotion. Only `confirmedBy: "meko"` means ProofMemory checked promotion. |
+| `share ID --memory-id EXTERNAL_ID` | Preview an unconfirmed manual report. Add `--confirm` to record it locally as `reported`. Legacy reports have the same status. |
+| `standards docs/agent-guide.md` | Preview maintainer document names, hashes and destination. Add `--confirm` to upload. Never use this path for a proposal. |
 | `revoke ID --reason "Replaced"` | Withdraw a receipt locally. A remote copy can remain in Meko. |
 
-Review [what leaves the machine](docs/threat-model.md) first. Sharing can send the test source to Meko.
+Set `MEKO_DATAPACK_ID` for confirmation, including manual reports. Direct promotion and uploads also need `MEKO_API_KEY`. At a trusted terminal review [what leaves the machine](docs/threat-model.md), then type the receipt ID (or `standards`), a space and the displayed digest. Enter cancels. Pipes and `--yes` cannot authorize publication. Where a person cannot control the terminal, use preview only. After interruptions or races, reconcile possible remote writes before retrying.
 
 </details>
 
@@ -288,12 +291,14 @@ A cited rule that fails on the base rejects the handoff. Inspect partial reviews
 | --- | --- |
 | 0 | Success. In review, also check `checked` to see how many rules ran on the candidate. |
 | 1 | Error, including a failed audit. |
-| 2 | Invalid input or share preview. |
+| 2 | Invalid input, publication preview or cancelled confirmation. |
 | 3 | Rejection, broken rule, review finding or surviving patch. |
 | 4 | Meko unavailable or credentials missing. |
 | 5 | Inconclusive result, including an unchecked patch when none survived. |
 
-Review puts base assertion failures in `notTrueAtBase`. Base errors and skips go in `couldNotCheck` and trigger exit 5 if nothing reached the second run. Any failure, error or skip on the second run is a finding. Missing named cases between two passes produce a nonblocking `coverageReduced` warning. [Review logic](src/memory.ts)
+Default review puts base assertion failures in `notTrueAtBase`. Base errors and skips go in `couldNotCheck` and trigger exit 5 if nothing reached the second run. Any failure, error or skip on the second run is a finding. Missing named cases between two passes produce a nonblocking `coverageReduced` warning. [Review logic](src/memory.ts)
+
+Normal recall and review use ordinary seed 1 and the recorded flaky seeds. Opt-in `--strict` requires explicit base and head refs. It checks all 3 or 20 seeds, counts attempts, failed assertions, errors and skipped cases on each side, and compares passing names including duplicates per seed. Only eligible base passes contribute to expected head runs. Head assertion regressions exit 3 even alongside incomplete checks. Empty evidence, known base failures, missing cases, errors, skips and changed refs or active proofs make the comparison inconclusive (5). Only a nonempty complete clean comparison exits 0. Hooks and handoffs retain the default policy.
 
 </details>
 
@@ -361,6 +366,8 @@ Run `node benchmark/run.ts --report` to regenerate both Markdown summaries from 
 | Branch tests | **2/6** | Branch’s own suite against branch code |
 
 Review caught two regressions after the branch weakened its tests. **Review caught nothing protected CI missed.** Both suites caught the missing message from the quick start, which review missed. Three safe changes and three completion probes were scored separately. [Protocol](evaluation/README.md) · [All 12 cases](evaluation/results.md)
+
+Offline rerun on Windows with Node 24.18.0 and Git 2.55.0.windows.2, using the working reviewer on shop revision `18ce5bf4`. Five paired CLI runs comparing HEAD with itself took a median **1,531 ms** (1,458–1,615) for ordinary review and **2,016 ms** (1,809–2,080) for strict review. Two proofs across two revisions took 4 and 12 proof-test invocations respectively. Both reviews caught O1, W1 and W2 (3/6), missed O2, O3 and W3, and passed all 3 safe edits. Strict returned 5 on I1 and I2 and 0 on I3, which skipped a branch test outside the saved proofs. Protected CI caught 5/6. Across the three saved answers, adding explanations to brief recall cost 58, 105 and 105 UTF-8 bytes respectively (2,613 to 2,881 total).
 
 ## Comparison
 
@@ -436,7 +443,7 @@ Read the [threat model](docs/threat-model.md) before running branch code or shar
 
 - [Replay](src/run.ts) targets `node:test` in clean checkouts without installing dependencies. A missing import can leave a rule unchecked.
 - [File mapping](test/map.test.ts) misses dynamic imports, computed paths and aliases. A receipt’s status alone says nothing about its current test result.
-- [Review](docs/architecture.md#commit-guard-and-rule-repair) can finish successfully with zero checks. Case names cannot reveal fewer assertions inside a case. Local hooks can be bypassed.
+- Default [review](docs/architecture.md#commit-guard-and-rule-repair) can finish successfully with zero checks. Case names cannot reveal fewer assertions inside a case. Local hooks can be bypassed.
 - [Sharing](docs/threat-model.md#ledger-and-publication) depends on human review and trusted shell access. Local revocation cannot remove remote text. The API-key route still needs verification against hosted Meko.
 
 ## Contributing

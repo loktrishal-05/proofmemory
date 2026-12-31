@@ -26,13 +26,22 @@ it, and replace a goal only at their request.
    `notTrueHere` and report each unknown in `couldNotCheck` with its `why`.
    Report `missingReceiptIds` and ask the team to synchronise the trusted ledger
    before retrying. Use `get_receipt` or `show ID` to inspect evidence.
+   Optional `explain: true` or `recall --explain` adds local lifecycle events
+   in hit order. The SHA pins replay only. An untested successor supplies no
+   guidance. Distinguish omitted rules from unknown and failed proofs.
 3. To propose a rule, use `submit_decision` or `submit --file decision.json`.
    Include a `node:test` test that fails without the change. Leave sharing to a
    person. Never edit `.proofmemory/` or write decisions directly to Meko.
+   Leave terminal confirmation of the reviewed ID and digest, including
+   manual reports, to that person. Never publish proposals as standards.
 4. Before stopping, update an active brief with `brief add done "TEXT" --agent NAME`
    and `brief add next "TEXT" --agent NAME` for remaining work. Use `brief close ID`
    for finished next steps and resolved questions. MCP provides `get_brief` and
    `update_brief` for reading, adding and closing notes.
+5. Ordinary recall and review use seed 1 for steady proofs and the recorded
+   seeds for flaky proofs. Use `review --strict --base REF --head REF` for all
+   recorded seeds. Report incomplete checks and lost cases alongside findings.
+   Exit 3 takes precedence over 5 when a head assertion regresses.
 
 If execution is restricted, hand off the task query, target commit and paths to
 an agent with access. Ask for the complete `recall --query TEXT --ref SHA --brief`

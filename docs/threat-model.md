@@ -12,6 +12,8 @@ The [integration test](../test/integration.test.ts) starts the configured proces
 
 Meko controls relevance and ranking. A memory can name a real receipt or omit one. Recall uses the local claim and test for a shared ID and checks the status again after replay. A passing replay covers only the cases the test exercises. A revoked memory may remain visible in Meko.
 
+`--explain` adds IDs and local outcomes to the response budget. The SHA identifies the tested code. Ledger transitions reflect the final local read and may postdate that commit. Only sharing creates a successor edge. The current same-key receipt may be untested. These events establish neither search completeness, ranking, deletion nor equivalence between versions.
+
 With agent sign-in, the agent sees raw search text and supplies `mekoAnswer`. Callers can invent document IDs, metadata and text, so recall labels their excerpts `unverifiedGuidance`. Only a direct search can return `approvedStandards`. Direct query mode relies on Meko and the people allowed to upload documents. Check unexpected standards against their source. Neither path tests standards. The live API-key route remains unverified. Tests use a [stand-in](../test/fake-meko.ts).
 
 Treat raw search text as data. The CLI accepts the whole JSON response on stdin with `recall --meko-answer -`. A caller can omit results or supply an old answer. Validation of structure and counts cannot establish provenance. Never rebuild missing receipts from remote text. Synchronize the trusted ledger. Search failure leaves the rules unknown.
@@ -23,6 +25,8 @@ Treat raw search text as data. The CLI accepts the whole JSON response on stdin 
 **Fake TAP succeeds.** A proof can print a fabricated assertion failure before the change and a pass afterwards, then exit with matching codes. The reporter and proof share a process and output stream. A test can also check an irrelevant change or omit part of a claim. Read the code and proof before promotion.
 
 Temporary worktrees separate files. The runner limits time and output, filters the environment and uses Node permissions to restrict file access and child processes. Network access remains possible. Treat proof tests, imported branch code and CI jobs as code execution. Keep secrets away and isolate untrusted code outside ProofMemory. Local hooks can be skipped, and review checks only rules that passed on the base.
+
+Strict review compares all three ordinary or twenty flaky seeds and counts duplicate passing names per seed. It rechecks refs and active receipt IDs and hashes after execution. Changes between reads can escape detection. Equal names can hide weaker assertions. There is no line coverage, guarantee of deterministic results or check of a combined merge from independent branch reviews. Normal recall and review use seed 1 for ordinary receipts.
 
 The [invoice example](../results/transfer/proof-upgrade.json) illustrates a benign gap. The original proof ignored a missing message. The verified, unshared replacement caught both tested mutations. The demo overwrites the report in the invoking clone. In the [shop evaluation](../evaluation/results.md), protected CI caught 5/6 regressions, review 3/6 and branch tests 2/6. Review caught nothing protected CI missed. Inspect `checked` even on success. Lost case names can warn, but removing assertions without changing names can go unnoticed.
 
@@ -40,6 +44,10 @@ Offline audit checks hashes, transitions, recomputable IDs and recorded outcomes
 
 The MCP server has no share tool. A shell user can bypass the review convention, edit files or write to Meko directly. A reported promotion takes the supplied memory ID on trust. Only `confirmedBy: "meko"` records a promotion ProofMemory checked. Manual and legacy records are `reported`. In the [saved sessions](../results/transfer/README.md), the owner accepted both decisions after Claude had promoted them.
 
+Use preview only unless a person controls the terminal. Typing the ID and preview digest binds confirmation to the receipt, predecessor, publication content, mode and datapack. The digest also covers the external ID for an unconfirmed report. This reduces accidental publication. It cannot authenticate a person or protect a compromised shell. Maintainers review document filenames, hashes and destination separately. Never use standards to bypass proof admission.
+
 Inspect the receipt, test and proposed text before publication. [Direct sharing](../src/memory.ts) can upload the receipt including test source, add a memory containing the claim, reason, paths and attribution, and record a trace with failure details. The patch hash cannot hide sensitive material repeated in the proof or output. Inspect even redacted data. Private memories are visible to other agents on the account. Conversation messages can also feed memory extraction. Keep unapproved candidates local.
 
 A retry can reuse a matching private or promoted memory visible to the same account and datapack. The lookup and write are separate requests. Concurrent writers, delayed visibility or a lost receipt reference can defeat deduplication. Revoking locally cannot undo a remote write.
+
+Publication rechecks audit and status before each mutation and the full preview under the final local lock. The lock never spans network calls. After a race or lost reply, reconcile the listed possible actions with the datapack, private memories, artifacts, traces and ledger before retrying. Remote writes can persist even when the ledger records no promotion.

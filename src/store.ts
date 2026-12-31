@@ -79,7 +79,7 @@ function checkChain(repo: string) {
   return { ...chain, records, droppedTail };
 }
 
-function checkReceipt(receipt: Receipt) {
+export function checkReceipt(receipt: Receipt) {
   const { ruleKey, claim, reason, paths, baseSha, patchHash, policy, evidence } = receipt;
   if ([ruleKey, claim, reason, paths, baseSha, patchHash, policy].every(field => field !== undefined)
       && receipt.id !== receiptId(receipt)) {
@@ -90,6 +90,9 @@ function checkReceipt(receipt: Receipt) {
   }
   const before = evidence?.withoutChange;
   const after = evidence?.withChange;
+  if (receipt.flaky !== undefined && typeof receipt.flaky !== 'boolean') {
+    return 'Invalid flaky flag';
+  }
   if (!Array.isArray(before) || before.length !== proofRuns(receipt.flaky)
       || !before.every((run, i) => run?.seed === i + 1)
       || !before.some(run => run?.outcome === 'fail')
@@ -102,12 +105,11 @@ function checkReceipt(receipt: Receipt) {
   }
 }
 
-export function audit(repo: string) {
+export function audit(repo: string, found: History = new Map()) {
   const chain = checkChain(repo);
   if (!chain.ok) {
     return chain;
   }
-  const found: History = new Map();
   for (const entry of chain.records) {
     const reason = applyEntry(found, entry) ?? (entry.type === 'receipt' && checkReceipt(entry as Receipt));
     if (reason) {
@@ -167,7 +169,7 @@ export function record(repo: string, entry: object, shouldAppend?: () => boolean
   });
 }
 
-type History = Map<string, { receipt: Receipt; status: Status; confirmedBy?: 'reported' | 'meko' }>;
+type History = Map<string, { receipt: Receipt; status: Status; confirmedBy?: 'reported' | 'meko'; successor?: string }>;
 
 // Invalid transitions leave the current status intact. Audit also reports the first one.
 function applyEntry(found: History, entry: LedgerRecord) {
@@ -206,6 +208,7 @@ function applyEntry(found: History, entry: LedgerRecord) {
   for (const other of found.values()) {
     if (other.status === 'shared' && other.receipt.ruleKey === target.receipt.ruleKey) {
       other.status = 'superseded';
+      other.successor = target.receipt.id;
     }
   }
   target.status = 'shared';

@@ -38,6 +38,7 @@ test('commands reject misplaced options, extra arguments and duplicate single va
     ['list', 'extra'], ['audit', '--staged'], ['doctor', '--ref', 'HEAD'],
     ['review', '--base', 'HEAD', '--head', 'missing', '--head', 'HEAD'],
     ['review', '--base', 'missing', '--base', 'HEAD', '--head', 'HEAD'],
+    ['review', '--strict', '--staged'],
     ['counter', 'r', '--patch', 'good', '--patch='], ['map', 'src/api/orders.js', '--ref='],
     ['revoke', 'r', '--reason', '  '],
     ['handoff', 'bogus', '--file', 'absent.json'],
@@ -96,7 +97,31 @@ test('commands use the documented exit codes', async () => {
   assert.equal(noConfirm.code, 2);
   assert.match(noConfirm.stdout, /readdirSync/, 'the human sees the test before sharing');
   assert.equal(JSON.parse(noConfirm.stdout).receipt.evidence.replacement, undefined);
-  assert.equal(share.code, 4);
+  assert.equal(share.code, 2);
+  const env = { ...environment(), MEKO_API_KEY: 'never-print-this', MEKO_DATAPACK_ID: 'd1' };
+  for (const args of [['share', id], ['share', id, '--memory-id', 'manual'], ['standards', 'package.json']]) {
+    const options = { cwd: shop.repo, env, encoding: 'utf8' as const };
+    const preview = spawnSync(process.execPath, [cli, ...args], options);
+    assert.equal(preview.status, 2, preview.stderr);
+    assert.doesNotMatch(preview.stdout + preview.stderr, /never-print-this/);
+    const plan = JSON.parse(preview.stdout);
+    assert.equal(plan.datapackId, 'd1');
+    if (args.includes('--memory-id')) {
+      assert.equal(plan.mode, 'unconfirmed report');
+      assert.equal(plan.memoryId, 'manual');
+    }
+    if (args[0] === 'standards') {
+      assert.equal(plan.mode, 'maintainer standards');
+      assert.equal(plan.documents[0].filename, 'package.json');
+      assert.match(plan.documents[0].digest, /^[a-f0-9]{64}$/);
+    }
+    const name = args[0] === 'standards' ? 'standards' : id;
+    const input = `${name} ${plan.digest}\n`;
+    const piped = spawnSync(process.execPath, [cli, ...args, '--confirm'], { ...options, input });
+    assert.equal(piped.status, 2);
+    assert.match(piped.stderr, /terminal/);
+    assert.equal(receipts(shop.repo).get(id)!.status, 'verified');
+  }
   assert.equal(recall.code, 4);
   assert.equal(audited.code, 0);
   assert.equal(missing.code, 2);
@@ -110,7 +135,7 @@ test('share preview compares both proofs on the replacement base and patch witho
   t.after(remove);
   const old = await submit(repo, await decide(repo, base, goodChange));
   record(repo, { type: 'shared', receiptId: old.id });
-  record(repo, { type: 'receipt', id: 'draft', ruleKey: old.ruleKey, verdict: 'verified', tests: old.tests });
+  record(repo, { type: 'receipt', id: 'draft', ruleKey: old.ruleKey, verdict: 'verified', tests: old.tests, evidence: old.evidence });
   const nextBase = await commit(repo, goodChange, 'Use coded errors');
   const files = {
     'src/api/orders.js': goodChange['src/api/orders.js']!.replace('code:', 'kind:'),
@@ -153,12 +178,13 @@ test('CLI and MCP prioritize changed files before applying the shared byte budge
   const args = withSearchResult(mekoAnswer);
   const options = { cwd: repo, env: environment(), encoding: 'utf8' as const };
   const paths = ['./src/api/orders.js', 'test/x.js'];
-  const flags = ['--path', paths[0]!, '--path', paths[1]!, '--max-bytes', '7'];
+  const flags = ['--path', paths[0]!, '--path', paths[1]!, '--max-bytes', '7', '--explain'];
   const result = spawnSync(process.execPath, [...args, 'recall', '--query', 'shop', ...flags], options);
   assert.equal(result.status, 0, result.stderr);
   const answer = JSON.parse(result.stdout);
   assert.equal(answer.source, 'meko');
   assert.equal(answer.rules[0].id, match);
+  assert.deepEqual(answer.events, [{ id: first, status: 'omitted' }, { id: match, status: 'passed' }]);
   assert.deepEqual(answer.omitted, [{ id: first, why: 'over the byte budget' }]);
   const supplied = spawnSync(process.execPath, [cli, 'recall', '--meko-answer', '-', ...flags], {
     ...options, input: JSON.stringify(mekoAnswer, null, 2),
@@ -168,7 +194,7 @@ test('CLI and MCP prioritize changed files before applying the shared byte budge
   assert.deepEqual(caller, { ...answer, source: 'caller' });
   const input = [{ query: 'shop' }, { mekoAnswer }].map((source, id) => JSON.stringify({
     jsonrpc: '2.0', id, method: 'tools/call',
-    params: { name: 'recall_decisions', arguments: { ...source, paths, maxBytes: 7 } },
+    params: { name: 'recall_decisions', arguments: { ...source, paths, maxBytes: 7, explain: true } },
   })).join('\n');
   const mcp = spawnSync(process.execPath, [...args, 'mcp'], { ...options, input });
   assert.equal(mcp.status, 0, mcp.stderr);
@@ -427,6 +453,41 @@ test('doctor --rules checks active receipts offline without changing the ledger'
   assert.deepEqual(readFileSync(file), before);
 });
 
+test('strict review catches an admitted ordinary proof regressing only on seed 2', async t => {
+  const { repo, base, remove } = await createShop();
+  t.after(remove);
+  function compare(code: number, from: string, to: string, strict = true) {
+    const args = [cli, 'review', '--base', from, '--head', to];
+    if (strict) {
+      args.push('--strict');
+    }
+    const run = spawnSync(process.execPath, args, { cwd: repo, env: environment(), encoding: 'utf8' });
+    assert.equal(run.status, code, run.stderr + run.stdout);
+    return JSON.parse(run.stdout);
+  }
+  assert.equal(compare(5, base, base).totals.active, 0);
+  const file = 'src/api/orders.js';
+  const proof = await submit(repo, await decide(repo, base, goodChange));
+  assert.equal(proof.verdict, 'verified', proof.detail);
+  const healthy = await commit(repo, goodChange, 'Use coded errors');
+  const broken = goodChange[file]!.replace("code: 'MISSING_ID'", "code: process.env.FLAKE_SEED === '2' ? null : 'MISSING_ID'");
+  const head = await commit(repo, { [file]: broken }, 'Break seed two');
+  assert.equal(compare(0, healthy, 'HEAD', false).checked, 1);
+  const clean = compare(0, healthy, healthy);
+  assert.equal(clean.totals.eligible, 1);
+  const report = compare(3, healthy, 'HEAD');
+  assert.equal(report.head, head);
+  assert.deepEqual(report.totals.head, { expected: 3, attempted: 3, failedAssertions: 1, errors: 0, skipped: 0 });
+  assert.deepEqual(report.findings, [{ id: proof.id, seed: 2, problem: 'Assertion failed' }]);
+  assert.equal(compare(5, head, healthy).notTrueAtBase[0].seed, 2);
+  record(repo, { type: 'receipt', id: 'invalid', verdict: 'verified', tests: proof.tests });
+  const mixed = compare(5, healthy, healthy);
+  assert.equal(mixed.totals.base.expected, 6);
+  assert.equal(mixed.totals.base.attempted, 3);
+  assert.equal(mixed.couldNotCheck[0].id, 'invalid');
+  assert.equal(compare(3, healthy, head).couldNotCheck[0].id, 'invalid');
+});
+
 test('review distinguishes stale rules, base errors and findings', async t => {
   const { repo, base, remove } = await createShop();
   t.after(remove);
@@ -555,13 +616,14 @@ test('the MCP server offers no way to share', async () => {
     assert.equal(schema.paths.items.type, 'string');
     assert.equal(schema.maxBytes.minimum, 0);
     assert.equal(schema.brief.type, 'boolean');
+    assert.equal(schema.explain.type, 'boolean');
     assert.equal(schema.maxResponseBytes.minimum, 0);
     for (const args of [{ paths: 'x' }, { paths: [1] }, { maxBytes: '10' }, { maxBytes: -1 },
-      { brief: 'true' }, { maxResponseBytes: -1 }, { maxResponseBytes: 0.1 }, { maxResponseBytes: '10' }]) {
+      { brief: 'true' }, { explain: 'true' }, { maxResponseBytes: -1 }, { maxResponseBytes: 0.1 }, { maxResponseBytes: '10' }]) {
       const params = { name: 'recall_decisions', arguments: { query: 'x', ...args } };
       const invalid = await ask({ method: 'tools/call', params });
       assert.equal(invalid.result.isError, true);
-      assert.match(invalid.result.content[0].text, /paths|maxBytes|brief|maxResponseBytes/);
+      assert.match(invalid.result.content[0].text, /paths|maxBytes|brief|explain|maxResponseBytes/);
     }
     const bad = await ask({ method: 'tools/call', params: { name: 'submit_decision', arguments: { claim: 'x' } } });
     assert.equal(bad.result.isError, true);

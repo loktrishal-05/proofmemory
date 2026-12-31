@@ -36,6 +36,7 @@ const tools = [
         },
         maxBytes: { type: 'integer', minimum: 0, description: 'UTF-8 byte budget for claims, reasons and standards together.' },
         brief: { type: 'boolean', description: 'Return compact rules. Use get_receipt for reasons, attribution and tests.' },
+        explain: { type: 'boolean', description: 'Include the replay commit and local lifecycle events for hit IDs.' },
         maxResponseBytes: { type: 'integer', minimum: 0, description: 'UTF-8 byte limit for the complete JSON response text.' },
         ref: text('Commit or branch. Default HEAD.'),
       },
