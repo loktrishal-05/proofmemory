@@ -1,15 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="530" viewBox="0 0 1200 530" role="img" aria-labelledby="title desc">
-  <title id="title">Where a rule comes from</title>
-  <desc id="desc">The proof gate writes receipts to the local Git ledger. Offline review checks verified and shared tests. At recall Meko suggests IDs, the ledger supplies shared tests and wording, and replay at the requested commit separates passing rules from warnings.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="723" viewBox="0 0 1200 723" role="img" aria-labelledby="title desc">
+  <title id="title">The shared task brief and tested team rules</title>
+  <desc id="desc">Worktrees in one clone share a local brief. Claude Code reloads it at session start and after compaction. Tested rules take priority over these unproven notes. The proof gate writes receipts to the local Git ledger. Offline review checks verified and shared tests. At recall Meko suggests IDs, the ledger supplies shared tests and wording, and replay at the requested commit separates passing rules from warnings.</desc>
   <defs>
     <marker id="tip" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto">
       <path d="M0 0 8 4 0 8z" fill="#92acc7"/>
     </marker>
   </defs>
-  <rect width="1200" height="530" rx="20" fill="#0d1b2e"/>
+  <rect width="1200" height="723" rx="20" fill="#0d1b2e"/>
   <g font-family="Arial, Helvetica, sans-serif">
-    <text x="40" y="51" font-size="22" font-weight="bold" letter-spacing="2" fill="#60e5c0">LOCAL GIT REPOSITORY</text>
-    <path d="M373 44h784" stroke="#35536c" stroke-width="2"/>
+    <text x="40" y="51" font-size="22" font-weight="bold" letter-spacing="2" fill="#60e5c0">SHARED TASK BRIEF</text>
+    <path d="M332 44h825" stroke="#35536c" stroke-width="2"/>
+    <rect x="40" y="75" width="1120" height="114" rx="14" fill="#172c43" stroke="#43617e" stroke-width="2"/>
+    <g font-size="25" fill="#f5faff" font-weight="bold">
+      <text x="66" y="114">One goal across worktrees</text>
+      <text x="606" y="114">Reload at session start and compaction</text>
+    </g>
+    <g font-size="21" fill="#d2e3f4">
+      <text x="66" y="146">Local to this clone · constraints, progress,</text>
+      <text x="66" y="172">open steps and questions</text>
+      <text x="606" y="146">Claude Code hook or explicit read by an agent</text>
+      <text x="606" y="172">Unproven notes · tested rules take priority</text>
+    </g>
+    <path d="M517 132h60" stroke="#92acc7" stroke-width="3" marker-end="url(#tip)"/>
+    <g transform="translate(0 193)">
+    <text x="40" y="51" font-size="22" font-weight="bold" letter-spacing="2" fill="#60e5c0">LOCAL RECEIPTS</text>
+    <path d="M285 44h872" stroke="#35536c" stroke-width="2"/>
     <g stroke="#43617e" stroke-width="2" fill="#172c43">
       <rect x="40" y="80" width="305" height="136" rx="14"/>
       <rect x="426" y="80" width="348" height="136" rx="14" fill="#123936" stroke="#60e5c0"/>
@@ -38,8 +53,8 @@
       <text x="192" y="189">before and after a patch</text>
       <text x="600" y="160">Record the verdict and keep</text>
       <text x="600" y="189">verified tests with evidence</text>
-      <text x="1008" y="160">Check verified and shared</text>
-      <text x="1008" y="189">tests on base, then head</text>
+      <text x="1008" y="160">Verified and shared tests</text>
+      <text x="1008" y="189">Base passes reach head</text>
       <text x="192" y="401">Find candidate IDs in</text>
       <text x="192" y="430">the project datapack</text>
       <text x="600" y="401">Run each matching test at</text>
@@ -49,6 +64,7 @@
     </g>
     <text x="618" y="275" font-size="22" fill="#80f0cd">Shared rules and tests only</text>
     <text x="41" y="297" font-size="20" font-weight="bold" letter-spacing="2" fill="#c3b7ff">HOSTED SEARCH</text>
-    <text x="41" y="502" font-size="21" fill="#bbd1e4">The CLI and MCP server use the same replay logic. Document excerpts stay separate from tested rules.</text>
+    <text x="41" y="502" font-size="21" fill="#bbd1e4">The CLI and MCP server use the same recall logic. Document excerpts stay separate from tested rules.</text>
+    </g>
   </g>
 </svg>
