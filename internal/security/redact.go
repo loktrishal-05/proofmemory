@@ -321,6 +321,7 @@ func (c cleaner) clean(text string) string {
 }
 
 func (c cleaner) visit(item any, key string) any {
+	item = jsjson.ValueOf(item)
 	if s, ok := item.(string); ok {
 		if !c.ProvidersOnly {
 			if kind := context(key, s); kind != "" {

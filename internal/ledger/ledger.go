@@ -52,11 +52,12 @@ func Diagnostic(err any) string {
 }
 
 func diagnosticText(value any) string {
-	switch v := value.(type) {
+	if err, ok := value.(error); ok {
+		return err.Error()
+	}
+	switch v := jsjson.ValueOf(value).(type) {
 	case nil:
 		return "null"
-	case error:
-		return v.Error()
 	case string:
 		return v
 	case float64:
@@ -111,6 +112,7 @@ func VerifyChain(records []any) Verification {
 		bad := func(reason string) Verification {
 			return Verification{FirstBadSeq: i + 1, Reason: reason}
 		}
+		v = jsjson.ValueOf(v)
 		o, ok := v.(*jsjson.Object)
 		if !ok {
 			if _, array := v.([]any); array {

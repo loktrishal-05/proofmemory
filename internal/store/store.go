@@ -51,9 +51,9 @@ func CheckReceipt(receipt *jsjson.Object) string {
 	if !ok && receipt.Get("flaky") != jsjson.Undefined {
 		return "Invalid flaky flag"
 	}
-	evidence, _ := receipt.Get("evidence").(*jsjson.Object)
-	before, _ := evidence.Get("withoutChange").([]any)
-	after, _ := evidence.Get("withChange").([]any)
+	evidence, _ := jsjson.ValueOf(receipt.Get("evidence")).(*jsjson.Object)
+	before, _ := jsjson.ValueOf(evidence.Get("withoutChange")).([]any)
+	after, _ := jsjson.ValueOf(evidence.Get("withChange")).([]any)
 	if !validRuns(before, ProofRuns(flaky), "fail", flaky) {
 		return "Verified receipt lacks valid failure evidence without the change"
 	}
@@ -69,7 +69,7 @@ func validRuns(runs []any, count int, want string, allowPass bool) bool {
 	}
 	matched := false
 	for i, v := range runs {
-		run, _ := v.(*jsjson.Object)
+		run, _ := jsjson.ValueOf(v).(*jsjson.Object)
 		if run.Get("seed") != float64(i+1) && run.Get("seed") != i+1 {
 			return false
 		}

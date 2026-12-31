@@ -78,6 +78,35 @@ func (w *writer) indent(depth int) {
 	}
 }
 
+// ValueOf exposes one level of a Go container to JSON visitors. Map
+// iteration order must be stable when redaction makes two keys identical.
+func ValueOf(v any) any {
+	switch v.(type) {
+	case []any, *Object, string:
+		return v
+	}
+	rv := reflect.ValueOf(v)
+	switch rv.Kind() {
+	case reflect.Map:
+		keys := rv.MapKeys()
+		slices.SortFunc(keys, func(a, b reflect.Value) int { return compareUTF16(a.String(), b.String()) })
+		o := New()
+		for _, k := range keys {
+			o.Set(k.String(), rv.MapIndex(k).Interface())
+		}
+		return o
+	case reflect.Array, reflect.Slice:
+		items := make([]any, rv.Len())
+		for i := range items {
+			items[i] = rv.Index(i).Interface()
+		}
+		return items
+	case reflect.String:
+		return rv.String()
+	}
+	return v
+}
+
 func (w *writer) value(v any, depth int) {
 	switch x := v.(type) {
 	case nil, undefined:
@@ -135,13 +164,7 @@ func (w *writer) value(v any, depth int) {
 			}
 			w.WriteByte(']')
 		case reflect.Map:
-			keys := rv.MapKeys()
-			slices.SortFunc(keys, func(a, b reflect.Value) int { return compareUTF16(a.String(), b.String()) })
-			o := New()
-			for _, k := range keys {
-				o.Set(k.String(), rv.MapIndex(k).Interface())
-			}
-			w.value(o, depth)
+			w.value(ValueOf(v), depth)
 		case reflect.Bool:
 			w.WriteString(strconv.FormatBool(rv.Bool()))
 		case reflect.String:
