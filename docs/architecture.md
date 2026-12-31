@@ -4,9 +4,9 @@ Meko selects receipts. The local ledger supplies their wording and tests. At rec
 
 ## Agent entry points
 
-Start ProofMemory in the Git repository being checked. The [Claude Code](../.claude-plugin/plugin.json) and [Codex](../.codex-plugin/plugin.json) plugins use the same [skill](../skills/proofmemory/SKILL.md) and launch the CLI over stdio from their plugin roots. For another client, `node src/cli.ts mcp-config` prints `mcpServers.proofmemory` with absolute Node and CLI paths. It leaves settings unchanged. Choose one registration and configure Meko separately. See [setup](../README.md#plugins-and-mcp).
+Start ProofMemory in the Git repository being checked. The [Claude Code plugin](../.claude-plugin/plugin.json) starts ProofMemory and loads Meko from [`.mcp.json`](../.mcp.json). Meko requires sign-in. The [Codex plugin](../.codex-plugin/plugin.json) provides only the shared [skill](../skills/proofmemory/SKILL.md). [Register the server separately](../README.md#plugins-and-mcp) with an absolute CLI path so it runs in the session’s folder. For another client, `node src/cli.ts mcp-config` prints `mcpServers.proofmemory` with absolute Node and CLI paths. It leaves settings unchanged.
 
-The [integration test](../test/integration.test.ts) expands the plugin paths in a relocated copy, starts both configurations and the generated one in a different repository, negotiates MCP `2025-06-18`, lists tools and calls recall. A live installed-plugin session remains unverified.
+The [integration test](../test/integration.test.ts) expands only Claude’s plugin root. It runs the Claude, manual Codex and generated commands from a relocated copy in a different repository, negotiates MCP `2025-06-18`, lists tools and calls recall. Both clients exposed all three tools to a fake local model. A session with an installed plugin and a real model remains unverified.
 
 | [MCP tool](../src/mcp.ts) | Result |
 | --- | --- |
