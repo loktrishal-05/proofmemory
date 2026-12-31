@@ -280,8 +280,10 @@ func findDemoRootFrom(start string) string {
 	for {
 		// Anchor at the nearest project even if a required input is missing.
 		// Opening that input must fail here, not select an ancestor's output.
-		if _, err := os.Lstat(filepath.Join(dir, ".proofmemory")); !os.IsNotExist(err) {
-			return dir
+		for _, mark := range []string{".proofmemory", "showcase"} {
+			if _, err := os.Lstat(filepath.Join(dir, mark)); !os.IsNotExist(err) {
+				return dir
+			}
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
