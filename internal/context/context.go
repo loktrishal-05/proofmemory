@@ -2,6 +2,7 @@
 package contextfit
 
 import (
+	"errors"
 	"math"
 	"slices"
 	"strings"
@@ -70,13 +71,6 @@ func SerializeRecall(answer *jsjson.Object) string {
 	return jsjson.Stringify(answer, space)
 }
 
-func valOrUndef(v any) any {
-	if v == nil {
-		return jsjson.Undefined
-	}
-	return v
-}
-
 func strVal(v any) string {
 	s, _ := v.(string)
 	return s
@@ -89,7 +83,7 @@ func quotes(text, claim, reason string) bool {
 func warningsToJSON(items []Warning) []any {
 	out := make([]any, len(items))
 	for i, w := range items {
-		out[i] = jsjson.New("id", valOrUndef(w.ID), "ruleKey", valOrUndef(w.RuleKey), "why", w.Why)
+		out[i] = jsjson.New("id", w.ID, "ruleKey", w.RuleKey, "why", w.Why)
 	}
 	return out
 }
@@ -158,9 +152,14 @@ func PackRecall(
 	var candidates []Rule
 	omitted := []any{}
 	for _, rule := range eligible {
+		for _, field := range []any{rule.Claim, rule.Reason} {
+			if _, ok := field.(string); !ok && field != nil && field != jsjson.Undefined {
+				return nil, errors.New("Expected text for recall claim and reason")
+			}
+		}
 		cost := len(jsjson.UTF8(strVal(rule.Claim))) + len(jsjson.UTF8(strVal(rule.Reason)))
 		if why := reserve(len(candidates), cost); why != "" {
-			omitted = append(omitted, jsjson.New("id", valOrUndef(rule.ID), "why", why))
+			omitted = append(omitted, jsjson.New("id", rule.ID, "why", why))
 			hidden = append(hidden, Withheld{Claim: strVal(rule.Claim), Reason: strVal(rule.Reason)})
 		} else {
 			candidates = append(candidates, rule)
@@ -200,20 +199,20 @@ func PackRecall(
 	visible := func(rule Rule) *jsjson.Object {
 		if opts.Brief {
 			return jsjson.New(
-				"id", valOrUndef(rule.ID),
-				"ruleKey", valOrUndef(rule.RuleKey),
-				"claim", valOrUndef(rule.Claim),
-				"paths", valOrUndef(rule.Paths),
+				"id", rule.ID,
+				"ruleKey", rule.RuleKey,
+				"claim", rule.Claim,
+				"paths", rule.Paths,
 			)
 		}
 		return jsjson.New(
-			"id", valOrUndef(rule.ID),
-			"ruleKey", valOrUndef(rule.RuleKey),
-			"claim", valOrUndef(rule.Claim),
-			"reason", valOrUndef(rule.Reason),
-			"paths", valOrUndef(rule.Paths),
-			"provenBy", valOrUndef(rule.ProvenBy),
-			"confirmedBy", valOrUndef(rule.ConfirmedBy),
+			"id", rule.ID,
+			"ruleKey", rule.RuleKey,
+			"claim", rule.Claim,
+			"reason", rule.Reason,
+			"paths", rule.Paths,
+			"provenBy", rule.ProvenBy,
+			"confirmedBy", rule.ConfirmedBy,
 		)
 	}
 
@@ -232,7 +231,7 @@ func PackRecall(
 		const over = "over the response byte budget"
 		for i, rule := range candidates {
 			if excludedRule[i] {
-				omissions = append(omissions, jsjson.New("id", valOrUndef(rule.ID), "why", over))
+				omissions = append(omissions, jsjson.New("id", rule.ID, "why", over))
 			} else {
 				rules = append(rules, visible(rule))
 				if id, ok := rule.ID.(string); ok {

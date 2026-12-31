@@ -37,6 +37,10 @@ type CheckResult struct {
 }
 
 func briefPath(repo string) (string, error) {
+	repo, err := filepath.Abs(repo)
+	if err != nil {
+		return "", err
+	}
 	common, err := run.CommonDir(repo)
 	if err != nil {
 		return "", err
@@ -345,7 +349,11 @@ func CheckBrief(repo string) (CheckResult, error) {
 		}
 	}
 	var paths []string
-	if rawPaths, ok := st.goal.Get("paths").([]any); ok {
+	if value := st.goal.Get("paths"); value != nil && value != jsjson.Undefined {
+		rawPaths, ok := value.([]any)
+		if !ok {
+			return CheckResult{}, errors.New("Invalid paths in task brief")
+		}
 		paths = make([]string, len(rawPaths))
 		for i, item := range rawPaths {
 			paths[i], _ = item.(string)
