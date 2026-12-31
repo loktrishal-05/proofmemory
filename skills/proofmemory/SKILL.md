@@ -3,7 +3,11 @@ name: proofmemory
 description: Recall and cite tested team rules before designing, editing or reviewing code. Inspect evidence and propose decisions with regression tests.
 ---
 
-Work in the caller's Git repository. Use the ProofMemory tools there. For direct
+Work in the caller's Git repository. The Codex plugin provides only this skill.
+For MCP tools, register the server separately in Codex with
+`codex mcp add proofmemory -- node /absolute/path/to/ProofMemory/src/cli.ts mcp`.
+The Claude Code plugin includes ProofMemory and loads Meko from the package's
+`.mcp.json`. Meko requires sign-in. For direct
 access with Node 22.18+, run `node "/path/to/proofmemory/src/cli.ts" <command>`
 from that repository. Resolve the package root two directories above this skill.
 

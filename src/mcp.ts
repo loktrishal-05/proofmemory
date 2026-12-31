@@ -56,7 +56,10 @@ async function callTool(repo: string, name: string, args: Json) {
     case 'recall_decisions':
       return serializeRecall(await recallDecisions(repo, args));
     case 'get_receipt':
-      return JSON.stringify(receiptDetails(repo, String(args.id)), null, 2);
+      if (typeof args.id !== 'string' || !args.id.trim() || Object.keys(args).length !== 1) {
+        throw new Error('get_receipt requires only a string id');
+      }
+      return JSON.stringify(receiptDetails(repo, args.id), null, 2);
     default:
       throw new Error(`Unknown tool: ${name}`);
   }

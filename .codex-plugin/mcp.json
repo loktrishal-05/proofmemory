@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "proofmemory": {
-      "command": "node",
-      "args": ["${PLUGIN_ROOT}/src/cli.ts", "mcp"]
-    }
-  }
-}

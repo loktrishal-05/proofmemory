@@ -57,9 +57,10 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem 1.2rem;margin:.8rem 0 0
 </style></head><body><main>
 <section><h1>Which rule still applies?</h1><p>In a saved Meko search, three payment attempts ranked ahead of five. The current test expects five.</p>
 <p>Claude Code and Codex share decisions through Meko. ProofMemory reruns the saved test at the next agent’s commit before returning the rule.</p></section>
-<section><h1>Connect Claude Code or Codex</h1><p>The Claude Code and Codex plugins use the same skill and start a stdio server in the target Git repository. Configure Meko separately.</p>
+<section><h1>Connect Claude Code or Codex</h1><p>The <a href="https://github.com/loktrishal-05/proofmemory/blob/main/README.md#plugins-and-mcp">Claude Code plugin</a> starts ProofMemory and loads Meko from <code>.mcp.json</code>. Meko requires sign-in.</p>
+<p>The Codex plugin provides only the skill. Register the server separately with <code>codex mcp add proofmemory -- node /absolute/path/to/ProofMemory/src/cli.ts mcp</code>.</p>
 <p>For other clients, <code>node src/cli.ts mcp-config</code> prints absolute paths without editing settings.</p>
-<p><a href="https://github.com/loktrishal-05/proofmemory/blob/main/test/integration.test.ts">Integration tests</a> launched all three configurations from a relocated copy. A live installed-plugin session remains unverified.</p></section>
+<p>Claude Code 2.1.358 and Codex CLI 0.180.0 exposed all three tools to a fake local model. A session with an installed plugin and a real model remains unverified.</p></section>
 <section><h1>What does recall return?</h1><p>Use a direct query first. Only direct searches can return <code>approvedStandards</code>. With agent sign-in, pass the entire search answer unchanged via <code>recall --meko-answer -</code> on stdin. Documents are <code>unverifiedGuidance</code>.</p>
 <p>Failed assertions go in <code>notTrueHere</code>. Report errors and skips in <code>couldNotCheck</code> as unknown. Synchronize the trusted ledger for <code>missingReceiptIds</code>.</p></section>
 <section><h1>How much text returns?</h1><p><code>--brief</code> returns a commit and rules with ID, key, claim and paths. <code>--path</code> prioritizes matches. Recall returns up to five rules and five excerpts.</p>

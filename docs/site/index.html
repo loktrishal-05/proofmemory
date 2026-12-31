@@ -237,9 +237,10 @@ node src/cli.ts audit</code></pre>
 <p>Both limits measure UTF-8 bytes. Neither measures tokens. Check <code>omitted</code> and <code>omittedStandards</code> for gaps.</p>
 <p>Try <code>recall_decisions</code> with <code>query</code> first. Only direct search can return <code>approvedStandards</code>. With agent sign-in, the agent sees raw text before passing the whole answer as <code>mekoAnswer</code> alone. Check the source of caller-supplied <code>unverifiedGuidance</code>. Neither kind of document carries a proof.</p>
 <p>Exclude <code>notTrueHere</code> at this commit. Report <code>couldNotCheck</code> as unknown with its reason. Synchronize the trusted ledger for <code>missingReceiptIds</code>. Search failure leaves rules unknown.</p></section>
-<section><h2>Connect an agent</h2><p>The Claude Code and Codex plugins use the same skill and start a stdio server in the target Git repository. Configure Meko separately.</p>
+<section><h2>Connect an agent</h2><p>The <a href="https://github.com/loktrishal-05/proofmemory/blob/main/README.md#plugins-and-mcp">Claude Code plugin</a> starts ProofMemory and loads Meko from <code>.mcp.json</code>. Meko requires sign-in.</p>
+<p>The Codex plugin provides only the skill. Register the server separately with <code>codex mcp add proofmemory -- node /absolute/path/to/ProofMemory/src/cli.ts mcp</code>.</p>
 <p>For other clients, <code>node src/cli.ts mcp-config</code> prints absolute paths without editing settings.</p>
-<p><a href="https://github.com/loktrishal-05/proofmemory/blob/main/test/integration.test.ts">Integration tests</a> launched all three configurations from a relocated copy. A live installed-plugin session remains unverified.</p>
+<p>Claude Code 2.1.358 and Codex CLI 0.180.0 exposed all three tools to a fake local model. A session with an installed plugin and a real model remains unverified.</p>
 <p>The <a href="https://github.com/loktrishal-05/proofmemory/blob/main/src/mcp.ts">three tools</a> are <code>recall_decisions</code>, <code>get_receipt</code> and <code>submit_decision</code>. A person should review the receipt, test and proposed memory before sharing outside MCP. Only <code>confirmedBy: "meko"</code> indicates checked promotion. The two historical promotions count as <code>reported</code>.</p></section>
 <section><h2>Find related files and check worker results</h2>
 <pre><code>node src/cli.ts map showcase/src/api/invoices.js --ref HEAD

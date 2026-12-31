@@ -70,11 +70,14 @@ function required(value: string | undefined, name: string) {
   return value;
 }
 
-function readJson(path: string, label = path): unknown {
+function readJson(path: string | number, label = path): unknown {
   const file = readFileSync(path, 'utf8');
   try {
-    return JSON.parse(file);
+    return JSON.parse(file.replace(/^\uFEFF/, ''));
   } catch {
+    if (path === 0) {
+      throw new InvalidInput('Expected the complete knowledgebase_search answer as JSON on stdin');
+    }
     throw new InvalidInput(`${label} is not valid JSON`);
   }
 }
@@ -124,8 +127,9 @@ async function doctor(repo: string) {
 }
 
 async function main() {
-  const { values, positionals } = parseArgs({
+  const { values, positionals, tokens } = parseArgs({
     allowPositionals: true,
+    tokens: true,
     options: {
       file: { type: 'string' },
       patch: { type: 'string', multiple: true },
@@ -152,6 +156,49 @@ async function main() {
   if (values.help || !command) {
     console.log(usage);
     return values.help ? 0 : 2;
+  }
+  const allowed: Record<string, string[]> = {
+    submit: ['file'],
+    list: [],
+    show: [],
+    map: ['ref'],
+    counter: ['patch', 'ref'],
+    share: values.yes ? ['yes', 'memory-id'] : [],
+    standards: [],
+    recall: ['query', 'meko-answer', 'ref', 'path', 'brief', 'max-bytes', 'max-response-bytes'],
+    handoff: id === 'create' ? ['file', 'base', 'query'] : ['file', 'base', 'results', 'head', 'resolve'],
+    review: ['base', 'head', 'staged'],
+    hook: [],
+    revoke: ['reason'],
+    audit: [],
+    doctor: values.rules ? ['rules', 'ref'] : [],
+    'mcp-config': [],
+    mcp: [],
+  };
+  if (!Object.hasOwn(allowed, command)) {
+    throw new InvalidInput(`Unknown command: ${command}\n\n${usage}`);
+  }
+  const takesArgument = ['show', 'map', 'counter', 'share', 'handoff', 'hook', 'revoke'].includes(command);
+  if (command !== 'standards' && positionals.length > (takesArgument ? 2 : 1)) {
+    throw new InvalidInput(`Unexpected argument for ${command}: ${positionals.at(-1)}`);
+  }
+  const seen = new Set<string>();
+  for (const token of tokens) {
+    if (token.kind !== 'option') {
+      continue;
+    }
+    const { name, value } = token;
+    if (!allowed[command]!.includes(name)) {
+      throw new InvalidInput(`Unexpected --${name} for ${command}`);
+    }
+    const repeatable = ['patch', 'path', 'resolve'].includes(name) || (name === 'head' && command === 'handoff');
+    if (seen.has(name) && !repeatable) {
+      throw new InvalidInput(`Duplicate --${name}`);
+    }
+    if (value !== undefined && !value.trim()) {
+      throw new InvalidInput(`--${name} must not be empty`);
+    }
+    seen.add(name);
   }
   if (command === 'mcp-config') {
     const proofmemory = { command: process.execPath, args: [import.meta.filename, 'mcp'] };
@@ -233,12 +280,7 @@ async function main() {
         if (values['meko-answer'] !== '-' || values.query !== undefined) {
           throw new InvalidInput('Use --meko-answer - without --query to read JSON from stdin');
         }
-        const input = readFileSync(0, 'utf8');
-        try {
-          mekoAnswer = JSON.parse(input);
-        } catch {
-          throw new InvalidInput('Expected the complete knowledgebase_search answer as JSON on stdin');
-        }
+        mekoAnswer = readJson(0);
       }
       const answer = await recallDecisions(repo, {
         query: values.query, mekoAnswer, ref: values.ref, paths: values.path,
@@ -248,14 +290,14 @@ async function main() {
       return 0;
     }
     case 'handoff': {
+      if (id !== 'create' && id !== 'check') {
+        throw new InvalidInput('Use handoff create or handoff check');
+      }
       const tasks = readJson(required(values.file, '--file'));
       if (id === 'create') {
         const assignments = await createHandoff(repo, tasks, values.base, values.query);
         console.log(JSON.stringify(assignments));
         return 0;
-      }
-      if (id !== 'check') {
-        throw new InvalidInput('Use handoff create or handoff check');
       }
       const results = readJson(required(values.results, '--results'));
       const report = await checkHandoff(repo, tasks, results, values.head ?? [], values.base, values.resolve);
@@ -267,7 +309,7 @@ async function main() {
         throw new InvalidInput('Use --staged without --base or --head');
       }
       const base = values.staged ? await resolveCommit(repo, 'HEAD') : required(values.base, '--base');
-      const head = values.staged ? await stagedCommit(repo, base) : required(values.head?.at(-1), '--head');
+      const head = values.staged ? await stagedCommit(repo, base) : required(values.head?.[0], '--head');
       // The hook's index belongs to the pending commit. Review worktrees need their own.
       delete process.env.GIT_INDEX_FILE;
       const report = await review(repo, base, head);
@@ -346,8 +388,6 @@ async function main() {
     case 'mcp':
       await serve(repo);
       return 0;
-    default:
-      throw new InvalidInput(`Unknown command: ${command}\n\n${usage}`);
   }
 }
 

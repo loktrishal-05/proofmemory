@@ -323,9 +323,10 @@ footer{padding-block:2rem 4rem;color:var(--soft)}
 const firstShares = 'Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026.';
 const attacks = 'Documents supplied in mekoAnswer appear only as unverified guidance. Fabricated test output with matching exit codes can earn a verified receipt.';
 const keyLimit = 'Sessions 3 and 4 used agent sign-in. The live API-key route remains unverified. Tests used a stand-in server.';
-const plugins = `<p>The Claude Code and Codex plugins use the same skill and start a stdio server in the target Git repository. Configure Meko separately.</p>
+const plugins = `<p>The <a href="${source}/README.md#plugins-and-mcp">Claude Code plugin</a> starts ProofMemory and loads Meko from <code>.mcp.json</code>. Meko requires sign-in.</p>
+<p>The Codex plugin provides only the skill. Register the server separately with <code>codex mcp add proofmemory -- node /absolute/path/to/ProofMemory/src/cli.ts mcp</code>.</p>
 <p>For other clients, <code>node src/cli.ts mcp-config</code> prints absolute paths without editing settings.</p>
-<p><a href="${source}/test/integration.test.ts">Integration tests</a> launched all three configurations from a relocated copy. A live installed-plugin session remains unverified.</p>`;
+<p>Claude Code 2.1.358 and Codex CLI 0.180.0 exposed all three tools to a fake local model. A session with an installed plugin and a real model remains unverified.</p>`;
 const context = `<p><code>--brief</code> returns a commit and rules with ID, key, claim and paths. <code>--path</code> prioritizes matches. Recall returns up to five rules and five excerpts.</p>
 <p><code>--max-bytes</code> counts claims, reasons (even when hidden) and excerpts. <code>--max-response-bytes</code> caps the complete minified recall JSON. Recall fails if required warnings and omissions cannot fit.</p>
 <p>Both limits measure UTF-8 bytes. Neither measures tokens. Check <code>omitted</code> and <code>omittedStandards</code> for gaps.</p>`;

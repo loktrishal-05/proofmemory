@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
-import { audit, receiptId, record } from '../src/store.ts';
+import { audit, ledgerPath, receiptId, record } from '../src/store.ts';
 import { verifyChain } from '../src/vendor/ledger.ts';
 
 function check(t: TestContext, ...entries: object[]) {
@@ -25,6 +25,18 @@ const receipt = { type: 'receipt', id: 'a', ruleKey: 'shop', verdict: 'verified'
 const share = { type: 'shared', receiptId: 'a' };
 const revoke = { type: 'revoked', receiptId: 'a' };
 const retry = { ...receipt, verdict: 'inconclusive' };
+
+test('audit reports a malformed CRLF line after a valid record', t => {
+  const repo = mkdtempSync(join(tmpdir(), 'proofmemory-audit-'));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  record(repo, { type: 'note' });
+  appendFileSync(ledgerPath(repo), '{bad\r\n');
+  const result = audit(repo);
+  assert.equal(result.ok, false);
+  assert.equal(result.firstBadSeq, 2);
+  assert.equal(result.records.length, 1);
+  assert.match(result.reason!, /Invalid ledger JSON/);
+});
 
 for (const [name, entries, reason] of [
   ['share before receipt', [share], /unknown receipt/],
@@ -58,6 +70,9 @@ for (const [name, invalid] of [
   ['empty passing runs', { ...evidence, withChange: [] }],
   ['one failed run after the change', { ...evidence, withChange: [before[0], ...after.slice(1)] }],
   ['different seeds', { ...evidence, withChange: after.toReversed() }],
+  ['missing seed numbers', { withoutChange: [{ outcome: 'fail' }], withChange: [{ outcome: 'pass' }] }],
+  ['repeated seeds', { withoutChange: [before[0], before[0], before[0]], withChange: [after[0], after[0], after[0]] }],
+  ['missing runs', { withoutChange: before.slice(1), withChange: after.slice(1) }],
 ] as const) {
   test(`audit rejects verified proof with ${name}`, t => {
     const result = check(t, { ...receipt, evidence: invalid });
@@ -75,6 +90,7 @@ test('audit accepts a flaky proof with one failure and binds the explicit flaky 
   const withoutChange = [{ seed: 1, outcome: 'fail' }, ...withChange.slice(1)];
   const proof = { ...receipt, ...fields, id: receiptId(fields), evidence: { withChange, withoutChange } };
   assert.ok(check(t, proof).ok);
+  assert.match(check(t, { ...proof, evidence }).reason!, /evidence/);
   assert.match(check(t, { ...proof, flaky: false }).reason!, /ID/);
   assert.match(check(t, { ...proof, claim: 'Altered' }).reason!, /ID/);
 });

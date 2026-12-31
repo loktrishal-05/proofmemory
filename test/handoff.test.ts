@@ -93,6 +93,22 @@ test('canonical digest binds the whole task and overlapping scopes fail at creat
   await assert.rejects(checkHandoff(repo, [wide], [worker], ['worker-0']), /Missing result/);
 });
 
+test('absolute paths cannot normalize to empty assignment scopes', async () => {
+  for (const path of ['/', '//', '/src/..']) {
+    await assert.rejects(createHandoff(repo, [{ ...tasks[0], paths: [path] }]), /Unsafe/);
+  }
+});
+
+test('handoff reads Windows UTF-8 JSON and requires a head for each result', async () => {
+  const file = 'tâches locales.json';
+  const json = JSON.stringify(tasks, null, 2).replaceAll('\n', '\r\n');
+  writeFileSync(join(repo, file), '\uFEFF' + json);
+  assert.deepEqual(await cli('create', '--file', file), assignments);
+  writeFileSync(join(repo, 'plan.json'), JSON.stringify(assignments));
+  writeFileSync(join(repo, 'reports.json'), JSON.stringify(results));
+  await assert.rejects(cli('check', '--file', 'plan.json', '--results', 'reports.json'), { code: 2 });
+});
+
 test('stale base, changed head, fabricated or missing work and bad citations cannot complete', async () => {
   const [first] = assignments;
   const [worker] = results;

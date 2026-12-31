@@ -25,7 +25,9 @@ An agent submits a claim, a patch and a `node:test` test. ProofMemory checks tha
 
 ## Agent setup
 
-The [Claude Code and Codex plugins](../README.md#plugins-and-mcp) use one skill and launch ProofMemory in the target Git repository. Other clients can copy the absolute stdio paths printed by `node src/cli.ts mcp-config`. The [integration test](../test/integration.test.ts) launches all three configurations from a relocated copy, lists `recall_decisions`, `get_receipt` and `submit_decision`, and exercises recall. A live installed-plugin session remains unverified. Configure Meko separately.
+The [Claude Code and Codex plugins](../README.md#plugins-and-mcp) share one skill. Claude Code starts ProofMemory and loads Meko from `.mcp.json`. Meko requires sign-in. Codex installs only the skill and requires separate server registration. Other clients can copy the absolute stdio paths printed by `node src/cli.ts mcp-config`.
+
+The [integration test](../test/integration.test.ts) runs all three commands from a relocated copy and exercises recall. Both clients exposed `recall_decisions`, `get_receipt` and `submit_decision` to a fake local model. A session with an installed plugin and a real model remains unverified.
 
 ## How it uses Meko
 

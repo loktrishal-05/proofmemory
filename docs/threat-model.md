@@ -4,9 +4,9 @@ ProofMemory helps a team notice broken rules, misleading search results and inco
 
 ## Clients and repositories
 
-The Claude Code and Codex plugins start a local stdio server with the caller’s working directory. Review the [skill](../skills/proofmemory/SKILL.md), [Claude manifest](../.claude-plugin/plugin.json) and [Codex configuration](../.codex-plugin/mcp.json). Check which Git repository the client starts in and trust the package and Node executable it launches. `node src/cli.ts mcp-config` prints absolute paths that may identify your account or directory layout. It changes no client settings and grants no Meko access.
+The [Claude Code plugin](../.claude-plugin/plugin.json) starts ProofMemory and also registers the remote Meko server from [`.mcp.json`](../.mcp.json). Review that endpoint before signing in. The [Codex plugin](../.codex-plugin/plugin.json) provides only the [skill](../skills/proofmemory/SKILL.md). [Register ProofMemory separately](../README.md#plugins-and-mcp) in Codex. Check which Git repository the client starts in and trust the package and Node executable it launches. `node src/cli.ts mcp-config` prints absolute paths that may identify your account or directory layout. It changes no client settings and grants no Meko access.
 
-The [integration test](../test/integration.test.ts) starts the configured processes from a relocated copy. A live installed-plugin session remains unverified. A connected agent can read local receipts and submit patches that run code and write verdicts. Keep repository credentials out of untrusted worktrees.
+The [integration test](../test/integration.test.ts) starts the configured processes from a relocated copy. Both clients exposed all three tools to a fake local model. A session with an installed plugin and a real model remains unverified. A connected agent can read local receipts and submit patches that run code and write verdicts. Keep repository credentials out of untrusted worktrees.
 
 ## Search and standards
 

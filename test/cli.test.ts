@@ -7,6 +7,7 @@ import { createInterface } from 'node:readline';
 import { after, before, test } from 'node:test';
 import { commit, createShop, decide, goodChange, newStyleHandler, oldStyleHandler } from '../demo/fixture.ts';
 import { submit } from '../src/gate.ts';
+import { revoke } from '../src/memory.ts';
 import { git, resolveCommit } from '../src/run.ts';
 import { audit, ledgerPath, receipts, record } from '../src/store.ts';
 
@@ -31,6 +32,50 @@ function run(...args: string[]) {
     });
   });
 }
+
+test('commands reject misplaced options, extra arguments and duplicate single values', async () => {
+  for (const args of [
+    ['list', 'extra'], ['audit', '--staged'], ['doctor', '--ref', 'HEAD'],
+    ['review', '--base', 'HEAD', '--head', 'missing', '--head', 'HEAD'],
+    ['review', '--base', 'missing', '--base', 'HEAD', '--head', 'HEAD'],
+    ['counter', 'r', '--patch', 'good', '--patch='], ['map', 'src/api/orders.js', '--ref='],
+    ['revoke', 'r', '--reason', '  '],
+    ['handoff', 'bogus', '--file', 'absent.json'],
+  ]) {
+    const result = await run(...args);
+    assert.equal(result.code, 2, args.join(' '));
+    assert.equal(result.stdout, '');
+  }
+});
+
+test('an empty ledger still requires real revisions for review, doctor and recall', async () => {
+  for (const args of [
+    ['review', '--base', 'HEAD', '--head', 'absent'],
+    ['review', '--base', 'absent', '--head', 'HEAD'],
+    ['doctor', '--rules', '--ref', 'absent'],
+    ['recall', '--meko-answer', '-', '--ref', 'absent'],
+  ]) {
+    const result = spawnSync(process.execPath, [cli, ...args], {
+      cwd: shop.repo, input: '{"results":[]}', encoding: 'utf8',
+    });
+    assert.notEqual(result.status, 0, args.join(' '));
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, /absent/);
+  }
+});
+
+test('a revocation recorded while preparing another is written only once', async t => {
+  const { repo, remove } = await createShop();
+  t.after(remove);
+  record(repo, { type: 'receipt', id: 'r', verdict: 'rejected' });
+  const timestamp = new Date().toISOString();
+  t.mock.method(Date.prototype, 'toISOString', () => {
+    record(repo, { type: 'revoked', receiptId: 'r' });
+    return timestamp;
+  }, { times: 1 });
+  revoke(repo, 'r', 'Replaced');
+  assert.equal(audit(repo).ok, true);
+});
 
 test('commands use the documented exit codes', async () => {
   const good = join(shop.repo, 'good.json');
@@ -220,6 +265,14 @@ test('CLI and MCP reject ambiguous sources, incomplete answers and explicit sear
   assert.equal(errors[0].content[0].text, failed.stderr.trim());
   assert.match(errors[1].content[0].text, /exactly one/);
   assert.match(errors[2].content[0].text, /index 0/);
+});
+
+test('recall reads UTF-8 stdin with a byte order mark and CRLF', () => {
+  const result = spawnSync(process.execPath, [cli, 'recall', '--meko-answer', '-'], {
+    cwd: shop.repo, input: '\uFEFF{\r\n"results":[]\r\n}', encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).rules, []);
 });
 
 test('recall preserves stdin read errors', () => {
@@ -531,6 +584,24 @@ test('a complete revocation missing its newline blocks reads and appends', async
   assert.throws(() => receipts(other.repo), /newline/);
   assert.throws(() => record(other.repo, { type: 'note' }), /newline/);
   assert.equal(readFileSync(file, 'utf8'), unterminated);
+});
+
+test('an invalid unterminated ledger cannot be discarded as a torn record', async t => {
+  const { repo, remove } = await createShop();
+  t.after(remove);
+  record(repo, { type: 'note' });
+  const file = ledgerPath(repo);
+  for (const invalid of ['garbage', '{"oops":}', '{"type":"note" broken']) {
+    writeFileSync(file, invalid);
+    assert.equal(audit(repo).ok, false, invalid);
+    assert.throws(() => record(repo, { type: 'note' }), /line 1/);
+    assert.equal(readFileSync(file, 'utf8'), invalid);
+  }
+  for (const partial of ['{', '{"type":', '{"type":"no', '{"type":"note"']) {
+    writeFileSync(file, partial);
+    assert.equal(audit(repo).ok, true, partial);
+    assert.equal(record(repo, { type: 'note' })!.seq, 1);
+  }
 });
 
 test('the ledger survives a torn last line and parallel writers, and shows edits', async () => {

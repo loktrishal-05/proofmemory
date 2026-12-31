@@ -29,7 +29,7 @@ export async function runProof(dir: string, receipt: Receipt, mode: 'replay' | '
   let result!: TestRun;
   for (const { seed } of seeds) {
     const run = await runTests(dir, files, seed);
-    if (run.skipped > 0 && (run.outcome === 'pass' || mode === 'counter')) {
+    if (run.skipped > 0) {
       return { ...run, outcome: 'error', detail: 'The proof test skips cases' };
     }
     if (run.outcome === 'error' || (run.outcome === 'fail' && mode === 'replay')) {
@@ -45,9 +45,6 @@ export async function runProof(dir: string, receipt: Receipt, mode: 'replay' | '
 }
 
 export async function replay(repo: string, ref: string, list: Receipt[]) {
-  if (list.length === 0) {
-    return new Map<string, Replay>();
-  }
   return replayAt(repo, await resolveCommit(repo, ref), list);
 }
 
@@ -322,7 +319,8 @@ export async function review(repo: string, base: string, head: string) {
 export function revoke(repo: string, id: string, reason: string) {
   const found = receiptDetails(repo, id);
   if (found.status !== 'revoked') {
-    record(repo, { type: 'revoked', receiptId: id, reason, at: new Date().toISOString() });
+    const event = { type: 'revoked', receiptId: id, reason, at: new Date().toISOString() };
+    record(repo, event, () => receiptDetails(repo, id).status !== 'revoked');
   }
   const wasShared = found.status === 'shared' || found.status === 'superseded';
   const note = wasShared

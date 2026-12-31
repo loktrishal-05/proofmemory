@@ -67,18 +67,23 @@ Start the ProofMemory server in the **Git repository you want to check**. Choose
 Run from the ProofMemory clone to add its [local marketplace](.claude-plugin/marketplace.json) and install the [plugin](.claude-plugin/plugin.json).
 
 ```sh
-claude plugin marketplace add .
+claude plugin marketplace add ./
 claude plugin install proofmemory@proofmemory-local
 ```
 
+Use the trailing slash. Claude Code rejects `.` alone. The plugin starts ProofMemory and also loads [`.mcp.json`](.mcp.json) from the repository root, adding a `meko` server that requires sign-in.
+
 ### Codex
 
-Use the [Codex marketplace](.agents/plugins/marketplace.json) from the same directory. Its [plugin manifest](.codex-plugin/plugin.json) points to the skill and [stdio server](.codex-plugin/mcp.json).
+From the same clone, add the [Codex marketplace](.agents/plugins/marketplace.json). The [plugin](.codex-plugin/plugin.json) provides only the skill. Register the server separately with the absolute path to your clone.
 
 ```sh
 codex plugin marketplace add .
 codex plugin add proofmemory@proofmemory-local
+codex mcp add proofmemory -- node /absolute/path/to/ProofMemory/src/cli.ts mcp
 ```
+
+Codex passes `${PLUGIN_ROOT}` literally in plugin MCP arguments. The absolute path lets the server start in the session’s folder. Setting `cwd` to `.` in a plugin would run it in the plugin cache.
 
 ### Other agents
 
@@ -88,7 +93,9 @@ node src/cli.ts mcp-config
 
 Copy the printed `mcpServers.proofmemory` entry into your client’s stdio settings. It contains absolute paths to Node and the CLI. The command leaves your settings alone. A shell-only agent can use the [CLI](#usage-and-command-reference) from the target repository with an absolute path to `src/cli.ts`.
 
-The [integration test](test/integration.test.ts) launches both plugin configurations and the generated one from a relocated copy. It checks MCP `2025-06-18` and these three tools. It does not install plugins in live clients.
+The [integration test](test/integration.test.ts) runs the Claude plugin command, the manual Codex command and the generated configuration from a relocated copy. It checks MCP `2025-06-18`, lists the three tools and calls recall.
+
+On 31 Dec 2026, Claude Code 2.1.358 and Codex CLI 0.180.0 each installed the plugin in a throwaway configuration. All three tools reached a fake local model through the Claude plugin and the separately registered Codex server. A session with an installed plugin and a real model remains unverified.
 
 | [MCP tool](src/mcp.ts) | When to call it |
 | --- | --- |
@@ -98,7 +105,7 @@ The [integration test](test/integration.test.ts) launches both plugin configurat
 
 ### Connect the project to Meko
 
-The plugins start ProofMemory. Configure Meko separately for live search. Follow [the repository instructions](AGENTS.md) and try a direct query first.
+Follow [the repository instructions](AGENTS.md) and try a direct query first. For agent sign-in, use the Meko server already registered by the Claude plugin or configure it separately if your client lacks one.
 
 | Route | Setup | What the agent sees |
 | --- | --- | --- |

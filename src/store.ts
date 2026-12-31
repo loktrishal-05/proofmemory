@@ -2,7 +2,7 @@
 import { hash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { appendLine, canonicalJson, loadLines, verifyChain } from './vendor/ledger.ts';
+import { appendLine, canonicalJson, InvalidLedgerJson, loadLines, verifyChain } from './vendor/ledger.ts';
 import type { LedgerRecord } from './vendor/ledger.ts';
 
 export type TestFile = { path: string; content: string };
@@ -29,6 +29,10 @@ export type Status = 'verified' | 'rejected' | 'inconclusive' | 'shared' | 'supe
 
 const staleLockMs = 30_000;
 
+export function proofRuns(flaky = false) {
+  return flaky ? 20 : 3;
+}
+
 export function ledgerPath(repo: string) {
   return join(repo, '.proofmemory', 'ledger.jsonl');
 }
@@ -41,7 +45,18 @@ export function receiptId({ ruleKey, claim, reason, paths, baseSha, flaky, patch
 }
 
 function checkChain(repo: string) {
-  const { records, droppedTail } = loadLines(ledgerPath(repo));
+  let lines;
+  try {
+    lines = loadLines(ledgerPath(repo));
+  } catch (error) {
+    if (!(error instanceof InvalidLedgerJson)) {
+      throw error;
+    }
+    const { records, firstBadSeq } = error;
+    const reason = verifyChain(records).reason ?? error.message;
+    return { ok: false, records, firstBadSeq, reason, droppedTail: false };
+  }
+  const { records, droppedTail } = lines;
   const chain = verifyChain(records);
   if (chain.ok && droppedTail) {
     // The vendor reader drops any unterminated line. Only torn JSON is safe to discard.
@@ -49,8 +64,15 @@ function checkChain(repo: string) {
     const tail = data.slice(data.lastIndexOf('\n') + 1);
     try {
       JSON.parse(tail);
-    } catch {
-      return { ...chain, records, droppedTail };
+    } catch (error) {
+      // Only recover an object cut off at EOF. Preserve earlier syntax errors or unknown diagnostics.
+      const { message } = error as SyntaxError;
+      const position = / at position (\d+)(?: \(line \d+ column \d+\))?$/.exec(message);
+      const atEnd = message === 'Unexpected end of JSON input' || Number(position?.[1]) === tail.length;
+      if (tail.startsWith('{') && atEnd) {
+        return { ...chain, records, droppedTail };
+      }
+      return { ok: false, firstBadSeq: records.length + 1, reason: 'Invalid ledger JSON', records, droppedTail };
     }
     return { ok: false, firstBadSeq: records.length + 1, reason: 'Complete ledger record missing its final newline', records, droppedTail };
   }
@@ -68,7 +90,9 @@ function checkReceipt(receipt: Receipt) {
   }
   const before = evidence?.withoutChange;
   const after = evidence?.withChange;
-  if (!Array.isArray(before) || !before.some(run => run?.outcome === 'fail')
+  if (!Array.isArray(before) || before.length !== proofRuns(receipt.flaky)
+      || !before.every((run, i) => run?.seed === i + 1)
+      || !before.some(run => run?.outcome === 'fail')
       || !before.every(run => run?.outcome === 'fail' || (receipt.flaky === true && run?.outcome === 'pass'))) {
     return 'Verified receipt lacks valid failure evidence without the change';
   }
