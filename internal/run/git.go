@@ -101,12 +101,26 @@ func copyIndex(from, to string) error {
 
 func worktree(repo, lock string, args ...string) (err error) {
 	deadline := time.Now().Add(60 * time.Second)
+	var transientSince time.Time
 	for {
 		err := os.Mkdir(lock, 0777)
 		if err == nil {
 			break
 		}
-		if !errors.Is(err, os.ErrExist) || !time.Now().Before(deadline) {
+		if errors.Is(err, os.ErrExist) {
+			transientSince = time.Time{}
+		} else if errors.Is(err, syscall.EBUSY) || isTransientMkdirError(err) {
+			// On Windows, mkdir on a directory still in DELETE_PENDING returns
+			// ERROR_ACCESS_DENIED (5) rather than ERROR_ALREADY_EXISTS.
+			if transientSince.IsZero() {
+				transientSince = time.Now()
+			} else if time.Since(transientSince) >= 5*time.Second {
+				return err
+			}
+		} else {
+			return err
+		}
+		if !time.Now().Before(deadline) {
 			return err
 		}
 		time.Sleep(25 * time.Millisecond)
