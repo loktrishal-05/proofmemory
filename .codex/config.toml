@@ -4,5 +4,5 @@
 url = "https://mcp.mekodata.ai/mcp"
 
 [mcp_servers.proofmemory]
-command = "node"
-args = ["src/cli.ts", "mcp"]
+command = "proofmemory"
+args = ["mcp"]

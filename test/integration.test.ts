@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -64,9 +64,17 @@ test('both plugins share a skill and the Claude, manual Codex and generated serv
   const [start] = claude.hooks.SessionStart;
   const [hook] = start.hooks;
   assert.equal(hook.type, 'command');
-  assert.deepEqual(hook.args, ['${CLAUDE_PLUGIN_ROOT}/src/cli.ts', 'brief', 'show', '--max-bytes', '8000']);
-  const args = hook.args.map((arg: string) => arg.replace('${CLAUDE_PLUGIN_ROOT}', () => root));
-  const show = () => execFileSync(hook.command, args, { cwd, encoding: 'utf8' });
+  assert.equal(hook.command, 'proofmemory');
+  assert.deepEqual(hook.args, ['brief', 'show', '--max-bytes', '8000']);
+  // Run the installed proofmemory binary when available; CI's Node job has no Go toolchain.
+  const probe = spawnSync(hook.command, ['--help'], { stdio: 'ignore', timeout: 5000 });
+  const installed = (probe.error as NodeJS.ErrnoException | undefined)?.code !== 'ENOENT';
+  const show = () => installed
+    ? execFileSync(hook.command, hook.args, { cwd, encoding: 'utf8' })
+    : execFileSync(process.execPath, [cli, ...hook.args], { cwd, encoding: 'utf8' });
+  if (!installed) {
+    t.diagnostic('proofmemory is not on PATH; ran hook args and MCP checks with src/cli.ts');
+  }
   assert.equal(show(), '');
   execFileSync(process.execPath, [cli, 'brief', 'goal', 'Check the shop'], { cwd });
   for (const source of ['startup', 'resume', 'clear', 'compact']) {
@@ -75,9 +83,9 @@ test('both plugins share a skill and the Claude, manual Codex and generated serv
   assert.match(show(), /Check the shop/);
 
   const claudeServer: Server = claude.mcpServers.proofmemory;
-  assert.deepEqual(claudeServer, { command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/src/cli.ts', 'mcp'] });
+  assert.deepEqual(claudeServer, { command: 'proofmemory', args: ['mcp'] });
   const servers = [
-    { command: claudeServer.command, args: claudeServer.args.map(arg => arg.replace('${CLAUDE_PLUGIN_ROOT}', () => root)) },
+    ...(installed ? [claudeServer] : []),
     { command: 'node', args: [cli, 'mcp'] },
     JSON.parse(config).mcpServers.proofmemory,
   ];
