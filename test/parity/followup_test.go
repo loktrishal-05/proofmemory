@@ -110,7 +110,12 @@ func TestReplacedLock(t *testing.T) {
 }
 
 func TestRelativeBriefStorage(t *testing.T) {
-	repo := t.TempDir()
+	// Beside the test, because a temporary directory on another drive has no relative path.
+	repo, err := os.MkdirTemp(".", "relative-brief-")
+	check(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(repo) })
+	repo, err = filepath.Abs(repo)
+	check(t, err)
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(repo))
 	gitFixture(t, repo, "init", "-q", "--separate-git-dir=metadata")
 	cwd, err := os.Getwd()
