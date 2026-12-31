@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
 import { parseArgs } from 'node:util';
+import { addNote, checkBrief, closeNote, setGoal, showBrief } from './brief.ts';
 import { serializeRecall } from './context.ts';
 import { counter } from './counter.ts';
 import { InvalidInput, submit } from './gate.ts';
@@ -20,6 +21,13 @@ const usage = `Usage: proofmemory <command>
   submit --file decision.json     Test a decision and write a receipt
   list                            List receipts and their status
   show ID                         Print one receipt with its evidence and test
+  brief goal TEXT [--path P]... [--replace]
+                                  Set the shared task goal and optional file scope
+  brief add constraint|decision|done|next|question TEXT [--agent NAME]
+                                  Append an unproven working note
+  brief close ID                  Finish an open next or question
+  brief show [--max-bytes N]      Print the active task brief (default 2000 bytes)
+  brief check                     List commits and changed files, exit 3 for changes outside scope
   map FILE [--ref REF]            Map static imports, importers, tests and ledger receipts (default HEAD)
   counter ID --patch FILE [--patch FILE...] [--ref REF]
                                   Check which changes the saved test catches (default HEAD)
@@ -48,6 +56,21 @@ const usage = `Usage: proofmemory <command>
 Exit codes: 0 ok, 1 error, 2 bad input, 3 rejected, rule broken or patch survived, 4 Meko unavailable, 5 inconclusive`;
 
 const verdictCodes = { verified: 0, rejected: 3, inconclusive: 5 };
+
+const briefCommands: Record<string, { args: number; flags: string[] }> = {
+  goal: { args: 3, flags: ['path', 'replace'] },
+  add: { args: 4, flags: ['agent'] },
+  close: { args: 3, flags: [] },
+  show: { args: 2, flags: ['max-bytes'] },
+  check: { args: 2, flags: [] },
+};
+
+function clearGitOverrides() {
+  delete process.env.GIT_INDEX_FILE;
+  delete process.env.GIT_DIR;
+  delete process.env.GIT_WORK_TREE;
+  delete process.env.GIT_COMMON_DIR;
+}
 
 function print(value: unknown) {
   console.log(JSON.stringify(value, null, 2));
@@ -138,6 +161,8 @@ async function main() {
       path: { type: 'string', multiple: true },
       'max-bytes': { type: 'string' },
       brief: { type: 'boolean' },
+      replace: { type: 'boolean' },
+      agent: { type: 'string' },
       'max-response-bytes': { type: 'string' },
       ref: { type: 'string' },
       rules: { type: 'boolean' },
@@ -157,10 +182,12 @@ async function main() {
     console.log(usage);
     return values.help ? 0 : 2;
   }
+  const brief = command === 'brief' && id && Object.hasOwn(briefCommands, id) ? briefCommands[id] : undefined;
   const allowed: Record<string, string[]> = {
     submit: ['file'],
     list: [],
     show: [],
+    brief: brief?.flags ?? [],
     map: ['ref'],
     counter: ['patch', 'ref'],
     share: values.yes ? ['yes', 'memory-id'] : [],
@@ -179,7 +206,8 @@ async function main() {
     throw new InvalidInput(`Unknown command: ${command}\n\n${usage}`);
   }
   const takesArgument = ['show', 'map', 'counter', 'share', 'handoff', 'hook', 'revoke'].includes(command);
-  if (command !== 'standards' && positionals.length > (takesArgument ? 2 : 1)) {
+  const maxArgs = brief?.args ?? (takesArgument ? 2 : 1);
+  if (command !== 'standards' && positionals.length > maxArgs) {
     throw new InvalidInput(`Unexpected argument for ${command}: ${positionals.at(-1)}`);
   }
   const seen = new Set<string>();
@@ -205,19 +233,53 @@ async function main() {
     print({ mcpServers: { proofmemory } });
     return 0;
   }
-  const local = command === 'counter' || command === 'map' || command === 'handoff';
-  if (local) {
-    delete process.env.GIT_INDEX_FILE;
-    delete process.env.GIT_DIR;
-    delete process.env.GIT_WORK_TREE;
+  const local = command === 'counter' || command === 'map' || command === 'handoff' || command === 'brief';
+  if (local || command === 'mcp') {
+    clearGitOverrides();
   }
-  const repo = await repoRoot(process.cwd());
+  let repo: string;
+  try {
+    repo = await repoRoot(process.cwd());
+  } catch (error) {
+    if (command === 'brief' && id === 'show' && /not a git repository/i.test((error as Error).message)) {
+      return 0;
+    }
+    throw error;
+  }
   // An unstaged .env must not select a different Git index or hooks directory.
   const search = command === 'handoff' && id === 'create' && values.query !== undefined;
-  if (command !== 'hook' && (!local || search) && !values.staged && !values.rules && existsSync(join(repo, '.env'))) {
+  const writingBrief = brief && id !== 'show' && id !== 'check';
+  const loadEnv = !local || search || writingBrief;
+  if (command !== 'hook' && loadEnv && !values.staged && !values.rules && existsSync(join(repo, '.env'))) {
     process.loadEnvFile(join(repo, '.env'));
+    if (writingBrief || command === 'mcp') {
+      clearGitOverrides();
+    }
   }
   switch (command) {
+    case 'brief': {
+      const [, , value, text] = positionals;
+      switch (id) {
+        case 'goal':
+          console.log(await setGoal(repo, required(value, 'TEXT'), values.path, values.replace));
+          return 0;
+        case 'add':
+          console.log(await addNote(repo, required(value, 'KIND'), required(text, 'TEXT'), values.agent));
+          return 0;
+        case 'close':
+          console.log(await closeNote(repo, required(value, 'ID')));
+          return 0;
+        case 'show':
+          process.stdout.write(await showBrief(repo, byteBudget('max-bytes', values['max-bytes'])));
+          return 0;
+        case 'check': {
+          const { output, outside } = await checkBrief(repo);
+          process.stdout.write(output);
+          return outside.length ? 3 : 0;
+        }
+      }
+      throw new InvalidInput('Use brief goal, add, close, show or check');
+    }
     case 'submit': {
       const decision = readJson(required(values.file, '--file'), 'The decision file');
       const { tests, ...receipt } = await submit(repo, decision);
