@@ -1,7 +1,7 @@
 // Runs the benchmark: node benchmark/run.ts --round 1 --repeats 3. It spends Claude and Codex usage.
 // Finished runs are kept, so running it again only fills in what is missing. --report writes round 3 separately.
 // Preview round 3 with node benchmark/run.ts --dry-run. Round 3 spending requires --round 3 --execute.
-import { spawn } from 'node:child_process';
+import { agents, claudeModel, codexModel, commands, start, usage, type Agent } from './agents.ts';
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -36,60 +36,13 @@ const order = JSON.parse(readFileSync(new URL('meko-order.json', results), 'utf8
 const conditions = ['no memory', 'ordinary Meko', 'Meko + ProofMemory'] as const;
 const round3Conditions = ['no memory', 'ordinary Meko', 'gate only', 'Meko + ProofMemory'] as const;
 const round3Tasks = tasks.filter(task => task.other);
-const agents = ['claude', 'codex'] as const;
-const claudeModel = 'claude-sonnet-5-6';
-const codexModel = 'gpt-6.2-sol';
-const limitMs = 240_000;
 
 type Condition = typeof round3Conditions[number];
-type Agent = typeof agents[number];
 type Run = {
   key: string; round?: number; task: string; kind: Task['kind']; condition: Condition; agent: Agent; repeat: number;
   finished: boolean; works: boolean; follows: boolean; seconds: number;
   inputTokens: number | null; outputTokens: number | null; code: string | null;
 };
-
-const commands: Record<Agent, string> = {
-  claude: `claude -p --model ${claudeModel} --output-format json --strict-mcp-config --setting-sources "" --disable-slash-commands `
-    + '--no-session-persistence --tools Read,Write,Edit,Glob,Grep --allowedTools Read,Write,Edit,Glob,Grep',
-  // Without a named Windows sandbox, Codex refuses to write files there.
-  codex: `codex exec --json --ephemeral --ignore-user-config -s workspace-write -c model=${codexModel} `
-    + '-c model_reasoning_effort=low -c windows.sandbox=unelevated -',
-};
-
-function start(command: string, cwd: string, input: string) {
-  return new Promise<{ code: number | null; output: string }>(resolve => {
-    const child = spawn(command, { cwd, shell: true, stdio: ['pipe', 'pipe', 'ignore'] });
-    let output = '';
-    child.stdout.on('data', chunk => { output += chunk; });
-    const timer = setTimeout(() => {
-      if (process.platform === 'win32') {
-        spawn('taskkill', ['/pid', String(child.pid), '/t', '/f']);
-      } else {
-        child.kill();
-      }
-    }, limitMs);
-    child.on('close', code => {
-      clearTimeout(timer);
-      resolve({ code, output });
-    });
-    child.stdin.end(input);
-  });
-}
-
-function usage(agent: Agent, output: string) {
-  try {
-    if (agent === 'claude') {
-      const { usage: used } = JSON.parse(output);
-      return [used.input_tokens + used.cache_read_input_tokens + used.cache_creation_input_tokens, used.output_tokens];
-    }
-    const last = output.split('\n').filter(line => line.includes('"turn.completed"')).at(-1)!;
-    const { usage: used } = JSON.parse(last);
-    return [used.input_tokens, used.output_tokens];
-  } catch {
-    return [null, null];
-  }
-}
 
 function searchKeys(task: Task, condition: Condition): string[] {
   if (condition === 'no memory') return [];
