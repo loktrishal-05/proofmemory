@@ -84,6 +84,18 @@ test('both marketplaces use the same skill and launch the relocated package in t
   }
 });
 
+test('stdio get_receipt rejects non-string IDs and extra fields without losing the next request', () => {
+  const server = { command: process.execPath, args: [resolve('src/cli.ts'), 'mcp'] };
+  const id = 'PM-573ada7cc5c867e5';
+  const requests = [{ id: [id] }, { id, extra: true }, { id }].map((args, index) => ({
+    jsonrpc: '2.0', id: index, method: 'tools/call', params: { name: 'get_receipt', arguments: args },
+  }));
+  const [array, extra, valid] = exchange(process.cwd(), server, requests);
+  assert.equal(array.result.isError, true);
+  assert.equal(extra.result.isError, true);
+  assert.equal(JSON.parse(valid.result.content[0].text).receipt.id, id);
+});
+
 test('stdio negotiates a tested version and recovers from malformed requests', () => {
   const server = { command: process.execPath, args: [resolve('src/cli.ts'), 'mcp'] };
   const [start, ...replies] = exchange(process.cwd(), server, [
