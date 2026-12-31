@@ -2,9 +2,19 @@ package safepath
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"syscall"
 )
+
+// Unlink removes a file but never a directory, even if the name changed.
+func Unlink(path string) error {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return err
+	}
+	return syscall.Unlink(extendedPath(abs))
+}
 
 func isLink(info os.FileInfo) bool {
 	// Windows junctions are name-surrogate reparse points. Go can

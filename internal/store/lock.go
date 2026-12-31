@@ -21,7 +21,7 @@ func lock(path string) error {
 			_, writeErr := f.WriteString(strconv.Itoa(os.Getpid()))
 			closeErr := f.Close()
 			if writeErr != nil || closeErr != nil {
-				os.Remove(path)
+				safepath.Unlink(path)
 				return errors.Join(writeErr, closeErr)
 			}
 			return nil
@@ -39,7 +39,7 @@ func lock(path string) error {
 				return err
 			}
 			if time.Since(info.ModTime()) > staleLock {
-				if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+				if err := safepath.Unlink(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 					return err
 				}
 			}
@@ -62,7 +62,7 @@ func WithFileLock(path string, write func() error) (err error) {
 		return err
 	}
 	defer func() {
-		if removeErr := os.Remove(name); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) && err == nil {
+		if removeErr := safepath.Unlink(name); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) && err == nil {
 			err = removeErr
 		}
 	}()
