@@ -3,18 +3,20 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
+import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { addNote, checkBrief, closeNote, setGoal, showBrief } from './brief.ts';
 import { serializeRecall } from './context.ts';
 import { counter } from './counter.ts';
-import { InvalidInput, submit } from './gate.ts';
+import { digest, InvalidInput, submit } from './gate.ts';
 import { checkHandoff, createHandoff } from './handoff.ts';
 import { codeMap } from './map.ts';
 import { serve } from './mcp.ts';
 import { Meko, MekoUnavailable } from './meko.ts';
-import { memoryText, PolicyError, recallDecisions, receiptDetails, recordShared, replay, review, revoke, share } from './memory.ts';
+import { PolicyError, publication, recallDecisions, receiptDetails, replay, review, revoke, share } from './memory.ts';
 import { repoRoot, resolveCommit, runTests, stagedCommit } from './run.ts';
 import { audit, receipts } from './store.ts';
+import { redact } from './vendor/security/redact.ts';
 
 const usage = `Usage: proofmemory <command>
 
@@ -31,15 +33,15 @@ const usage = `Usage: proofmemory <command>
   map FILE [--ref REF]            Map static imports, importers, tests and ledger receipts (default HEAD)
   counter ID --patch FILE [--patch FILE...] [--ref REF]
                                   Check which changes the saved test catches (default HEAD)
-  share ID                        Preview the named receipt, proof and memory before sharing
-  share ID --yes                  Promote after human review and confirm with Meko. Cannot be undone from here
-  share ID --yes --memory-id ID   Report a manual promotion without Meko confirmation
-  standards FILE...               Upload style guides, decision records or API rules to Meko's knowledge base
+  share ID [--memory-id ID] [--confirm]
+                                  Preview promotion or an unconfirmed report. --confirm prompts at a terminal
+  standards FILE... [--confirm]   Preview maintainer documents. --confirm prompts before upload
   recall (--query TEXT | --meko-answer -) [--ref REF] [--path FILE]... [--max-bytes N]
-         [--brief] [--max-response-bytes N]
+         [--brief] [--explain] [--max-response-bytes N]
                                   Prefer a direct search. For OAuth, pipe the whole knowledgebase_search JSON
                                   answer to stdin. Its documents are unverified guidance.
-  review --base REF --head REF    Re-run every proven rule against a branch
+  review --base REF --head REF [--strict]
+                                  Re-run proven rules. Strict checks all recorded seeds and completeness
   review --staged                  Check staged changes against HEAD
   handoff create --file tasks.json [--base REF] [--query TEXT]
                                   Print assignments with a shared base (default HEAD) and optional shared search
@@ -74,6 +76,23 @@ function clearGitOverrides() {
 
 function print(value: unknown) {
   console.log(JSON.stringify(value, null, 2));
+}
+
+async function readConfirmation(preview: object, name: string) {
+  const { stdin, stdout, stderr } = process;
+  if (!stdin.isTTY || !stdout.isTTY || !stderr.isTTY) {
+    throw new InvalidInput('Confirmation requires a trusted interactive terminal');
+  }
+  print(preview);
+  stderr.write(`Review the full preview. Type ${name} followed by a space and the digest, or Enter to cancel: `);
+  const lines = createInterface({ input: stdin, output: stderr });
+  try {
+    for await (const line of lines) {
+      return line;
+    }
+  } finally {
+    lines.close();
+  }
 }
 
 function byteBudget(name: string, value?: string) {
@@ -163,6 +182,7 @@ async function main() {
       brief: { type: 'boolean' },
       replace: { type: 'boolean' },
       agent: { type: 'string' },
+      explain: { type: 'boolean' },
       'max-response-bytes': { type: 'string' },
       ref: { type: 'string' },
       rules: { type: 'boolean' },
@@ -171,9 +191,10 @@ async function main() {
       results: { type: 'string' },
       resolve: { type: 'string', multiple: true },
       staged: { type: 'boolean' },
+      strict: { type: 'boolean' },
       reason: { type: 'string' },
       'memory-id': { type: 'string' },
-      yes: { type: 'boolean' },
+      confirm: { type: 'boolean' },
       help: { type: 'boolean' },
     },
   });
@@ -190,11 +211,11 @@ async function main() {
     brief: brief?.flags ?? [],
     map: ['ref'],
     counter: ['patch', 'ref'],
-    share: values.yes ? ['yes', 'memory-id'] : [],
-    standards: [],
-    recall: ['query', 'meko-answer', 'ref', 'path', 'brief', 'max-bytes', 'max-response-bytes'],
+    share: ['confirm', 'memory-id'],
+    standards: ['confirm'],
+    recall: ['query', 'meko-answer', 'ref', 'path', 'brief', 'explain', 'max-bytes', 'max-response-bytes'],
     handoff: id === 'create' ? ['file', 'base', 'query'] : ['file', 'base', 'results', 'head', 'resolve'],
-    review: ['base', 'head', 'staged'],
+    review: ['base', 'head', 'staged', 'strict'],
     hook: [],
     revoke: ['reason'],
     audit: [],
@@ -310,27 +331,50 @@ async function main() {
       return report.results.some(result => result.outcome === 'unchecked') ? 5 : 0;
     }
     case 'share': {
-      const found = receiptDetails(repo, required(id, 'ID'));
-      if (!values.yes) {
-        print(found);
-        console.error(`Memory text: ${memoryText(found.receipt)}\n`);
-        console.error('Read the claim and the test above. Every member of the Meko datapack will see this decision, '
-          + 'and it cannot be undone from here. To share it, run the command again with --yes');
-        return 2;
-      }
-      if (values['memory-id'] !== undefined) {
-        print(recordShared(repo, id!, values['memory-id']));
+      const name = required(id, 'ID');
+      const memoryId = values['memory-id'];
+      const datapackId = process.env.MEKO_DATAPACK_ID?.trim() || null;
+      const preview = publication(repo, name, datapackId, memoryId);
+      if (preview.status === 'shared') {
+        print({ id: name, status: preview.status, confirmedBy: preview.confirmedBy, note: 'Already shared' });
         return 0;
       }
-      print(await share(repo, id!, Meko.fromEnvironment()));
+      if (!values.confirm) {
+        print(preview);
+        return 2;
+      }
+      const target = memoryId === undefined ? Meko.fromEnvironment() : { memoryId, datapackId: datapackId ?? '' };
+      print(await share(repo, name, target, plan => readConfirmation(plan, name)));
       return 0;
     }
     case 'standards': {
       const files = positionals.slice(1);
       required(files[0], 'FILE');
+      const datapackId = process.env.MEKO_DATAPACK_ID?.trim() || null;
+      const documents = files.map(file => ({ filename: basename(file), digest: digest(readFileSync(file)) }));
+      const fields = { mode: 'maintainer standards', datapackId, documents };
+      if (JSON.stringify(redact(fields)) !== JSON.stringify(fields)) {
+        throw new InvalidInput('Check standard filenames and destination for secrets');
+      }
+      const preview = { ...fields, digest: digest(JSON.stringify(fields)) };
+      if (!values.confirm) {
+        print(preview);
+        return 2;
+      }
       const meko = Meko.fromEnvironment();
-      for (const file of files) {
-        print({ file, status: await meko.uploadDocument(basename(file), readFileSync(file)) });
+      if (await readConfirmation(preview, 'standards') !== `standards ${preview.digest}`) {
+        throw new InvalidInput('Upload cancelled or confirmation mismatched');
+      }
+      const contents = files.map(file => readFileSync(file));
+      if (meko.datapackId !== datapackId || contents.some((bytes, i) => digest(bytes) !== documents[i]!.digest)) {
+        throw new PolicyError('Standards changed. Review a fresh preview');
+      }
+      for (const [i, { filename }] of documents.entries()) {
+        try {
+          print({ filename, status: await meko.uploadDocument(filename, contents[i]!) });
+        } catch {
+          throw new MekoUnavailable('Document upload or indexing interrupted. Reconcile the datapack before retrying.');
+        }
       }
       return 0;
     }
@@ -346,7 +390,7 @@ async function main() {
       }
       const answer = await recallDecisions(repo, {
         query: values.query, mekoAnswer, ref: values.ref, paths: values.path,
-        brief: values.brief, maxBytes, maxResponseBytes,
+        brief: values.brief, explain: values.explain, maxBytes, maxResponseBytes,
       });
       process.stdout.write(serializeRecall(answer) + (answer.commit ? '' : '\n'));
       return 0;
@@ -367,15 +411,18 @@ async function main() {
       return verdictCodes[report.verdict];
     }
     case 'review': {
-      if (values.staged && (values.base !== undefined || values.head !== undefined)) {
-        throw new InvalidInput('Use --staged without --base or --head');
+      if (values.staged && (values.base !== undefined || values.head !== undefined || values.strict)) {
+        throw new InvalidInput('Use --staged without --base, --head or --strict');
       }
       const base = values.staged ? await resolveCommit(repo, 'HEAD') : required(values.base, '--base');
       const head = values.staged ? await stagedCommit(repo, base) : required(values.head?.[0], '--head');
       // The hook's index belongs to the pending commit. Review worktrees need their own.
       delete process.env.GIT_INDEX_FILE;
-      const report = await review(repo, base, head);
+      const report = await review(repo, base, head, values.strict);
       print(report);
+      if (values.strict) {
+        return report.findings.length ? 3 : report.inconclusive ? 5 : 0;
+      }
       if (report.inconclusive) {
         console.error('Review inconclusive. No rule reached the second check. See couldNotCheck for base test errors or skips.');
         return 5;

@@ -56,7 +56,7 @@ test('both plugins share a skill and the Claude, manual Codex and generated serv
   const cwd = join(repo, 'working directory');
   mkdirSync(cwd);
   const mekoAnswer = { results: [] };
-  const handoff = execFileSync(process.execPath, [cli, 'recall', '--meko-answer', '-', '--brief'], {
+  const handoff = execFileSync(process.execPath, [cli, 'recall', '--meko-answer', '-', '--brief', '--explain'], {
     cwd, input: JSON.stringify(mekoAnswer), encoding: 'utf8',
   });
   assert.equal(JSON.parse(handoff).commit, base);
@@ -82,7 +82,7 @@ test('both plugins share a skill and the Claude, manual Codex and generated serv
     JSON.parse(config).mcpServers.proofmemory,
   ];
   for (const server of servers) {
-    const params = { name: 'recall_decisions', arguments: { mekoAnswer, brief: true } };
+    const params = { name: 'recall_decisions', arguments: { mekoAnswer, brief: true, explain: true } };
     const replies = exchange(cwd, server, [
       initialize('2025-06-18'),
       { jsonrpc: '2.0', method: 'notifications/initialized' },
