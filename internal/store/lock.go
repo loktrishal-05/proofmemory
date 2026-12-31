@@ -13,41 +13,53 @@ import (
 
 const staleLock = 30 * time.Second
 
-func lock(path string) error {
+func lock(path string) (os.FileInfo, error) {
 	deadline := time.Now().Add(staleLock + 5*time.Second)
 	for {
 		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0666)
 		if err == nil {
 			_, writeErr := f.WriteString(strconv.Itoa(os.Getpid()))
+			owner, statErr := f.Stat()
 			closeErr := f.Close()
-			if writeErr != nil || closeErr != nil {
+			if writeErr != nil || statErr != nil || closeErr != nil {
 				safepath.Unlink(path)
-				return errors.Join(writeErr, closeErr)
+				return nil, errors.Join(writeErr, statErr, closeErr)
 			}
-			return nil
+			return owner, nil
 		}
 		busy := errors.Is(err, os.ErrExist) || errors.Is(err, os.ErrPermission) || errors.Is(err, syscall.EBUSY)
 		if !busy || time.Now().After(deadline) {
-			return err
+			return nil, err
 		}
 		info, err := os.Lstat(path)
 		if err == nil {
 			if info.Mode()&os.ModeSymlink != 0 {
-				return safepath.ErrSymlink
+				return nil, safepath.ErrSymlink
 			}
 			if err := safepath.Check(path); err != nil && !errors.Is(err, os.ErrNotExist) && !errors.Is(err, os.ErrPermission) {
-				return err
+				return nil, err
 			}
 			if time.Since(info.ModTime()) > staleLock {
-				if err := safepath.Unlink(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-					return err
+				if err := removeLock(path, info); err != nil && !errors.Is(err, os.ErrNotExist) {
+					return nil, err
 				}
 			}
 		} else if !errors.Is(err, os.ErrNotExist) && !errors.Is(err, os.ErrPermission) {
-			return err
+			return nil, err
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
+}
+
+func removeLock(path string, owner os.FileInfo) error {
+	current, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(owner, current) {
+		return errors.New("File lock changed owners")
+	}
+	return safepath.Unlink(path)
 }
 
 func WithFileLock(path string, write func() error) (err error) {
@@ -58,11 +70,12 @@ func WithFileLock(path string, write func() error) (err error) {
 		return err
 	}
 	name := path + ".lock"
-	if err := lock(name); err != nil {
+	owner, err := lock(name)
+	if err != nil {
 		return err
 	}
 	defer func() {
-		if removeErr := safepath.Unlink(name); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) && err == nil {
+		if removeErr := removeLock(name, owner); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) && err == nil {
 			err = removeErr
 		}
 	}()

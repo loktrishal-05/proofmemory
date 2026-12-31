@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { counter } from '../../src/counter.ts';
 import { decisionSchema, submit } from '../../src/gate.ts';
 import { codeMap } from '../../src/map.ts';
-import { readTap, runTests, stagedCommit } from '../../src/run.ts';
-import { audit } from '../../src/store.ts';
+import { git, readTap, runTests, stagedCommit } from '../../src/run.ts';
+import { audit, record } from '../../src/store.ts';
 
 const request = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 if (request.at) {
@@ -19,6 +19,12 @@ const { command, repo } = request;
 try {
   let result;
   switch (command) {
+    case 'record':
+      result = record(repo, request.entry);
+      break;
+    case 'git-path':
+      result = await git(repo, ['--version'], { PATH: repo });
+      break;
     case 'submit':
       result = await submit(repo, request.decision);
       break;

@@ -344,6 +344,9 @@ func Publication(repo, id string, datapackID, memoryID *string) (*jsjson.Object,
 			break
 		}
 	}
+	if _, ok := receipt.Get("paths").([]any); !ok {
+		return nil, errors.New("Cannot publish a receipt without a paths array")
+	}
 	text := MemoryText(receipt)
 	artifact := jsjson.New("filename", id+".json", "hash", gate.Digest(jsjson.CanonicalJSON(receipt)))
 	metadata := jsjson.New(
@@ -876,11 +879,12 @@ func replayAnswer(repo string, answer any, ref string, opts RecallOpts, source s
 		}
 	}
 
-	if len(opts.Paths) > 0 {
-		matches := func(receipt *jsjson.Object) int {
+	if len(opts.Paths) > 0 && len(eligible) > 1 {
+		rank := make(map[*jsjson.Object]int, len(eligible))
+		for _, receipt := range eligible {
 			rawPaths, ok := receipt.Get("paths").([]any)
 			if !ok {
-				return 0
+				return nil, errors.New("Expected a paths array for recall ranking")
 			}
 			rPaths := make([]string, 0, len(rawPaths))
 			for _, p := range rawPaths {
@@ -890,13 +894,13 @@ func replayAnswer(repo string, answer any, ref string, opts RecallOpts, source s
 			}
 			for _, target := range opts.Paths {
 				if gate.MatchesPath(rPaths, target) {
-					return 1
+					rank[receipt] = 1
+					break
 				}
 			}
-			return 0
 		}
 		slices.SortStableFunc(eligible, func(a, b *jsjson.Object) int {
-			return matches(b) - matches(a)
+			return rank[b] - rank[a]
 		})
 	}
 

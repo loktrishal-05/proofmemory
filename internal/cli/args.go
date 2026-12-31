@@ -217,6 +217,9 @@ func loadEnvFile(path string) error {
 		return err
 	}
 	content := strings.TrimPrefix(jsjson.DecodeBytes(raw), "\ufeff")
+	// Node strips physical carriage returns, including inside multiline values.
+	// Double quotes expand backslash-n only. Redaction depends on the exact bytes.
+	content = strings.ReplaceAll(content, "\r", "")
 	values := make(map[string]string)
 	pos := 0
 	for pos < len(content) {
@@ -280,11 +283,6 @@ func loadEnvFile(path string) error {
 					next := content[cursor+1]
 					if next == 'n' {
 						b.WriteByte('\n')
-						cursor += 2
-						continue
-					}
-					if next == 'r' {
-						b.WriteByte('\r')
 						cursor += 2
 						continue
 					}

@@ -195,3 +195,32 @@ func TestDocsParity(t *testing.T) {
 		}
 	}
 }
+
+func TestDocsInvalidInput(t *testing.T) {
+	repo := copyFixture(t)
+	binary := buildGoDocs(t)
+	for _, tc := range []struct{ file, data string }{
+		{"evaluation/results.json", "{}"},
+		{"evaluation/results.json", "\ufeff[]"},
+		{"evaluation/results.json", `[{"id":"O1"}]`},
+		{"results/transfer/review-of-bad-branch.json", "{}"},
+		{"results/transfer/proof-upgrade.json", `{"original":{"status":"shared"},"replacement":{"status":"verified"}}`},
+		{"results/transfer/3-claude-uses-codex-rule.json", "{}"},
+		{"results/benchmark/memory-given.json", "{}"},
+		{"results/benchmark/runs.jsonl", "null\n"},
+	} {
+		t.Run(filepath.Base(tc.file), func(t *testing.T) {
+			file := filepath.Join(repo, tc.file)
+			old, err := os.ReadFile(file)
+			check(t, err)
+			t.Cleanup(func() { check(t, os.WriteFile(file, old, 0600)) })
+			check(t, os.WriteFile(file, []byte(tc.data), 0600))
+			env := map[string]string{"PROOFMEMORY_DOCS_ROOT": repo, "GIT_CEILING_DIRECTORIES": filepath.Dir(repo)}
+			ts := demoRun(t, repo, "node", []string{"docs/build.ts"}, env)
+			goRun := demoRun(t, repo, binary, nil, env)
+			if ts.code != 1 || goRun.code != ts.code {
+				t.Fatalf("invalid evidence: Node exit %d, Go exit %d", ts.code, goRun.code)
+			}
+		})
+	}
+}

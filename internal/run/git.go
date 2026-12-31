@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
@@ -16,10 +18,34 @@ import (
 var gitConfig = []string{"-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.autocrlf=false"}
 
 func git(dir string, args []string, env []string, limit int) (string, error) {
-	cmd := exec.Command("git", append(append([]string{}, gitConfig...), args...)...)
+	file, err := gitExecutable(env)
+	if err != nil {
+		return "", err
+	}
+	cmd := exec.Command(file, append(append([]string{}, gitConfig...), args...)...)
+	cmd.Args[0] = "git"
 	cmd.Dir = dir
 	cmd.Env = env
 	return execute(cmd, "git", limit, 0, false)
+}
+
+// exec.Command looks up a bare name before cmd.Env is assigned.
+func gitExecutable(env []string) (string, error) {
+	for i := len(env) - 1; i >= 0; i-- {
+		key, path, ok := strings.Cut(env[i], "=")
+		if !ok || !(key == "PATH" || runtime.GOOS == "windows" && strings.EqualFold(key, "PATH")) {
+			continue
+		}
+		for _, dir := range filepath.SplitList(path) {
+			if filepath.IsAbs(dir) {
+				if exe, err := exec.LookPath(filepath.Join(dir, "git")); err == nil {
+					return exe, nil
+				}
+			}
+		}
+		return "", &CommandError{Command: "git", Code: "ENOENT", ExitCode: -1, message: "spawn git ENOENT", cause: exec.ErrNotFound}
+	}
+	return "git", nil
 }
 
 func Git(dir string, args []string, env []string) (string, error) {

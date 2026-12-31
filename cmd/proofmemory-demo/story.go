@@ -78,16 +78,19 @@ func storyTransfers(root string) error {
 		calls, _ := session.Get("toolCalls").([]any)
 		var search, recall *jsjson.Object
 		for _, raw := range calls {
-			call, ok := raw.(*jsjson.Object)
-			if !ok || call == nil {
-				continue
+			call, _ := raw.(*jsjson.Object)
+			tool, ok := call.Get("tool").(string)
+			if !ok {
+				return fmt.Errorf("%s invalid recorded tool call", file)
 			}
-			tool := call.String("tool")
 			if search == nil && strings.HasSuffix(tool, "knowledgebase_search") {
 				search = call
 			}
 			if recall == nil && strings.HasSuffix(tool, "recall_decisions") {
 				recall = call
+			}
+			if search != nil && recall != nil {
+				break
 			}
 		}
 		if search == nil || recall == nil {
@@ -101,11 +104,19 @@ func storyTransfers(root string) error {
 		if !ok || recallObj == nil {
 			return fmt.Errorf("%s recall_decisions output is not a JSON object", file)
 		}
-		rules, _ := recallObj.Get("rules").([]any)
-		notTrueHere, _ := recallObj.Get("notTrueHere").([]any)
+		rules, rulesOK := recallObj.Get("rules").([]any)
+		notTrueHere, warningsOK := recallObj.Get("notTrueHere").([]any)
+		if !rulesOK || !warningsOK {
+			return fmt.Errorf("%s incomplete recorded recall", file)
+		}
 		ids := make([]string, len(rules))
 		for i, raw := range rules {
-			ids[i] = raw.(*jsjson.Object).String("id")
+			rule, _ := raw.(*jsjson.Object)
+			id, ok := rule.Get("id").(string)
+			if !ok {
+				return fmt.Errorf("%s invalid recorded rule at index %d", file, i)
+			}
+			ids[i] = id
 		}
 		sortedIDs := slices.Clone(ids)
 		slices.SortFunc(sortedIDs, jsjson.Compare)
@@ -385,10 +396,8 @@ func runStory() error {
 	if err != nil {
 		return err
 	}
-	for _, name := range []string{"GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "MEKO_API_KEY"} {
-		if err := os.Unsetenv(name); err != nil {
-			return err
-		}
+	if err := os.Unsetenv("MEKO_API_KEY"); err != nil {
+		return err
 	}
 	var unavail *meko.MekoUnavailable
 	if _, err := meko.FromEnvironment(); !errors.As(err, &unavail) {

@@ -16,6 +16,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/loktrishal-05/proofmemory/internal/jsjson"
 )
 
 const (
@@ -356,4 +358,31 @@ func TestDemoParity(t *testing.T) {
 			t.Errorf("upgrade file does not match stdout:\n--- file ---\n%s\n--- stdout ---\n%s", string(goFileBytes), goRes.stdout)
 		}
 	})
+}
+
+func TestStoryInvalidInput(t *testing.T) {
+	cfg := demoLoadConfig(t)
+	root := t.TempDir()
+	for _, rel := range []string{"src", "demo", "package.json"} {
+		check(t, copyTree(filepath.Join(cfg.repoRoot, rel), filepath.Join(root, rel)))
+	}
+	check(t, os.Mkdir(filepath.Join(root, ".proofmemory"), 0700))
+	writeFixture(t, root, "results/meko/records.json", `{"rejectedClaimCheck":{"promotedReceipts":["a"]}}`)
+	for _, tc := range []struct{ name, output string }{
+		{"missing counts", `{"rules":[{"id":"a"}]}`},
+		{"invalid rule", `{"rules":[null],"notTrueHere":[]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			session := jsjson.New("reachedMekoItself", true, "finalMessage", "a", "toolCalls", []any{
+				jsjson.New("tool", "knowledgebase_search"),
+				jsjson.New("tool", "recall_decisions", "output", tc.output),
+			})
+			writeFixture(t, root, "results/transfer/3-claude-uses-codex-rule.json", jsjson.Stringify(session, 0))
+			ts := demoRun(t, root, cfg.nodeBin, []string{"demo/story.ts"}, nil)
+			got := demoRun(t, root, cfg.goBin, []string{"story"}, nil)
+			if ts.code != 1 || got.code != ts.code || got.stdout != ts.stdout {
+				t.Fatalf("invalid recording: Node exit %d, Go exit %d, same stdout %v", ts.code, got.code, got.stdout == ts.stdout)
+			}
+		})
+	}
 }

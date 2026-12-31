@@ -224,9 +224,12 @@ func previousProof(repo string, decision Decision, id, after string) (any, error
 			return "error", err
 		}
 		files := testPaths(tests)
-		runs, _ := run.MapLimit(ReplaySeeds(old, false), func(seed any) (run.TestRun, error) {
-			return runSeed(dir, files, seed), nil
+		runs, err := run.MapLimit(ReplaySeeds(old, false), func(seed any) (run.TestRun, error) {
+			return runSeed(dir, files, seed)
 		})
+		if err != nil {
+			return "error", err
+		}
 		return outcome(runs), nil
 	}
 	base, err := run.WithWorktree(repo, decision.BaseSHA, check)

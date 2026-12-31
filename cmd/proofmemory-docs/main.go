@@ -108,7 +108,7 @@ func (b *builder) read(path string) string {
 }
 
 func (b *builder) json(path string) any {
-	text := trimJS(b.read(path))
+	text := b.read(path)
 	v, err := jsjson.Parse(text)
 	if err != nil {
 		fail("Unexpected token in JSON at %s", path)
@@ -255,23 +255,31 @@ func obj(v any) *jsjson.Object {
 }
 
 func arr(v any) []any {
-	a, _ := v.([]any)
+	a, ok := v.([]any)
+	if !ok {
+		fail("Expected an array in saved results")
+	}
 	return a
 }
 
 func field(v any, key string) any {
+	if v == nil || v == jsjson.Undefined {
+		fail("Missing object for field %s in saved results", key)
+	}
 	return obj(v).Get(key)
 }
 
 func str(v any, key string) string {
-	return obj(v).String(key)
+	s, _ := field(v, key).(string)
+	return s
 }
 
-func getKey(o *jsjson.Object, key string) any {
-	if o == nil {
-		return jsjson.Undefined
+func requiredText(v any, key string) string {
+	s, ok := field(v, key).(string)
+	if !ok {
+		fail("Expected text for %s in saved results", key)
 	}
-	return o.Get(key)
+	return s
 }
 
 // ---- saved benchmark data ----
@@ -294,6 +302,9 @@ type run struct {
 }
 
 func toRun(v any) run {
+	if v == nil {
+		fail("Null benchmark run")
+	}
 	o := obj(v)
 	r := run{raw: o}
 	r.key = o.String("key")
@@ -490,13 +501,17 @@ func (b *builder) audit() store.Result {
 }
 
 func (b *builder) savedTest(receipt *jsjson.Object, rejectedID string, patches map[string]string) string {
-	if receipt.String("id") == rejectedID && len(arr(receipt.Get("tests"))) == 0 {
+	var tests []any
+	if v := receipt.Get("tests"); v != nil && v != jsjson.Undefined {
+		tests = arr(v)
+	}
+	if receipt.String("id") == rejectedID && len(tests) == 0 {
 		patch, _ := patches[receipt.String("id")]
 		return `<p>The gate stopped before the test ran. The receipt has no test. The session saved the patch.</p>
 <details open><summary>Read the submitted test patch</summary><pre><code>` + b.escape(patch) + `</code></pre></details>`
 	}
 	var out strings.Builder
-	for _, test := range arr(receipt.Get("tests")) {
+	for _, test := range tests {
 		fmt.Fprintf(&out, `<details open><summary>Read the test · <code>%s</code></summary>
 <pre><code>%s</code></pre></details>`, b.escape(field(test, "path")), b.escape(field(test, "content")))
 	}

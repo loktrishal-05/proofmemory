@@ -63,13 +63,17 @@ func testPaths(tests []TestFile) []string {
 	return files
 }
 
-func runSeed(dir string, files []string, entry any) run.TestRun {
+func runSeed(dir string, files []string, entry any) (run.TestRun, error) {
+	// Destructuring a null entry fails before the default seed applies.
+	if entry == nil || entry == jsjson.Undefined {
+		return run.TestRun{}, errors.New("Invalid recorded seed entry")
+	}
 	record, _ := entry.(*jsjson.Object)
 	seed := record.Get("seed")
 	if seed == jsjson.Undefined {
 		seed = 1
 	}
-	return run.RunTestsSeed(dir, files, seedString(seed))
+	return run.RunTestsSeed(dir, files, seedString(seed)), nil
 }
 
 func seedString(seed any) string {
@@ -129,7 +133,10 @@ func RunProof(dir string, receipt *jsjson.Object, mode ReplayMode) (Replay, erro
 	files := testPaths(tests)
 	result := Replay{}
 	for _, seed := range seeds {
-		next := runSeed(dir, files, seed)
+		next, err := runSeed(dir, files, seed)
+		if err != nil {
+			return Replay{}, err
+		}
 		if mode == ReplayStrict {
 			record, _ := seed.(*jsjson.Object)
 			result.Attempts = append(result.Attempts, ReplayAttempt{next, record.Get("seed")})
