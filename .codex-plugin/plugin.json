@@ -2,6 +2,5 @@
   "name": "proofmemory",
   "version": "0.1.0",
   "description": "Check team decisions against the current Git repository and inspect their proof tests.",
-  "skills": "./skills/",
-  "mcpServers": "./.codex-plugin/mcp.json"
+  "skills": "./skills/"
 }

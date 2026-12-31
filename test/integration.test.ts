@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -20,7 +20,7 @@ function initialize(protocolVersion: string) {
   return { jsonrpc: '2.0', id: 0, method: 'initialize', params };
 }
 
-test('both marketplaces use the same skill and launch the relocated package in the caller repo', async t => {
+test('both plugins share a skill and the Claude, manual Codex and generated servers run in the caller repo', async t => {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'proofmemory plugin ')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   for (const path of ['.agents/plugins', '.claude-plugin', '.codex-plugin', '.mcp.json', 'skills', 'package.json', 'src']) {
@@ -42,7 +42,9 @@ test('both marketplaces use the same skill and launch the relocated package in t
   assert.equal(codex.skills, './skills/');
   const skill = readFileSync(join(root, codex.skills, 'proofmemory/SKILL.md'), 'utf8');
   assert.match(skill, /^---\r?\nname: proofmemory\r?\ndescription: .+/);
-  assert.equal(codex.mcpServers, './.codex-plugin/mcp.json');
+  // Codex passes plugin placeholders literally. Register the server separately.
+  assert.equal(codex.mcpServers, undefined);
+  assert.equal(existsSync(join(root, '.codex-plugin/mcp.json')), false);
   const cli = join(root, 'src/cli.ts');
   const config = execFileSync(process.execPath, [cli, 'mcp-config'], { cwd: root, encoding: 'utf8' });
   const generic = { command: process.execPath, args: [cli, 'mcp'] };
@@ -58,13 +60,11 @@ test('both marketplaces use the same skill and launch the relocated package in t
   });
   assert.equal(JSON.parse(handoff).commit, base);
 
-  function expand(server: Server, variable: string) {
-    assert.deepEqual(server, { command: 'node', args: [variable + '/src/cli.ts', 'mcp'] });
-    return { command: server.command, args: server.args.map(arg => arg.replace(variable, () => root)) };
-  }
+  const claudeServer: Server = claude.mcpServers.proofmemory;
+  assert.deepEqual(claudeServer, { command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/src/cli.ts', 'mcp'] });
   const servers = [
-    expand(claude.mcpServers.proofmemory, '${CLAUDE_PLUGIN_ROOT}'),
-    expand(json(codex.mcpServers).mcpServers.proofmemory, '${PLUGIN_ROOT}'),
+    { command: claudeServer.command, args: claudeServer.args.map(arg => arg.replace('${CLAUDE_PLUGIN_ROOT}', () => root)) },
+    { command: 'node', args: [cli, 'mcp'] },
     JSON.parse(config).mcpServers.proofmemory,
   ];
   for (const server of servers) {
