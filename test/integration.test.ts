@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { createShop } from '../demo/fixture.ts';
+import { loadLines } from '../src/vendor/ledger.ts';
 
 type Server = { command: string; args: string[] };
 
@@ -60,6 +61,19 @@ test('both plugins share a skill and the Claude, manual Codex and generated serv
   });
   assert.equal(JSON.parse(handoff).commit, base);
 
+  const [start] = claude.hooks.SessionStart;
+  const [hook] = start.hooks;
+  assert.equal(hook.type, 'command');
+  assert.deepEqual(hook.args, ['${CLAUDE_PLUGIN_ROOT}/src/cli.ts', 'brief', 'show', '--max-bytes', '8000']);
+  const args = hook.args.map((arg: string) => arg.replace('${CLAUDE_PLUGIN_ROOT}', () => root));
+  const show = () => execFileSync(hook.command, args, { cwd, encoding: 'utf8' });
+  assert.equal(show(), '');
+  execFileSync(process.execPath, [cli, 'brief', 'goal', 'Check the shop'], { cwd });
+  for (const source of ['startup', 'resume', 'clear', 'compact']) {
+    assert.match(source, new RegExp(start.matcher));
+  }
+  assert.match(show(), /Check the shop/);
+
   const claudeServer: Server = claude.mcpServers.proofmemory;
   assert.deepEqual(claudeServer, { command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/src/cli.ts', 'mcp'] });
   const servers = [
@@ -79,9 +93,45 @@ test('both plugins share a skill and the Claude, manual Codex and generated serv
     assert.equal(replies[0].result.protocolVersion, '2025-06-18');
     assert.deepEqual(replies[0].result.capabilities, { tools: {} });
     const names = replies[1].result.tools.map((tool: { name: string }) => tool.name);
-    assert.deepEqual(names, ['submit_decision', 'recall_decisions', 'get_receipt']);
+    assert.deepEqual(names, ['submit_decision', 'recall_decisions', 'get_receipt', 'get_brief', 'update_brief']);
     assert.equal(replies[2].result.content[0].text, handoff);
   }
+});
+
+test('MCP reads the same brief, adds and closes notes, and cannot change the goal', async t => {
+  const { repo, remove } = await createShop();
+  t.after(remove);
+  const cli = resolve('src/cli.ts');
+  const call = (name: string, args: object) => ({
+    jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args },
+  });
+  const run = (...requests: object[]) => exchange(repo, { command: process.execPath, args: [cli, 'mcp'] }, requests)
+    .map(reply => reply.result);
+  const get = (args = {}) => call('get_brief', args);
+  const update = (args: object) => call('update_brief', args);
+  assert.equal(run(get())[0].content[0].text, '');
+  execFileSync(process.execPath, [cli, 'brief', 'goal', 'Original'], { cwd: repo });
+  const note = { action: 'add', kind: 'next', text: 'Review orders', agent: 'B' };
+  const [added, read] = run(update(note), get());
+  const id = added.content[0].text;
+  const output = execFileSync(process.execPath, [cli, 'brief', 'show'], { cwd: repo, encoding: 'utf8' });
+  assert.equal(read.content[0].text, output);
+  assert.ok(output.includes(id));
+  assert.match(output, /Review orders/);
+  const replies = run(
+    get({ maxBytes: -1 }), get({ maxBytes: '1' }), get({ maxBytes: 1 }), get({ goal: 'Other' }),
+    update({ action: 'goal', text: 'Other' }), update({ ...note, kind: 'goal' }), update({ ...note, replace: true }),
+    update({ ...note, kind: 'close' }), update({ ...note, text: [] }), update({ ...note, agent: null }),
+    update({ action: 'close', id, text: 'Other' }), update({ action: 'close', id: [id] }),
+    update({ action: 'close', id }), get({ maxBytes: 500 }),
+  );
+  const final = replies.pop().content[0].text;
+  assert.equal(replies.pop().isError, undefined);
+  assert.ok(replies.every(result => result.isError === true));
+  assert.match(final, /Original/);
+  assert.doesNotMatch(final, /Review orders|Other/);
+  const { records } = loadLines(join(repo, '.git/proofmemory/brief.jsonl'));
+  assert.deepEqual(records.map(row => [row.kind, row.agent]), [['goal', 'cli'], ['next', 'B'], ['close', 'mcp']]);
 });
 
 test('stdio get_receipt rejects non-string IDs and extra fields without losing the next request', () => {

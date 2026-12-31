@@ -30,6 +30,10 @@ export async function repoRoot(cwd: string) {
   return (await git(cwd, ['rev-parse', '--show-toplevel'])).trim();
 }
 
+export async function commonDir(repo: string) {
+  return (await git(repo, ['rev-parse', '--path-format=absolute', '--git-common-dir'])).trim();
+}
+
 export async function resolveCommit(repo: string, ref: string) {
   return (await git(repo, ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`])).trim();
 }
@@ -81,8 +85,7 @@ async function worktree(repo: string, lock: string, args: string[]) {
 
 // Gives the callback a clean checkout, and always removes it. Never touches the developer's files.
 export async function withWorktree<T>(repo: string, commit: string, use: (dir: string) => Promise<T>) {
-  const common = await git(repo, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
-  const lock = join(common.trim(), 'proofmemory-worktree.lock');
+  const lock = join(await commonDir(repo), 'proofmemory-worktree.lock');
   const parent = realpathSync.native(mkdtempSync(join(tmpdir(), 'proofmemory-')));
   const dir = join(parent, 'tree');
   try {

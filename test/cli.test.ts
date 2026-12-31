@@ -546,7 +546,8 @@ test('the MCP server offers no way to share', async () => {
     assert.equal(start.result.serverInfo.name, 'proofmemory');
     child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
     const { result } = await ask({ method: 'tools/list' });
-    assert.deepEqual(result.tools.map((tool: { name: string }) => tool.name), ['submit_decision', 'recall_decisions', 'get_receipt']);
+    const names = result.tools.map((tool: { name: string }) => tool.name);
+    assert.deepEqual(names, ['submit_decision', 'recall_decisions', 'get_receipt', 'get_brief', 'update_brief']);
     const denied = await ask({ method: 'tools/call', params: { name: 'share', arguments: {} } });
     assert.equal(denied.result.isError, true);
     assert.match(denied.result.content[0].text, /Unknown tool/);
