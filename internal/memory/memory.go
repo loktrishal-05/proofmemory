@@ -423,19 +423,12 @@ func ShareReport(repo, id string, report Report, read Reader) (*jsjson.Object, e
 }
 
 func share(repo, id string, mekoTarget MekoClient, report *Report, read Reader) (*jsjson.Object, error) {
-	var datapackID *string
-	var memoryID *string
-	if report != nil {
-		dp := report.DatapackID
-		datapackID = &dp
-		mid := report.MemoryID
-		memoryID = &mid
-	} else {
-		dp := mekoTarget.DatapackID()
-		datapackID = &dp
-	}
 	preview := func() (*jsjson.Object, error) {
-		return Publication(repo, id, datapackID, memoryID)
+		if report != nil {
+			return Publication(repo, id, &report.DatapackID, &report.MemoryID)
+		}
+		dp := mekoTarget.DatapackID()
+		return Publication(repo, id, &dp, nil)
 	}
 	plan, err := preview()
 	if err != nil {
@@ -472,7 +465,7 @@ func share(repo, id string, mekoTarget MekoClient, report *Report, read Reader) 
 		}
 		return nil
 	}
-	promote := func(client MekoClient) (string, error) {
+	promote := func(client MekoClient) (any, error) {
 		receipt := plan.Get("receipt").(*jsjson.Object)
 		text := plan.String("text")
 		artifact := plan.Get("artifact").(*jsjson.Object)
@@ -489,7 +482,7 @@ func share(repo, id string, mekoTarget MekoClient, report *Report, read Reader) 
 			return "", err
 		}
 		if existing != nil {
-			return jsString(existing.Get("id")), nil
+			return existing.Get("id"), nil
 		}
 		memoryObj, err := find(false)
 		if err != nil {
@@ -535,7 +528,7 @@ func share(repo, id string, mekoTarget MekoClient, report *Report, read Reader) 
 		if promoted == nil {
 			return "", &PolicyError{Message: fmt.Sprintf("Meko has not confirmed %s as shared", id)}
 		}
-		return jsString(promoted.Get("id")), nil
+		return promoted.Get("id"), nil
 	}
 
 	wrapErr := func(err error) error {
@@ -562,7 +555,7 @@ func share(repo, id string, mekoTarget MekoClient, report *Report, read Reader) 
 		return nil, wrapErr(err)
 	}
 	confirmedBy := "meko"
-	var memID string
+	var memID any
 	if report != nil {
 		confirmedBy = "reported"
 		memID = plan.String("memoryId")

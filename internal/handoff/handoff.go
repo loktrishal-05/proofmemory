@@ -121,7 +121,7 @@ func scope(input any, baseSha string, checking bool) ([]scopedTask, error) {
 			if slices.Contains(strings.Split(p, "/"), "..") || gate.IsProtected(clean) || trailingDotOrSpace.MatchString(clean) {
 				return nil, &gate.InvalidInput{Message: "Unsafe assignment path: " + p}
 			}
-			key := strings.ToLower(clean)
+			key := gate.LowerPath(clean)
 			for _, other := range assigned {
 				if gate.MatchesPath([]string{key}, other) || gate.MatchesPath([]string{other}, key) {
 					return nil, &memory.PolicyError{Message: "Overlapping assignment paths: " + clean}

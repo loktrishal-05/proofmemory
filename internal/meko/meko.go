@@ -143,15 +143,9 @@ func jsNumber(v any) float64 {
 	case nil:
 		return 0
 	case string:
-		s := jsjson.TrimSpace(x)
-		if s == "" {
-			return 0
-		}
-		f, err := strconv.ParseFloat(s, 64)
-		if err != nil {
-			return math.NaN()
-		}
-		return f
+		return jsjson.NumberFromString(x)
+	case []any:
+		return jsjson.NumberFromString(jsString(x))
 	default:
 		return math.NaN()
 	}
@@ -247,8 +241,23 @@ func New(key, datapack, url string) *Client {
 		key:        key,
 		datapack:   datapack,
 		nextID:     1,
-		httpClient: &http.Client{},
+		httpClient: &http.Client{CheckRedirect: checkRedirect},
 	}
+}
+
+func checkRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return fmt.Errorf("stopped after 10 redirects")
+	}
+	// net/http can copy sensitive headers from the original request on each hop.
+	for _, prev := range via {
+		if prev.URL.Scheme != req.URL.Scheme || !strings.EqualFold(prev.URL.Host, req.URL.Host) {
+			req.Header.Del("Authorization")
+			req.Header.Del("Mcp-Session-Id")
+			break
+		}
+	}
+	return nil
 }
 
 func (c *Client) DatapackID() string {
@@ -315,7 +324,7 @@ func (c *Client) send(body *jsjson.Object) (*jsjson.Object, error) {
 	if err != nil {
 		return nil, &MekoUnavailable{Message: "Meko did not answer: " + err.Error()}
 	}
-	text := jsjson.DecodeBytes(raw)
+	text := strings.TrimPrefix(jsjson.DecodeBytes(raw), "\ufeff")
 	if status == 401 || status == 403 {
 		return nil, &MekoUnavailable{Message: fmt.Sprintf("Meko refused the key (HTTP %d)", status)}
 	}
@@ -405,8 +414,15 @@ func (c *Client) call(name string, args *jsjson.Object, beforeSend func() error)
 		return nil, err
 	}
 	text := ""
-	if content, ok := result.Get("content").([]any); ok {
+	if raw := result.Get("content"); !isNullish(raw) {
+		content, ok := raw.([]any)
+		if !ok {
+			return nil, &MekoUnavailable{Message: "Meko sent a reply that could not be read"}
+		}
 		for _, part := range content {
+			if part == nil {
+				return nil, &MekoUnavailable{Message: "Meko sent a reply that could not be read"}
+			}
 			if objGet(part, "type") == "text" {
 				if raw := objGet(part, "text"); !isNullish(raw) {
 					text = jsString(raw)
@@ -538,6 +554,9 @@ func (c *Client) FindMemory(text, receiptID, receiptHash string, promoted bool, 
 			pages = 1
 		} else {
 			pages = jsNumber(totalPages)
+			if math.IsNaN(pages) || math.IsInf(pages, 0) {
+				return nil, &MekoUnavailable{Message: "memory_get_all returned an invalid page count"}
+			}
 		}
 		page++
 	}

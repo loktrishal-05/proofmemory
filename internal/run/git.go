@@ -1,6 +1,7 @@
 package run
 
 import (
+	"crypto/rand"
 	"errors"
 	"io"
 	"os"
@@ -134,13 +135,25 @@ func worktree(repo, lock string, args ...string) (err error) {
 	return err
 }
 
+// Node's mkdtemp suffix is six characters. Its length affects truncated TAP diagnostics.
+func worktreeParent() (string, error) {
+	for range 100 {
+		parent := filepath.Join(os.TempDir(), "proofmemory-"+rand.Text()[:6])
+		err := os.Mkdir(parent, 0700)
+		if !errors.Is(err, os.ErrExist) {
+			return parent, err
+		}
+	}
+	return "", os.ErrExist
+}
+
 func WithWorktree[T any](repo, commit string, use func(string) (T, error)) (result T, err error) {
 	common, err := CommonDir(repo)
 	if err != nil {
 		return result, err
 	}
 	lock := filepath.Join(common, "proofmemory-worktree.lock")
-	parent, err := os.MkdirTemp("", "proofmemory-")
+	parent, err := worktreeParent()
 	if err != nil {
 		return result, err
 	}
