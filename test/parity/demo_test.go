@@ -316,46 +316,25 @@ func TestDemoParity(t *testing.T) {
 
 	t.Run("upgrade", func(t *testing.T) {
 		upgradeRel := "results/transfer/proof-upgrade.json"
-		upgradePath := filepath.Join(cfg.repoRoot, filepath.FromSlash(upgradeRel))
-		origBytes, origErr := os.ReadFile(upgradePath)
-		origExisted := origErr == nil
-		if origErr != nil && !errors.Is(origErr, os.ErrNotExist) {
-			t.Fatalf("read original %s: %v", upgradeRel, origErr)
-		}
-		var tsFileBytes []byte
-		tsRes := func() demoResult {
-			defer func() {
-				if origExisted {
-					cur, err := os.ReadFile(upgradePath)
-					if err != nil || !bytes.Equal(cur, origBytes) {
-						if writeErr := os.WriteFile(upgradePath, origBytes, 0o644); writeErr != nil {
-							t.Errorf("restore %s: %v", upgradeRel, writeErr)
-						}
-					}
-				} else if err := os.Remove(upgradePath); err != nil && !errors.Is(err, os.ErrNotExist) {
-					t.Errorf("remove %s: %v", upgradeRel, err)
-				}
-			}()
-			tsPath := filepath.Join(cfg.repoRoot, "demo", "proof-upgrade.ts")
-			res := demoRun(t, cfg.repoRoot, cfg.nodeBin, []string{tsPath}, nil)
-			demoAssertOK(t, "ts upgrade", res)
-			demoAssertSnapshotEqual(t, "ts upgrade", initial, demoSnapshotState(t, cfg.repoRoot), upgradeRel)
-			var readErr error
-			tsFileBytes, readErr = os.ReadFile(upgradePath)
-			if readErr != nil {
-				t.Fatalf("read ts output %s: %v", upgradeRel, readErr)
+		tsRoot, goRoot := t.TempDir(), t.TempDir()
+		for _, root := range []string{tsRoot, goRoot} {
+			for _, rel := range []string{
+				".proofmemory/ledger.jsonl", "showcase/src/api/invoices.js",
+				"showcase/counterexamples/remove-code.patch", "showcase/counterexamples/remove-message.patch",
+			} {
+				demoCopyFile(t, filepath.Join(cfg.repoRoot, rel), filepath.Join(root, rel))
 			}
-			return res
-		}()
-
-		goRoot := t.TempDir()
-		demoCopyFile(t, filepath.Join(cfg.repoRoot, ".proofmemory", "ledger.jsonl"), filepath.Join(goRoot, ".proofmemory", "ledger.jsonl"))
-		demoCopyFile(t, filepath.Join(cfg.repoRoot, "showcase", "src", "api", "invoices.js"), filepath.Join(goRoot, "showcase", "src", "api", "invoices.js"))
-		demoCopyFile(t, filepath.Join(cfg.repoRoot, "showcase", "counterexamples", "remove-code.patch"), filepath.Join(goRoot, "showcase", "counterexamples", "remove-code.patch"))
-		demoCopyFile(t, filepath.Join(cfg.repoRoot, "showcase", "counterexamples", "remove-message.patch"), filepath.Join(goRoot, "showcase", "counterexamples", "remove-message.patch"))
-		if err := os.MkdirAll(filepath.Join(goRoot, "results", "transfer"), 0o755); err != nil {
-			t.Fatalf("mkdir go results/transfer: %v", err)
+			check(t, os.MkdirAll(filepath.Join(root, "results", "transfer"), 0o755))
 		}
+		for _, rel := range []string{"src", "demo", "package.json"} {
+			check(t, copyTree(filepath.Join(cfg.repoRoot, rel), filepath.Join(tsRoot, rel)))
+		}
+		tsInitial := demoSnapshotState(t, tsRoot)
+		tsRes := demoRun(t, tsRoot, cfg.nodeBin, []string{"demo/proof-upgrade.ts"}, nil)
+		demoAssertOK(t, "ts upgrade", tsRes)
+		demoAssertSnapshotEqual(t, "ts upgrade", tsInitial, demoSnapshotState(t, tsRoot), upgradeRel)
+		tsFileBytes, err := os.ReadFile(filepath.Join(tsRoot, upgradeRel))
+		check(t, err)
 		goInitial := demoSnapshotState(t, goRoot)
 
 		goRes := demoRun(t, goRoot, cfg.goBin, []string{"upgrade"}, nil)

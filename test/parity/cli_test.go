@@ -1,6 +1,7 @@
 package parity
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -8,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -149,7 +151,12 @@ func cliLoadEnv(t *testing.T) cliEnvConfig {
 	t.Helper()
 	goBin := strings.TrimSpace(os.Getenv("PROOFMEMORY_GO_BIN"))
 	if goBin == "" {
-		t.Skip("PROOFMEMORY_GO_BIN is unset")
+		goBin = filepath.Join(t.TempDir(), "proofmemory.exe")
+		cmd := exec.Command("go", "build", "-o", goBin, "./cmd/proofmemory")
+		cmd.Dir = benchRepoRoot(t)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("build proofmemory: %v\n%s", err, out)
+		}
 	}
 	absGo, err := filepath.Abs(goBin)
 	if err != nil {
@@ -234,6 +241,8 @@ func cliNewNonGitPair(t *testing.T) (cliEnvConfig, string, string) {
 	if realRoot, err := filepath.EvalSymlinks(root); err == nil {
 		root = realRoot
 	}
+	// TMPDIR may be inside a checkout. Never let these commands discover it.
+	t.Setenv("GIT_CEILING_DIRECTORIES", root)
 	tsDir := filepath.Join(root, "ts")
 	goDir := filepath.Join(root, "go")
 	if err := os.MkdirAll(tsDir, 0o755); err != nil {
@@ -1891,7 +1900,7 @@ func TestCLIBrief(t *testing.T) {
 		// Ignore .env in Git so it does not appear as an untracked outside-scope file.
 		cliApplyPair(p, func(repo string) {
 			cliCommit(t, p.cfg, repo, map[string]*string{".gitignore": cliStrPtr(".env\n")}, "Ignore .env")
-			cliWriteFile(t, filepath.Join(repo, ".env"), "SHOP_TOKEN=private-example-value\nGIT_COMMON_DIR=redirect\n")
+			cliWriteFile(t, filepath.Join(repo, ".env"), "SHOP_TOKEN=old-value\nSHOP_TOKEN=private-example-value\nGIT_COMMON_DIR=redirect\n")
 		})
 		cliParity(t, p, "goal-redacted", []string{"brief", "goal", "Check password=hidden123", "--path", "src/api", "--path", "package.json"}, opts)
 		cliParity(t, p, "add-redacted", []string{"brief", "add", "decision", "private-example-value\nnext fake", "--agent", "ghp_example123456"}, opts)
@@ -2920,6 +2929,37 @@ func TestCLIDoctor(t *testing.T) {
 		t.Errorf("doctor corrupt ledger expected exit 1, got %d", ts1.code)
 	}
 	cliParity(t, p, "doctor-rules-corrupt-ledger", []string{"doctor", "--rules"}, cliCompareOpts{})
+}
+
+func TestMCPLineParity(t *testing.T) {
+	p := cliNewPair(t)
+	ping := func(repo, exe string, args ...string) string {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, exe, args...)
+		cmd.Dir = repo
+		cmd.Env = cliCleanEnv(nil, nil)
+		in, err := cmd.StdinPipe()
+		check(t, err)
+		out, err := cmd.StdoutPipe()
+		check(t, err)
+		check(t, cmd.Start())
+		_, err = io.WriteString(in, `{"jsonrpc":"2.0","id":1,"method":"ping"}`+"\r")
+		check(t, err)
+		line, readErr := bufio.NewReader(out).ReadString('\n')
+		in.Close()
+		err = cmd.Wait()
+		if ctx.Err() != nil {
+			t.Fatal("MCP waited for another byte after CR")
+		}
+		check(t, readErr)
+		check(t, err)
+		return line
+	}
+	want := ping(p.tsRepo, p.cfg.nodeBin, p.cfg.tsCLI, "mcp")
+	if got := ping(p.goRepo, p.cfg.goBin, "mcp"); got != want || want == "" {
+		t.Fatalf("MCP ping Go %q TS %q", got, want)
+	}
 }
 
 func TestCLIMCP(t *testing.T) {
