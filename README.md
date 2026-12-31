@@ -35,16 +35,25 @@ Both notes sound reasonable. The next agent needs to know which one still descri
 
 ## Install and quick start
 
-Use Git and [Node.js 22.18 or newer](package.json). Open a clone of [this repository](https://github.com/loktrishal-05/proofmemory) at its root. The CLI runs from source. The offline examples need no package installation, model calls or Meko credentials.
+Use Git, [Go 1.27 or newer](go.mod) to install the CLI, and [Node.js 22.18 or newer](package.json) to run proof tests (and the offline TypeScript examples).
+
+```sh
+go install github.com/loktrishal-05/proofmemory/cmd/proofmemory@latest
+```
+
+Equivalently, run `go install ./cmd/proofmemory` from a clone of this repository instead of `@latest`.
+Make sure Go’s bin directory (`go env GOBIN`, or `bin` inside `go env GOPATH`) is on `PATH` so `proofmemory` runs from any repository. On Windows Go writes `proofmemory.exe` there, and typing `proofmemory` on `PATH` runs it. If the shell answers “command not found” (PowerShell: `The term 'proofmemory' is not recognized`), rerun the install, confirm that directory holds `proofmemory` (Windows: `proofmemory.exe`) with `go env GOBIN` or `go env GOPATH`, add Go’s bin directory to `PATH`, and open a new terminal. The TypeScript CLI (`node src/cli.ts`) remains in the repository as the reference implementation.
 
 ### Try it offline
+
+Open a clone of [this repository](https://github.com/loktrishal-05/proofmemory) at its root. The offline examples need no model calls or Meko credentials.
 
 ```sh
 node demo/brief.ts
 node demo/story.ts
 npm run demo
-node src/cli.ts audit
-node src/cli.ts doctor --rules --ref HEAD
+proofmemory audit
+proofmemory doctor --rules --ref HEAD
 ```
 
 In the [scripted handoff](demo/brief.ts), A records a passing order lookup and leaves a missing-ID check open. B reads the brief, checks for HTTP 400, records the result and closes the item. The byte count measures the displayed text. The [continuation study](#continuation-benchmark) has no results.
@@ -54,7 +63,7 @@ The [gate demo](demo/demo.ts) creates a temporary shop, verifies a change, rejec
 **Find a gap in a real receipt.** The shop rule promises both an error code and a message. Try removing each field independently.
 
 ```sh
-node src/cli.ts counter PM-573ada7cc5c867e5 --patch showcase/counterexamples/remove-code.patch --patch showcase/counterexamples/remove-message.patch
+proofmemory counter PM-573ada7cc5c867e5 --patch showcase/counterexamples/remove-code.patch --patch showcase/counterexamples/remove-message.patch
 ```
 
 | [Invoice patch](showcase/counterexamples/) | Result | What the test sees |
@@ -83,7 +92,7 @@ After checking the response, record the outcome with `brief add done` and close 
 
 ## Plugins and MCP
 
-Start the ProofMemory server in the **Git repository you want to check**. Choose one way to register it. Both plugins use the same [agent skill](skills/proofmemory/SKILL.md). In this clone, [Claude Code settings](.mcp.json) and [Codex settings](.codex/config.toml) already describe both ProofMemory and Meko.
+[Install `proofmemory`](#install-and-quick-start) and make sure it is on `PATH` before using these configurations. Start the ProofMemory server in the **Git repository you want to check**. Choose one way to register it. Both plugins use the same [agent skill](skills/proofmemory/SKILL.md). In this clone, [Claude Code settings](.mcp.json) and [Codex settings](.codex/config.toml) already describe both ProofMemory and Meko.
 
 ### Claude Code
 
@@ -94,29 +103,29 @@ claude plugin marketplace add ./
 claude plugin install proofmemory@proofmemory-local
 ```
 
-Use the trailing slash. Claude Code rejects `.` alone. The plugin starts ProofMemory and also loads [`.mcp.json`](.mcp.json) from the repository root, adding a `meko` server that requires sign-in.
+Use the trailing slash. Claude Code rejects `.` alone. The plugin runs `proofmemory mcp` and the `SessionStart` hook (`proofmemory brief show --max-bytes 8000`) from `PATH`, and also loads [`.mcp.json`](.mcp.json) from the repository root, adding a `meko` server that requires sign-in.
 
 ### Codex
 
-From the same clone, add the [Codex marketplace](.agents/plugins/marketplace.json). The [plugin](.codex-plugin/plugin.json) provides only the skill. Register the server separately with the absolute path to your clone.
+From the same clone, add the [Codex marketplace](.agents/plugins/marketplace.json). The [plugin](.codex-plugin/plugin.json) provides only the skill. Register the server separately using the installed `proofmemory` command.
 
 ```sh
 codex plugin marketplace add .
 codex plugin add proofmemory@proofmemory-local
-codex mcp add proofmemory -- node /absolute/path/to/ProofMemory/src/cli.ts mcp
+codex mcp add proofmemory -- proofmemory mcp
 ```
 
-Codex passes `${PLUGIN_ROOT}` literally in plugin MCP arguments. The absolute path lets the server start in the session’s folder. Setting `cwd` to `.` in a plugin would run it in the plugin cache.
+Codex passes `${PLUGIN_ROOT}` literally in plugin MCP arguments, so running `proofmemory` from `PATH` avoids that placeholder and lets the server start in the session’s folder. Setting `cwd` to `.` in a plugin would run it in the plugin cache.
 
 ### Other agents
 
 ```sh
-node src/cli.ts mcp-config
+proofmemory mcp-config
 ```
 
-Copy the printed `mcpServers.proofmemory` entry into your client’s stdio settings. It contains absolute paths to Node and the CLI. The command leaves your settings alone. A shell-only agent can use the [CLI](#usage-and-command-reference) from the target repository with an absolute path to `src/cli.ts`.
+Copy the printed `mcpServers.proofmemory` entry into your client’s stdio settings. It contains the absolute path to the `proofmemory` executable and `["mcp"]`. The command leaves your settings alone. A shell-only agent can run `proofmemory` from the target repository (see [Usage and command reference](#usage-and-command-reference)).
 
-The [integration test](test/integration.test.ts) checks the hook command and runs the Claude plugin command, the manual Codex command and the generated configuration from a relocated copy. It checks MCP `2025-06-18`, lists all five tools and calls recall.
+The [integration test](test/integration.test.ts) checks the hook and Claude plugin manifest entries; when `proofmemory` is on `PATH` it runs them directly, otherwise it checks the hook arguments and MCP behavior with `src/cli.ts` and reports a diagnostic. It checks MCP `2025-06-18`, lists all five tools and calls recall.
 
 In throwaway configurations, Claude Code 2.1.358 and Codex CLI 0.180.0 exposed the three receipt tools to a fake local model. On **31 Dec 2026**, the Claude Code brief reload also reached a fake local model. These checks establish delivery. A session with an installed plugin and a real model remains unverified.
 
@@ -140,7 +149,7 @@ Follow [the repository instructions](AGENTS.md) and try a direct query first. Fo
 A failed search leaves the rules unknown. Report the failure. There is no local search fallback. To exercise replay without a connection, feed a [saved answer](results/transfer/meko-answer-1.json) to the CLI in PowerShell.
 
 ```powershell
-Get-Content -Raw results/transfer/meko-answer-1.json | node src/cli.ts recall --meko-answer - --brief --explain --path showcase/src/api/invoices.js --max-bytes 1200 --max-response-bytes 4096
+Get-Content -Raw results/transfer/meko-answer-1.json | proofmemory recall --meko-answer - --brief --explain --path showcase/src/api/invoices.js --max-bytes 1200 --max-response-bytes 4096
 ```
 
 Look for `source: "caller"`, the resolved commit and `PM-573ada7cc5c867e5`. This replays one historical answer against your checkout.

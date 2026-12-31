@@ -1075,8 +1075,8 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, err
 			} else {
 				ruleKeyStr := state.Receipt.String("ruleKey")
 				rule.Set("nextSteps", []any{
-					fmt.Sprintf(`node src/cli.ts revoke %s --reason "Rule no longer holds"`, rid),
-					fmt.Sprintf("For a replacement, run node src/cli.ts submit --file decision.json with the same ruleKey (%s).", ruleKeyStr),
+					fmt.Sprintf(`proofmemory revoke %s --reason "Rule no longer holds"`, rid),
+					fmt.Sprintf("For a replacement, run proofmemory submit --file decision.json with the same ruleKey (%s).", ruleKeyStr),
 				})
 				broken = append(broken, rule)
 			}

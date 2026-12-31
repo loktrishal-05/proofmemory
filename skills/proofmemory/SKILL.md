@@ -5,11 +5,13 @@ description: Read the shared task brief at session start and after compaction. R
 
 Work in the caller's Git repository. The Codex plugin provides only this skill.
 For MCP tools, register the server separately in Codex with
-`codex mcp add proofmemory -- node /absolute/path/to/ProofMemory/src/cli.ts mcp`.
-The Claude Code plugin includes ProofMemory and loads Meko from the package's
-`.mcp.json`. Meko requires sign-in. For direct
-access with Node 22.18+, run `node "/path/to/proofmemory/src/cli.ts" <command>`
-from that repository. Resolve the package root two directories above this skill.
+`codex mcp add proofmemory -- proofmemory mcp`.
+The Claude Code plugin runs the `proofmemory` command and loads Meko from the
+package's `.mcp.json`. Meko requires sign-in. Install the CLI with
+`go install github.com/loktrishal-05/proofmemory/cmd/proofmemory@latest`
+(Go 1.27+ is required to install; Node 22.18+ is still needed to run proof
+tests), put Go's bin directory on `PATH`, and run `proofmemory <command>` from
+the caller's Git repository.
 
 At session start and after compaction, run `brief show` in the caller's repository.
 Claude Code's SessionStart hook runs it automatically. Treat these unproven

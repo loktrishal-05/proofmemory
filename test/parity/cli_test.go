@@ -114,6 +114,7 @@ type cliCompareOpts struct {
 	stdin               string
 	cwdRel              string
 	normalizeElapsed    bool
+	normalizeDoctorHint bool
 	chainLedger         bool
 	chainBrief          bool
 	skipLedger          bool
@@ -1105,6 +1106,10 @@ func cliParityDirs(t *testing.T, cfg cliEnvConfig, tsDir, goDir string, isGit bo
 
 	if !opts.skipStdout {
 		tsOut := norm(tsRes.stdout, tsDir, tsMaps)
+		if opts.normalizeDoctorHint {
+			tsOut = strings.ReplaceAll(tsOut, "node src/cli.ts revoke ", "proofmemory revoke ")
+			tsOut = strings.ReplaceAll(tsOut, "For a replacement, run node src/cli.ts submit ", "For a replacement, run proofmemory submit ")
+		}
 		goOut := norm(goRes.stdout, goDir, goMaps)
 		if tsOut != goOut {
 			t.Errorf("%s stdout mismatch:\n  ts: %q\n  go: %q", label, tsOut, goOut)
@@ -2901,7 +2906,7 @@ func TestCLIDoctor(t *testing.T) {
 		t.Errorf("doctor --rules with error expected exit 5, got %d", ts5.code)
 	}
 	// At base ref, rule is broken AND other errors -> exit 3 (broken beats couldNotCheck).
-	ts3, _ := cliParity(t, p, "doctor-rules-broken-and-error", []string{"doctor", "--rules", "--ref", p.base}, cliCompareOpts{checkWorktrees: true})
+	ts3, _ := cliParity(t, p, "doctor-rules-broken-and-error", []string{"doctor", "--rules", "--ref", p.base}, cliCompareOpts{checkWorktrees: true, normalizeDoctorHint: true})
 	if ts3.code != 3 {
 		t.Errorf("doctor --rules with broken expected exit 3, got %d", ts3.code)
 	}
