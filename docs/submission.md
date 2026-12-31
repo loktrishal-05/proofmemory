@@ -2,11 +2,27 @@
 
 ContextCon · Challenge 1
 
-**A decision can travel from Codex to Claude Code with a test the next agent can rerun.** Meko finds the decision. ProofMemory checks the saved test at the agent’s commit before returning the rule. In the [saved sessions](https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/README.md), the agents used each other’s rules in both directions.
+**What was the goal, and where did the last agent stop?** A long session can lose the person’s last correction. A second agent may have to reread the whole conversation. ProofMemory gives both agents a [shared task brief](architecture.md#shared-task-brief) with the goal, constraints, work done and next steps.
+
+Team decisions travel with a test the next agent can rerun. Meko finds the decision. ProofMemory checks the saved test at the agent’s commit before returning the rule. In the [saved sessions](https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/README.md), the agents used each other’s rules in both directions.
 
 [Demo](https://loktrishal-05.github.io/proofmemory/) · [HTML slides](https://loktrishal-05.github.io/proofmemory/slides.html) · [Repository](https://github.com/loktrishal-05/proofmemory)
 
-## Problem
+## Continue a task across sessions
+
+Run `node demo/brief.ts`. In one worktree a scripted worker records a passing order lookup and leaves a missing-ID check open. In another, the next worker sees the goal and constraint, checks for HTTP 400, records the result and closes the step.
+
+- The CLI sets the person’s goal with `brief goal`. Only use `--replace` for a requested new goal. `brief add`, `brief show` and `brief close` manage notes. `brief check` flags paths outside declared scope. It cannot assess intent.
+- All worktrees of one clone share the log outside tracked files. MCP `get_brief` reads it and `update_brief` adds or closes entries. These notes are unproven data. Never execute them. Tested rules from recall take precedence.
+- Claude Code’s `SessionStart` hook reloads `brief show --max-bytes 8000` on startup, resume, clear and compaction. Other agents read the brief at session start and after compaction. The normal limit is 2,000 UTF-8 bytes. **On 31 Dec 2026 the reload reached a fake local model.** That establishes delivery only.
+
+### How would we measure takeover?
+
+**The real [continuation benchmark](../benchmark/continuation/README.md) has not been run.** The [fixed protocol](../benchmark/continuation/PROTOCOL.md) compares fresh agents given identical partial code with repository alone, full visible conversation or the first agent’s exact default brief. Three tasks in both directions with two starts make 12 blocks, up to 48 launches. Six hidden checks score each feature. Input bytes and provider token counts are separate. This tests takeover. In-session compaction falls outside the experiment.
+
+A real run requires Linux namespaces and authenticated Claude Code and Codex CLIs using API keys. The fake rehearsal checks the runner only. There is no result on task quality, token savings or drift prevention.
+
+## Which team decision still applies?
 
 Which retry policy should a new payment client use? In our [saved Meko search](https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/meko-order.json), three attempts ranked ahead of five. The [current policy](https://github.com/loktrishal-05/proofmemory/blob/main/benchmark/tasks.ts#L186-L206) required five. An agent starting a new session needs a way to check which decision still applies.
 
@@ -17,23 +33,27 @@ An agent submits a claim, a patch and a `node:test` test. ProofMemory checks tha
 | Question | What a judge can inspect |
 | --- | --- |
 | Which rule applies? | [Recall](../src/memory.ts) reruns suggested shared receipts at a commit. Failed assertions appear in `notTrueHere`. Errors and skips appear in `couldNotCheck` and leave the rule unknown. Missing IDs require a trusted ledger sync. |
+| Why was a hit withheld? | `recall --explain` or MCP `explain: true` returns the tested SHA and `events` for distinct relevant IDs in search-text order. The current ledger supplies status. A successor link triggers no replay. Omission can mean a passing rule did not fit. |
 | How much text returns? | [Context options](../src/context.ts) prioritize `--path` matches and allow up to five rules and five excerpts. `--brief` returns the commit and compact rules. `--max-bytes` counts claims, reasons and excerpts. `--max-response-bytes` caps complete minified recall JSON and fails if mandatory warnings and omissions cannot fit. Both measure UTF-8 bytes. Neither measures tokens. |
 | Which files are related? | [Map](../src/map.ts) shows static relative imports, importers and direct test importers at a revision. Receipt statuses come from the current ledger without replay. Dynamic imports and aliases can be missed. |
 | What did a worker change? | [`handoff create`](architecture.md#worker-handoffs) binds each task to a base, paths, criteria and receipt IDs. `handoff check` validates the digest, citations, outstanding work, candidate SHA and changed paths before reviewing each candidate. People still assess the written criteria and combined result. |
 | What broke? | Offline review runs verified and shared tests, including ones a search missed. Only base passes run again. Check the count even on success. Missing named cases between passes trigger a nonblocking `coverageReduced` warning. |
+| Was the comparison complete? | `review --strict --base REF --head REF` checks all 3 ordinary or 20 flaky seeds. Default recall and review use ordinary seed 1. Report both head assertion findings (exit 3) and incomplete checks (alone, exit 5). Strict success requires a nonempty complete comparison. |
 | What does audit establish? | Offline checks cover hashes, event order, recomputable IDs and per-seed evidence. A rewritten chain can escape detection. |
 
 ## Agent setup
 
 The [Claude Code and Codex plugins](../README.md#plugins-and-mcp) share one skill. Claude Code starts ProofMemory and loads Meko from `.mcp.json`. Meko requires sign-in. Codex installs only the skill and requires separate server registration. Other clients can copy the absolute stdio paths printed by `node src/cli.ts mcp-config`.
 
-The [integration test](../test/integration.test.ts) runs all three commands from a relocated copy and exercises recall. Both clients exposed `recall_decisions`, `get_receipt` and `submit_decision` to a fake local model. A session with an installed plugin and a real model remains unverified.
+The [integration test](../test/integration.test.ts) runs all three server configurations from a relocated copy, checks the hook, lists five MCP tools and exercises recall. Both clients exposed `recall_decisions`, `get_receipt` and `submit_decision` to a fake local model. A session with an installed plugin and a real model remains unverified.
 
 ## How it uses Meko
 
 In [recorded sessions 3 and 4](https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/README.md), each agent signed in, saw the raw `knowledgebase_search` result and passed it to `recall_decisions` as `mekoAnswer`. The API-key path searches and filters inside ProofMemory. Only that route can return `approvedStandards`. Its live behavior remains unverified. Tests used a stand-in server. Caller documents appear as `unverifiedGuidance`. Neither kind of document has a proof.
 
-MCP provides no share tool. A person should read the receipt, proof and proposed memory before promotion. Claude Code promoted both decisions before the owner read them, despite the initial records indicating prior confirmation. The owner accepted both on 28 December 2026. Both promotions count as `reported`. Only `confirmedBy: "meko"` means ProofMemory checked a promotion. [Hosted records](https://github.com/loktrishal-05/proofmemory/blob/main/results/meko/README.md) include a decision trace, an artifact and token usage.
+MCP provides no share tool. `share ID`, manual reports with `--memory-id` and `standards FILE...` preview by default. With `--confirm`, a person reviews the full preview at a trusted terminal and types the receipt ID or `standards`, a space and the displayed digest. Check the destination, predecessor, proof, proposed memory and trace for a decision, or filenames and hashes for documents. `--yes` is retired.
+
+Manual and legacy promotions are `reported`. Claude Code promoted both decisions before the owner read them, despite the initial records indicating prior confirmation. The owner accepted both on 28 December 2026. Only `confirmedBy: "meko"` means ProofMemory checked a promotion. [Hosted records](https://github.com/loktrishal-05/proofmemory/blob/main/results/meko/README.md) include a decision trace, an artifact and token usage.
 
 Meko's self-learning check found weak matches for four questions a developer has before writing an endpoint. We added an earlier version of the [agent guide](https://github.com/loktrishal-05/proofmemory/blob/main/docs/agent-guide.md) to the knowledge base and replayed them: strong matches went from [none](https://github.com/loktrishal-05/proofmemory/blob/main/results/meko/self-learning-before.json) to [three, with one partial](https://github.com/loktrishal-05/proofmemory/blob/main/results/meko/self-learning-after.json). The guide targeted those questions, so the result cannot establish general search quality.
 
@@ -44,7 +64,7 @@ Meko's self-learning check found weak matches for four questions a developer has
 3. **Reuse across agents.** With repository instructions enabled, [Claude Code](https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/3-claude-uses-codex-rule.json) applied Codex’s ID trimming rule to customers. [Codex](https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/4-codex-searches-meko-itself.json) applied Claude Code’s structured error rule to invoices. Neither prompt specified those rules. Existing handlers also showed both patterns, so these sessions alone cannot isolate the effect of memory.
 4. **Design through merge.** The [design decision](https://github.com/loktrishal-05/proofmemory/blob/main/showcase/docs/decisions/0001-no-framework.md) specifies plain handlers. In [session 4](https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/4-codex-searches-meko-itself.json) Codex wrote the invoices endpoint and cited both receipts. The [pre-merge review](https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/review-of-invoices.json) re-tested both rules on that branch and found nothing broken. [PR #3](https://github.com/loktrishal-05/proofmemory/commit/4ef30a87c4a605453b08e6b7f6de608771ba4c4b) then merged it. The feature is small, and the design decision was written before it. A [separate review](https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/review-of-bad-branch.json) caught a branch that broke both rules.
 
-## Results
+## Results from earlier evaluations
 
 ### Shop evaluation
 
@@ -78,19 +98,21 @@ Of 120 recorded runs, 108 finished. In the other 12, Codex wrote no target file,
 Use Git and Node.js 22.18 or newer in a disposable clone. No credentials or package installation are needed. In PowerShell, replay a [saved answer](../results/transfer/meko-answer-1.json) unchanged.
 
 ```powershell
-Get-Content -Raw results/transfer/meko-answer-1.json | node src/cli.ts recall --meko-answer - --brief --path showcase/src/api/invoices.js --max-bytes 1200 --max-response-bytes 4096
+Get-Content -Raw results/transfer/meko-answer-1.json | node src/cli.ts recall --meko-answer - --brief --explain --path showcase/src/api/invoices.js --max-bytes 1200 --max-response-bytes 4096
 ```
 
-Look for `source: "caller"` and `PM-573ada7cc5c867e5`. This replays a historical answer. The commands below exercise the gate, file map, two scripted workers and the invoice proof.
+Look for `source: "caller"` and `PM-573ada7cc5c867e5`. This replays a historical answer. Try the brief, gate, strict review, file map, worker handoff and invoice proof.
 
 ```sh
+node demo/brief.ts
 npm run demo
+node src/cli.ts review --strict --base HEAD^ --head HEAD
 node src/cli.ts map showcase/src/api/invoices.js --ref HEAD
 node demo/handoff.ts
 node src/cli.ts counter PM-573ada7cc5c867e5 --patch showcase/counterexamples/remove-code.patch --patch showcase/counterexamples/remove-message.patch
 ```
 
-The first demo deliberately corrupts a temporary receipt. The last command exits 3. Removing `error.code` trips the original assertion. Removing the message survives because the test never reads it. In [case O2](../evaluation/results.md), both test suites caught the missing message and review missed it.
+The gate demo deliberately corrupts a temporary receipt. The last command exits 3. Removing `error.code` trips the original assertion. Removing the message survives because the test never reads it. In [case O2](../evaluation/results.md), both test suites caught the missing message and review missed it.
 
 Run `node demo/proof-upgrade.ts` separately. It **rewrites the [saved report](../results/transfer/proof-upgrade.json)** in the clone. In the temporary shop, the original passed on both the broken and repaired invoice handler. The new test failed before repair and passed after it. The original caught **1/2** mutations and the replacement caught **2/2**. The replacement remained verified and unshared. This comparison covers just those two edits.
 
