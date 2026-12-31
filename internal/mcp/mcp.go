@@ -399,13 +399,7 @@ func readLine(r *bufio.Reader) (string, bool, error) {
 			}
 			return "", false, err
 		}
-		if b == '\n' {
-			return jsjson.DecodeBytes(buf), true, nil
-		}
-		if b == '\r' {
-			if next, peekErr := r.Peek(1); peekErr == nil && len(next) == 1 && next[0] == '\n' {
-				_, _ = r.ReadByte()
-			}
+		if b == '\n' || b == '\r' {
 			return jsjson.DecodeBytes(buf), true, nil
 		}
 		buf = append(buf, b)

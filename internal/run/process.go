@@ -51,6 +51,16 @@ func (b *outputBuffer) Write(p []byte) (int, error) {
 }
 
 func execute(cmd *exec.Cmd, name string, limit int, timeout time.Duration, tree bool) (string, error) {
+	stdout, _, err := capture(cmd, name, limit, timeout, tree)
+	return stdout, err
+}
+
+// CaptureNode captures both streams with Node's spawnSync default buffer limit.
+func CaptureNode(cmd *exec.Cmd, timeout time.Duration) (string, string, error) {
+	return capture(cmd, "node", 1024*1024, timeout, true)
+}
+
+func capture(cmd *exec.Cmd, name string, limit int, timeout time.Duration, tree bool) (string, string, error) {
 	exceeded := make(chan string, 1)
 	var once sync.Once
 	mark := func(stream string) {
@@ -69,7 +79,7 @@ func execute(cmd *exec.Cmd, name string, limit int, timeout time.Duration, tree 
 		if code != "" {
 			message = "spawn " + name + " " + code
 		}
-		return "", &CommandError{Command: strings.Join(cmd.Args, " "), Code: code, ExitCode: -1, message: message, cause: err}
+		return "", "", &CommandError{Command: strings.Join(cmd.Args, " "), Code: code, ExitCode: -1, message: message, cause: err}
 	}
 	defer closeTree()
 
@@ -99,11 +109,11 @@ func execute(cmd *exec.Cmd, name string, limit int, timeout time.Duration, tree 
 	}
 
 	out := jsjson.DecodeBytes(stdout.buffer.Bytes())
+	diagnostic := jsjson.DecodeBytes(stderr.buffer.Bytes())
 	if err == nil && stream == "" && !killed {
-		return out, nil
+		return out, diagnostic, nil
 	}
 	command := strings.Join(cmd.Args, " ")
-	diagnostic := jsjson.DecodeBytes(stderr.buffer.Bytes())
 	failure := &CommandError{
 		Command: command, ExitCode: cmd.ProcessState.ExitCode(), Signal: processSignal(cmd.ProcessState),
 		Killed: killed, Stdout: out, Stderr: diagnostic, cause: err,
@@ -113,7 +123,7 @@ func execute(cmd *exec.Cmd, name string, limit int, timeout time.Duration, tree 
 		failure.Code = "ERR_CHILD_PROCESS_STDIO_MAXBUFFER"
 		failure.message = stream + " maxBuffer length exceeded"
 	}
-	return out, failure
+	return out, diagnostic, failure
 }
 
 func processErrorCode(err error) string {

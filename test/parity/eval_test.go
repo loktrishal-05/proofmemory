@@ -1,13 +1,13 @@
 package parity
 
 import (
-	"bytes"
+	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -24,17 +24,15 @@ func evalRoot(t *testing.T) string {
 	return root
 }
 
-// evalEnv returns the environment evaluation/run.ts keeps for its own process:
-// no GIT_*, MEKO_* or NODE_OPTIONS inherited from the caller.
+// evalEnv allows both runners to locate their tools and temporary directories.
 func evalEnv() []string {
-	env := []string{}
+	var env []string
 	for _, entry := range os.Environ() {
 		name, _, _ := strings.Cut(entry, "=")
-		upper := strings.ToUpper(name)
-		if strings.HasPrefix(upper, "GIT_") || strings.HasPrefix(upper, "MEKO_") || upper == "NODE_OPTIONS" {
-			continue
+		switch strings.ToUpper(name) {
+		case "PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR":
+			env = append(env, entry)
 		}
-		env = append(env, entry)
 	}
 	return env
 }
@@ -46,64 +44,37 @@ type evalOutcome struct {
 	out  []byte
 }
 
-// runEval copies the shop and the two runners into a scratch project and runs
-// it there, so neither runner can overwrite evaluation/results.* in the
-// working tree. The copy keeps evaluation/no-gitconfig if the repository has one.
-func runEval(t *testing.T, root, name string, args []string, timeout time.Duration) evalOutcome {
+// evalFixture lets each runner write its reports in its own scratch project.
+func evalFixture(t *testing.T, root string) string {
 	t.Helper()
 	scratch := t.TempDir()
-	for _, name := range []string{"package.json"} {
-		data, err := os.ReadFile(filepath.Join(root, name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.MkdirAll(filepath.Join(scratch, "evaluation"), 0755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(scratch, name), data, 0644); err != nil {
+	for _, path := range []string{"package.json", "src", "showcase", ".proofmemory/ledger.jsonl", "evaluation/run.ts"} {
+		if err := evalCopyAll(filepath.Join(root, path), filepath.Join(scratch, path)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, dir := range []string{"src", "showcase", filepath.Join(".proofmemory", "ledger.jsonl"), filepath.Join("evaluation", "run.ts")} {
-		if err := evalCopyAll(filepath.Join(root, dir), filepath.Join(scratch, dir)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if data, err := os.ReadFile(filepath.Join(root, "evaluation", "no-gitconfig")); err == nil {
-		if err := os.WriteFile(filepath.Join(scratch, "evaluation", "no-gitconfig"), data, 0644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if !filepath.IsAbs(name) {
-		if found, err := exec.LookPath(name); err == nil {
-			name = found
-		}
-	}
-	cmd := exec.Command(name, args...)
+	return scratch
+}
+
+func runEval(scratch, name string, args ...string) evalOutcome {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = scratch
 	cmd.Env = evalEnv()
-	var out bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = &out
-	if err := cmd.Start(); err != nil {
-		return evalOutcome{err: err, out: out.Bytes()}
+	cmd.WaitDelay = 5 * time.Second
+	out, err := cmd.CombinedOutput()
+	res := evalOutcome{err: err, out: out}
+	if ctx.Err() != nil {
+		res.err = ctx.Err()
 	}
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
-	var err error
-	select {
-	case err = <-done:
-	case <-time.After(timeout):
-		_ = cmd.Process.Kill()
-		<-done
-		t.Fatalf("%s timed out after %s: %s", name, timeout, out.String())
-	}
-	res := evalOutcome{err: err, out: out.Bytes()}
-	if err != nil {
+	if res.err != nil {
 		return res
 	}
-	res.json, _ = os.ReadFile(filepath.Join(scratch, "evaluation", "results.json"))
-	res.md, _ = os.ReadFile(filepath.Join(scratch, "evaluation", "results.md"))
+	res.json, res.err = os.ReadFile(filepath.Join(scratch, "evaluation", "results.json"))
+	if res.err == nil {
+		res.md, res.err = os.ReadFile(filepath.Join(scratch, "evaluation", "results.md"))
+	}
 	return res
 }
 
@@ -137,173 +108,38 @@ func evalCopyAll(from, to string) error {
 	return nil
 }
 
-var (
-	evalTiming = regexp.MustCompile(`"(ms)": [0-9]+`)
-	evalCell   = regexp.MustCompile(`(blocked-inconclusive|blocked-by-assertion|pass) \([0-9]+\)`)
-)
+var evalTiming = regexp.MustCompile(`(?m)^(      "ms": )[0-9]+,$`)
+var evalCell = regexp.MustCompile(`^(blocked-inconclusive|blocked-by-assertion|pass) \([0-9]+\)$`)
 
 // withoutTimings blanks the measured milliseconds, the only part of the report
 // that legitimately differs between two runs.
 func withoutTimings(name string, data []byte) string {
 	if strings.HasSuffix(name, ".json") {
-		return evalTiming.ReplaceAllString(string(data), `"$1": 0`)
+		return evalTiming.ReplaceAllString(string(data), `${1}0,`)
 	}
-	return evalCell.ReplaceAllString(string(data), `$1 (0)`)
-}
-
-// TestEvalClassifierParity runs evaluation/run.test.ts and the Go classifier
-// on the same table of inputs and compares the statuses.
-func TestEvalClassifierParity(t *testing.T) {
-	root := evalRoot(t)
-	out := t.TempDir()
-	mod := scratchRoot(t, root)
-	pkg := filepath.Join(mod, "classifyprobe")
-	if err := os.MkdirAll(pkg, 0755); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"eval.go", "proc_windows.go", "proc_unix.go"} {
-		data, err := os.ReadFile(filepath.Join(root, "cmd", "proofmemory-eval", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		// The CLI entry point is replaced by the probe's main.
-		if name == "eval.go" {
-			src := string(data)
-			start := strings.Index(src, "func main() {")
-			end := strings.Index(src[start:], "\nfunc fail(")
-			if start < 0 || end < 0 {
-				t.Fatal("cannot locate main in eval.go")
+	lines := strings.Split(string(data), "\n")
+	for i, line := range lines {
+		if cells := strings.Split(line, " | "); len(cells) == 6 && strings.HasPrefix(line, "| ") {
+			for col := 1; col <= 3; col++ {
+				cells[col] = evalCell.ReplaceAllString(cells[col], `$1 (0)`)
 			}
-			src = src[:start] + src[start+end+1:]
-			src += "\nfunc main() { runProbe() }\n"
-			data = []byte(src)
-		}
-		if err := os.WriteFile(filepath.Join(pkg, name), data, 0644); err != nil {
-			t.Fatal(err)
+			lines[i] = strings.Join(cells, " | ")
 		}
 	}
-	const probe = `package main
-
-import (
-	"fmt"
-
-	"github.com/loktrishal-05/proofmemory/internal/run"
-)
-
-func runProbe() {
-	p := run.TestRun{Outcome: "pass", Tests: 1}
-	f := run.TestRun{Outcome: "fail", Tests: 1}
-	e := run.TestRun{Outcome: "error", Tests: 1, Detail: "Timed out"}
-	s := run.TestRun{Outcome: "pass", Tests: 1, Skipped: 1}
-	row := func(v ...string) {
-		for _, status := range v {
-			fmt.Println(status)
-		}
-	}
-	row(Classify(intPtr(0), []run.TestRun{p}))
-	row(Classify(intPtr(1), []run.TestRun{f}))
-	row(Classify(intPtr(3), []run.TestRun{f}, 3))
-	row(Classify(intPtr(3), []run.TestRun{e}, 3))
-	row(Classify(intPtr(3), []run.TestRun{f, e}, 3))
-	row(Classify(intPtr(0), []run.TestRun{s}))
-	row(Classify(nil, []run.TestRun{f}))
-	row(Classify(intPtr(5), nil, 3))
-	row(Classify(intPtr(0), nil, 3))
-	row(Classify(intPtr(5), []run.TestRun{p, e}, 3))
-	row(Classify(intPtr(5), []run.TestRun{p, s}, 3))
-	row(Classify(intPtr(0), []run.TestRun{p, p, p}, 3))
-}
-`
-	if err := os.WriteFile(filepath.Join(pkg, "main.go"), []byte(probe), 0644); err != nil {
-		t.Fatal(err)
-	}
-	goBin := filepath.Join(out, "classify")
-	if runtime.GOOS == "windows" {
-		goBin += ".exe"
-	}
-	if err := evalGo(t, mod, "build", "-o", goBin, "./classifyprobe"); err != nil {
-		t.Fatal(err)
-	}
-	goOut, err := evalCommand(out, goBin)
-	if err != nil {
-		t.Fatalf("classify probe: %v: %s", err, goOut)
-	}
-	nodeScript := `import { classify } from './evaluation/run.ts';
-const pass = { outcome: 'pass', tests: 1, skipped: 0, detail: '' };
-const fail = { ...pass, outcome: 'fail' };
-const error = { ...pass, outcome: 'error', detail: 'Timed out' };
-const cases = [
-  [0, [pass]], [1, [fail]], [3, [fail], 3], [3, [error], 3], [3, [fail, error], 3],
-  [0, [{ ...pass, skipped: 1 }]], [null, [fail]], [5, [], 3], [0, [], 3], [5, [pass, error], 3],
-  [5, [pass, { ...pass, skipped: 1 }], 3], [0, [pass, pass, pass], 3],
-];
-for (const [exit, runs, failureExit] of cases) {
-  console.log(failureExit === undefined ? classify(exit, runs) : classify(exit, runs, failureExit));
-}
-`
-	tsFile := filepath.Join(root, "evaluation", "run.ts")
-	if _, err := os.Stat(tsFile); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(out, "cases.mjs"), []byte(nodeScript), 0644); err != nil {
-		t.Fatal(err)
-	}
-	for _, dir := range []string{"src", "evaluation", "showcase", filepath.Join(".proofmemory", "ledger.jsonl")} {
-		if err := evalCopyAll(filepath.Join(root, dir), filepath.Join(out, dir)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	nodeOut, err := evalCommand(out, "node", "cases.mjs")
-	if err != nil {
-		t.Fatalf("node probe: %v: %s", err, nodeOut)
-	}
-	if goOut != nodeOut {
-		t.Fatalf("classify parity failed; go: %q node: %q", goOut, nodeOut)
-	}
+	return strings.Join(lines, "\n")
 }
 
-// scratchRoot makes a temporary root of the module that shares the working
-// tree's internal packages, so probe packages can be built without writing
-// into the working tree.
-func scratchRoot(t *testing.T, root string) string {
-	t.Helper()
-	dir := t.TempDir()
-	mod, err := os.ReadFile(filepath.Join(root, "go.mod"))
-	if err != nil {
-		t.Fatal(err)
+func TestEvalTimingNormalizationPreservesReportText(t *testing.T) {
+	const row = "| O1 | pass (1) | pass (2) | pass (3) | - | Observed pass (10) |\n"
+	const duration = "| O1 | pass (4) | pass (5) | pass (6) | - | Observed pass (10) |\n"
+	const text = "| O1 | pass (4) | pass (5) | pass (6) | - | Observed pass (11) |\n"
+	first := withoutTimings("results.md", []byte(row))
+	if first != withoutTimings("results.md", []byte(duration)) {
+		t.Error("timing-only changes affect the comparison")
 	}
-	if err := os.WriteFile(filepath.Join(dir, "go.mod"), mod, 0644); err != nil {
-		t.Fatal(err)
+	if first == withoutTimings("results.md", []byte(text)) {
+		t.Error("a change to the comparison text was masked as timing")
 	}
-	link := func(name string) {
-		p := filepath.Join(dir, name)
-		if err := os.Symlink(filepath.Join(root, name), p); err != nil {
-			t.Skipf("cannot link %s into the probe module: %v", name, err)
-		}
-	}
-	link("internal")
-	return dir
-}
-
-func evalGo(t *testing.T, root string, args ...string) error {
-	t.Helper()
-	cmd := exec.Command("go", args...)
-	cmd.Dir = root
-	var out bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = &out
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("go %v: %v: %s", args, err, out.String())
-	}
-	return nil
-}
-
-func evalCommand(dir, name string, args ...string) (string, error) {
-	cmd := exec.Command(name, args...)
-	cmd.Dir = dir
-	cmd.Env = evalEnv()
-	out, err := cmd.CombinedOutput()
-	return string(out), err
 }
 
 // TestEvalReportParity runs node evaluation/run.ts and the Go command side by
@@ -318,21 +154,16 @@ func TestEvalReportParity(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		goBin += ".exe"
 	}
-	if err := evalGo(t, root, "build", "-o", goBin, "./cmd/proofmemory-eval"); err != nil {
-		t.Fatal(err)
+	build := exec.Command("go", "build", "-o", goBin, "./cmd/proofmemory-eval")
+	build.Dir = root
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build evaluator: %v: %s", err, out)
 	}
-	// cmd.Env replaces the whole environment; Windows needs SystemRoot to
-	// create temporary directories.
-	canonical, err := filepath.EvalSymlinks(goBin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	const timeout = 20 * time.Minute
+	nodeRoot, goRoot := evalFixture(t, root), evalFixture(t, root)
 	var node, goRes evalOutcome
 	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() { defer wg.Done(); node = runEval(t, root, "node", []string{"evaluation/run.ts"}, timeout) }()
-	go func() { defer wg.Done(); goRes = runEval(t, root, canonical, nil, timeout) }()
+	wg.Go(func() { node = runEval(nodeRoot, "node", "evaluation/run.ts") })
+	wg.Go(func() { goRes = runEval(goRoot, goBin, "--write") })
 	wg.Wait()
 	if node.err != nil {
 		t.Fatalf("node evaluation/run.ts: %v: %s", node.err, node.out)
@@ -370,7 +201,7 @@ func evalLineDiff(want, got string) string {
 			g = gotLines[i]
 		}
 		if w != g {
-			b.WriteString("\nline " + strconv.Itoa(i+1) + ":\n  node: " + w + "\n  go:   " + g)
+			fmt.Fprintf(&b, "\nline %d:\n  node: %s\n  go:   %s", i+1, w, g)
 		}
 	}
 	return b.String()

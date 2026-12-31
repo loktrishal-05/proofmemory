@@ -66,6 +66,10 @@ func specifiers(source string) []string {
 
 func resolveImport(files map[string]bool, from, specifier string) string {
 	name := path.Join(path.Dir(from), specifier)
+	// Node's posix.join preserves a trailing directory separator.
+	if strings.HasSuffix(specifier, "/") && !strings.HasSuffix(name, "/") {
+		name += "/"
+	}
 	if files[name] {
 		return name
 	}

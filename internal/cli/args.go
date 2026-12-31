@@ -217,6 +217,7 @@ func loadEnvFile(path string) error {
 		return err
 	}
 	content := strings.TrimPrefix(jsjson.DecodeBytes(raw), "\ufeff")
+	values := make(map[string]string)
 	pos := 0
 	for pos < len(content) {
 		// Skip leading whitespace and newlines.
@@ -307,6 +308,10 @@ func loadEnvFile(path string) error {
 			}
 			value = strings.TrimRight(rawVal, " \t\r")
 		}
+		values[key] = value
+	}
+	// The last assignment in the file wins, but inherited variables take priority.
+	for key, value := range values {
 		if _, exists := os.LookupEnv(key); !exists {
 			if err := os.Setenv(key, value); err != nil {
 				return err

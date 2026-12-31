@@ -718,7 +718,7 @@ func TestCodeMapParity(t *testing.T) {
 	repo := t.TempDir()
 	gitFixture(t, repo, "init", "-q")
 	writeFixture(t, repo, "src/entry.mjs",
-		"import './dep';\n"+
+		"import './dep/';\n"+
 			"import './ambig';\n"+
 			"import { k } from './req';\n"+
 			"// import './ignored';\n"+
@@ -728,6 +728,7 @@ func TestCodeMapParity(t *testing.T) {
 			"obj.require('./ignored');\n"+
 			"export { k };\n")
 	writeFixture(t, repo, "src/dep/index.mjs", "export const dep = 1;\n")
+	writeFixture(t, repo, "src/dep.js", "export const other = 2;\n")
 	writeFixture(t, repo, "src/req.cjs", "module.exports = { k: 1 };\n")
 	writeFixture(t, repo, "src/ambig.js", "export const a = 1;\n")
 	writeFixture(t, repo, "src/ambig.mjs", "export const a = 2;\n")

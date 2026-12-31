@@ -89,6 +89,11 @@ try {
       result = await client.search(request.query, request.limit);
       break;
     }
+    case 'meko-url-find': {
+      const client = new Meko('test-key', 'd1', request.url);
+      result = await client.findMemory('example', 'id', 'hash', true);
+      break;
+    }
     case 'meko-find-memory': {
       const fake = await startFakeMeko();
       try {
@@ -150,6 +155,7 @@ try {
           };
         }
         const reader = async plan => {
+          if (request.changeDestination) Object.defineProperty(client, 'datapackId', { value: 'changed' });
           if (request.confirm === 'match') return `${request.id} ${plan.digest}`;
           if (request.confirm === 'undefined') return undefined;
           return request.confirm;

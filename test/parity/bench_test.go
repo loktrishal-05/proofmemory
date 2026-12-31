@@ -216,6 +216,52 @@ func TestBenchRefusalParity(t *testing.T) {
 	}
 }
 
+func TestBenchRestrictedPathParity(t *testing.T) {
+	root := benchRepoRoot(t)
+	dir := t.TempDir()
+	script := `
+import { start } from './benchmark/agents.ts';
+const env = {PATH: process.argv[1], SystemRoot: process.env.SystemRoot};
+const result = await start(['git', '--version'], process.argv[1], '', env);
+console.log(result.code === 0);
+`
+	ts := benchExec(t, root, 15*time.Second, benchNodeBin(t), "--input-type=module", "-e", script, dir)
+	if ts.code != 0 || strings.TrimSpace(ts.stdout) != "false" {
+		t.Fatalf("expected the TypeScript child lookup to fail, got %+v", ts)
+	}
+	env := []string{"PATH=" + dir, "SystemRoot=" + os.Getenv("SystemRoot")}
+	got := agents.Start([]string{"git", "--version"}, dir, "", env, 10*time.Second)
+	if got.Code != nil && *got.Code == 0 {
+		t.Fatal("Go ran git from the parent PATH despite an empty child search directory")
+	}
+}
+
+func TestBenchExistingWorkspaceParity(t *testing.T) {
+	root := benchRepoRoot(t)
+	script := `
+import { prepare } from './benchmark/continuation/workspace.ts';
+try { await prepare(process.argv[1], 'new', false); }
+catch (err) { console.log(err.code); }
+`
+	for _, existing := range []string{"repo", "root"} {
+		t.Run(existing, func(t *testing.T) {
+			tsDir, goDir := t.TempDir(), t.TempDir()
+			for _, dir := range []string{tsDir, goDir} {
+				check(t, os.Mkdir(filepath.Join(dir, existing), 0700))
+				writeFixture(t, dir, existing+"/work.mjs", "original")
+			}
+			ts := benchExec(t, root, 15*time.Second, benchNodeBin(t), "--input-type=module", "-e", script, tsDir)
+			if ts.code != 0 || strings.TrimSpace(ts.stdout) != "EEXIST" {
+				t.Fatalf("unexpected TypeScript result %+v", ts)
+			}
+			if _, err := continuation.Prepare(root, goDir, "new", false); !errors.Is(err, os.ErrExist) {
+				t.Errorf("expected an exclusive directory creation error, got %v", err)
+			}
+			s3CompareFiles(t, filepath.Join(goDir, existing, "work.mjs"), filepath.Join(tsDir, existing, "work.mjs"))
+		})
+	}
+}
+
 func TestBenchRound3DryRunParity(t *testing.T) {
 	repoRoot := benchRepoRoot(t)
 	goBin := benchGoBinary(t, repoRoot)
@@ -343,6 +389,15 @@ func TestBenchReportParity(t *testing.T) {
 	}
 	if !bytes.Equal(goSummary, repoSummary) {
 		t.Fatalf("summary.md differs from committed results/benchmark/summary.md")
+	}
+	for _, round := range []string{"0x1p0", "0_1", "0x1", "0b10", "0o1"} {
+		t.Run(round, func(t *testing.T) {
+			ts := benchExec(t, tsDir, 30*time.Second, nodeBin, "benchmark/run.ts", "--report", "--round", round)
+			got := benchExec(t, goDir, 30*time.Second, goBin, "--report", "--round", round)
+			if ts.code != got.code {
+				t.Errorf("round %s exit codes differ, TS %d Go %d", round, ts.code, got.code)
+			}
+		})
 	}
 }
 

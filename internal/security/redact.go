@@ -22,6 +22,7 @@ type Options struct {
 	Secrets       []string // A non-nil slice overrides Env.
 	ProvidersOnly bool
 	Legacy        bool
+	KeepHomePaths bool
 }
 
 var ErrMalformedURI = errors.New("URI malformed")
@@ -309,14 +310,16 @@ func (c cleaner) clean(text string) string {
 		return all[:strings.IndexAny(all, " \t")] + " " + c.mask("auth")
 	})
 	text = urlUser.ReplaceAllLiteralString(text, "://"+c.mask("url")+"@")
-	path := c.mask("home")
-	if c.Legacy {
-		path = "~"
+	if !c.KeepHomePaths {
+		path := c.mask("home")
+		if c.Legacy {
+			path = "~"
+		}
+		if localHome != nil {
+			text = localHome.ReplaceAllLiteralString(text, path)
+		}
+		text = replaceHomePaths(text, path)
 	}
-	if localHome != nil {
-		text = localHome.ReplaceAllLiteralString(text, path)
-	}
-	text = replaceHomePaths(text, path)
 	return c.assignments(text)
 }
 

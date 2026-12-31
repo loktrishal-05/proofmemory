@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strings"
 
 	"github.com/loktrishal-05/proofmemory/internal/gate"
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
@@ -145,7 +144,7 @@ func applyCounterexample(dir, patch string, receipt *jsjson.Object) (string, err
 			return "", err
 		}
 		for _, test := range tests {
-			if strings.ToLower(test.Path) == strings.ToLower(path) {
+			if gate.LowerPath(test.Path) == gate.LowerPath(path) {
 				return "The patch changes the proof test", nil
 			}
 		}

@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -112,7 +113,32 @@ func Start(argv []string, cwd, input string, env []string, limit time.Duration) 
 	if len(argv) == 0 {
 		return ProcessResult{Stderr: "empty command"}
 	}
-	cmd := exec.Command(argv[0], argv[1:]...)
+	file := argv[0]
+	// exec.Command searches the parent PATH before cmd.Env is assigned.
+	if env != nil && filepath.Base(file) == file {
+		var resolved string
+		for _, pair := range env {
+			path, ok := strings.CutPrefix(pair, "PATH=")
+			if !ok {
+				continue
+			}
+			for _, dir := range filepath.SplitList(path) {
+				if !filepath.IsAbs(dir) {
+					continue
+				}
+				if exe, err := exec.LookPath(filepath.Join(dir, file)); err == nil {
+					resolved = exe
+					break
+				}
+			}
+			break
+		}
+		if resolved == "" {
+			return ProcessResult{Stderr: "spawn " + file + " ENOENT"}
+		}
+		file = resolved
+	}
+	cmd := exec.Command(file, argv[1:]...)
 	configureCmd(cmd)
 	return runProcess(cmd, cwd, input, env, limit)
 }
