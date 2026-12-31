@@ -122,18 +122,6 @@ func parseBenchFlags(args []string) (benchFlags, error) {
 	return f, nil
 }
 
-func jsNumber(s string) float64 {
-	trimmed := jsjson.TrimSpace(s)
-	if trimmed == "" {
-		return 0
-	}
-	n, err := strconv.ParseFloat(trimmed, 64)
-	if err != nil {
-		return math.NaN()
-	}
-	return n
-}
-
 func round3Tasks() []tasks.Task {
 	var out []tasks.Task
 	for _, t := range tasks.Tasks {
@@ -957,7 +945,7 @@ func runBenchmark(repoRoot string, args []string, stdout io.Writer) error {
 	}
 	roundVal := 1.0
 	if values.hasRound {
-		roundVal = jsNumber(values.round)
+		roundVal = jsjson.NumberFromString(values.round)
 	} else if values.dryRun {
 		roundVal = 3.0
 	}
@@ -990,7 +978,7 @@ func runBenchmark(repoRoot string, args []string, stdout io.Writer) error {
 		variants := legacyConditions
 		repeats := 1
 		if values.hasRepeats {
-			n := jsNumber(values.repeats)
+			n := jsjson.NumberFromString(values.repeats)
 			if math.IsNaN(n) || math.IsInf(n, 0) {
 				return errors.New("Invalid --repeats value")
 			}

@@ -129,10 +129,10 @@ func copyCli(repoRoot, dst string) error {
 
 func Prepare(repoRoot, dir, code string, first bool) (string, error) {
 	repo := filepath.Join(dir, "repo")
-	if err := os.MkdirAll(repo, 0o755); err != nil {
+	if err := os.Mkdir(repo, 0o755); err != nil {
 		return "", err
 	}
-	if err := os.MkdirAll(filepath.Join(dir, "root"), 0o755); err != nil {
+	if err := os.Mkdir(filepath.Join(dir, "root"), 0o755); err != nil {
 		return "", err
 	}
 	if err := os.WriteFile(filepath.Join(repo, "work.mjs"), []byte(code), 0o644); err != nil {
