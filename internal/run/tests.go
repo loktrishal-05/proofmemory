@@ -1,0 +1,311 @@
+package run
+
+import (
+	"os"
+	"os/exec"
+	"regexp"
+	"runtime"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/loktrishal-05/proofmemory/internal/jsjson"
+)
+
+type TestRun struct {
+	Outcome          string
+	Tests            float64
+	Skipped          float64
+	Detail           string
+	Passed           []string
+	FailedAssertions *int
+}
+
+var (
+	summaryPattern = regexp.MustCompile("(?m)^# (tests|fail|cancelled|skipped|todo) ([0-9]+)$")
+	lineBreak      = strings.NewReplacer("\r\n", "\n", "\r", "\n", "\u2028", "\n", "\u2029", "\n")
+	caseRow        = regexp.MustCompile("^((?:    )*)(# Subtest: |ok [0-9]+ - )([^\r\n]*)$")
+	suiteType      = regexp.MustCompile("^ *type: 'suite'$")
+	unescapeCase   = strings.NewReplacer("\\\\", "\\", "\\#", "#")
+	assertion      = regexp.MustCompile("(?m)^ *code: 'ERR_ASSERTION'$")
+	inlineError    = regexp.MustCompile("error: ([^\r\n\u2028\u2029]+)")
+)
+
+func readSummary(output string) map[string]float64 {
+	values := make(map[string]float64)
+	for _, match := range summaryPattern.FindAllStringSubmatch(lineBreak.Replace(output), -1) {
+		values[match[1]], _ = strconv.ParseFloat(match[2], 64)
+	}
+	return values
+}
+
+func passedCases(lines []string) []string {
+	names := []string{}
+	path := []string{}
+	for _, line := range lines {
+		row := caseRow.FindStringSubmatch(line)
+		if row != nil {
+			depth := len(row[1]) / 4
+			if depth > len(path) {
+				path = append(path, make([]string, depth-len(path))...)
+			}
+			path = append(path[:depth], unescapeCase.Replace(row[3]))
+			if strings.HasPrefix(row[2], "ok") {
+				names = append(names, strings.Join(path, " > "))
+			}
+		} else if suiteType.MatchString(line) && len(names) > 0 {
+			names = names[:len(names)-1]
+		}
+	}
+	return names
+}
+
+func isJSLineBreak(r rune) bool {
+	return r == '\n' || r == '\r' || r == '\u2028' || r == '\u2029'
+}
+
+func nextJSLineStart(s string, pos int) (int, bool) {
+	for pos < len(s) {
+		r, n := utf8.DecodeRuneInString(s[pos:])
+		pos += n
+		if isJSLineBreak(r) {
+			return pos, true
+		}
+	}
+	return len(s), false
+}
+
+func countSpaces(s string, pos int) int {
+	end := pos
+	for end < len(s) && s[end] == ' ' {
+		end++
+	}
+	return end
+}
+
+func failureDetails(norm string) (int, int, string) {
+	var first, firstAssertion string
+	hasFirst, hasFirstAssertion := false, false
+	var failures, assertions int
+	for pos := 0; pos < len(norm); {
+		indentEnd := countSpaces(norm, pos)
+		indent := norm[pos:indentEnd]
+		if !strings.HasPrefix(norm[indentEnd:], "not ok ") {
+			next, ok := nextJSLineStart(norm, pos)
+			if !ok {
+				break
+			}
+			pos = next
+			continue
+		}
+		lineEnd := indentEnd + len("not ok ")
+		for lineEnd < len(norm) {
+			r, n := utf8.DecodeRuneInString(norm[lineEnd:])
+			if isJSLineBreak(r) {
+				break
+			}
+			lineEnd += n
+		}
+		if lineEnd >= len(norm) || norm[lineEnd] != '\n' {
+			next, ok := nextJSLineStart(norm, pos)
+			if !ok {
+				break
+			}
+			pos = next
+			continue
+		}
+		metaStart := lineEnd + 1
+		metaPrefix := indent + "  ---\n"
+		if !strings.HasPrefix(norm[metaStart:], metaPrefix) {
+			next, ok := nextJSLineStart(norm, pos)
+			if !ok {
+				break
+			}
+			pos = next
+			continue
+		}
+		detailsStart := metaStart + len(metaPrefix)
+		closePrefix := indent + "  ..."
+		matched := false
+		for scan := detailsStart; scan <= len(norm); {
+			if strings.HasPrefix(norm[scan:], closePrefix) {
+				after := scan + len(closePrefix)
+				endOK := after == len(norm)
+				if !endOK {
+					r, _ := utf8.DecodeRuneInString(norm[after:])
+					endOK = isJSLineBreak(r)
+				}
+				if endOK {
+					details := norm[detailsStart:scan]
+					matched = true
+					if after < len(norm) && norm[after] == '\r' {
+						pos = after + 1
+					} else if after < len(norm) {
+						next, ok := nextJSLineStart(norm, after)
+						if !ok {
+							pos = len(norm)
+						} else {
+							pos = next
+						}
+					} else {
+						pos = len(norm)
+					}
+					if strings.Contains(details, "failureType: 'subtestsFailed'") {
+						break
+					}
+					failures++
+					if !hasFirst {
+						first = details
+						hasFirst = true
+					}
+					if assertion.MatchString(lineBreak.Replace(details)) {
+						assertions++
+						if !hasFirstAssertion {
+							firstAssertion = details
+							hasFirstAssertion = true
+						}
+					}
+					break
+				}
+			}
+			next, ok := nextJSLineStart(norm, scan)
+			if !ok {
+				break
+			}
+			scan = next
+		}
+		if !matched {
+			next, ok := nextJSLineStart(norm, pos)
+			if !ok {
+				break
+			}
+			pos = next
+		}
+	}
+	if hasFirstAssertion {
+		first = firstAssertion
+	}
+	return failures, assertions, first
+}
+
+func failureMessage(details string) string {
+	for pos := 0; pos < len(details); {
+		indentEnd := countSpaces(details, pos)
+		indent := details[pos:indentEnd]
+		if strings.HasPrefix(details[indentEnd:], "error: |-\n") {
+			blockStart := indentEnd + len("error: |-\n")
+			cur := blockStart
+			for cur < len(details) {
+				if details[cur] == '\n' {
+					cur++
+					continue
+				}
+				if strings.HasPrefix(details[cur:], indent+" ") {
+					nl := strings.IndexByte(details[cur:], '\n')
+					if nl < 0 {
+						break
+					}
+					cur += nl + 1
+					continue
+				}
+				break
+			}
+			if cur > blockStart {
+				var parts []string
+				for _, line := range strings.Split(details[blockStart:cur], "\n") {
+					if part := jsjson.TrimSpace(line); part != "" {
+						parts = append(parts, part)
+					}
+				}
+				return strings.Join(parts, " ")
+			}
+		}
+		next, ok := nextJSLineStart(details, pos)
+		if !ok {
+			break
+		}
+		pos = next
+	}
+	if match := inlineError.FindStringSubmatch(details); match != nil {
+		return match[1]
+	}
+	return "Unknown failure"
+}
+
+func ReadTAP(output string) TestRun {
+	values := readSummary(output)
+	if len(values) < 5 {
+		return TestRun{Outcome: "error", Detail: "The test run gave no summary"}
+	}
+	tests := values["tests"]
+	failed := values["fail"] + values["cancelled"]
+	skipped := values["skipped"] + values["todo"]
+	if tests == 0 {
+		return TestRun{Outcome: "error", Skipped: skipped, Detail: "No tests ran"}
+	}
+	norm := strings.ReplaceAll(output, "\r\n", "\n")
+	if failed == 0 {
+		passed := []string{}
+		if skipped == 0 {
+			passed = passedCases(strings.Split(norm, "\n"))
+		}
+		return TestRun{Outcome: "pass", Tests: tests, Skipped: skipped, Passed: passed}
+	}
+	failures, assertions, details := failureDetails(norm)
+	outcome := "error"
+	if assertions > 0 && assertions == failures {
+		outcome = "fail"
+	}
+	detail := jsjson.Prefix(jsjson.TrimSpace(failureMessage(details)), 300)
+	return TestRun{Outcome: outcome, Tests: tests, Skipped: skipped, Detail: detail, FailedAssertions: &assertions}
+}
+
+func testEnvironment(seed string) []string {
+	env := []string{"FLAKE_SEED=" + seed, "NO_COLOR=1"}
+	for _, name := range []string{"PATH", "Path", "SystemRoot", "TEMP", "TMP"} {
+		if value, ok := os.LookupEnv(name); ok {
+			env = append(env, name+"="+value)
+		}
+	}
+	return env
+}
+
+func NodeVersion() (string, error) {
+	cmd := exec.Command("node", "--version")
+	cmd.Env = testEnvironment("1")
+	out, err := execute(cmd, "node", maxOutput, testTimeout, true)
+	return jsjson.TrimSpace(out), err
+}
+
+func NodePlatform() string {
+	switch runtime.GOOS {
+	case "windows":
+		return "win32"
+	case "solaris", "illumos":
+		return "sunos"
+	default:
+		return runtime.GOOS
+	}
+}
+
+func RunTests(dir string, files []string, seed int) TestRun {
+	return RunTestsSeed(dir, files, strconv.Itoa(seed))
+}
+
+// RunTestsSeed preserves the JavaScript string value of a recorded seed.
+func RunTestsSeed(dir string, files []string, seed string) TestRun {
+	args := []string{"--permission", "--allow-fs-read=" + dir, "--test", "--test-isolation=none", "--test-reporter=tap", "--"}
+	cmd := exec.Command("node", append(args, files...)...)
+	cmd.Dir = dir
+	cmd.Env = testEnvironment(seed)
+	stdout, err := execute(cmd, "node", maxOutput, testTimeout, true)
+	if failure, ok := err.(*CommandError); ok && failure.Killed {
+		return TestRun{Outcome: "error", Detail: "Timed out or printed too much"}
+	}
+	result := ReadTAP(stdout)
+	if err != nil && result.Outcome == "pass" {
+		result.Outcome = "error"
+		result.Detail = "Tests passed but the process failed"
+	}
+	return result
+}
