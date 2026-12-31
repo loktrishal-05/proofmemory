@@ -1,0 +1,197 @@
+package parity
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+)
+
+// docsFixture is the input of docs/build.ts and cmd/proofmemory-docs. The
+// temporary copy includes the private ledger the build reads, only inside
+// the test's own directory.
+var docsFixture = []string{
+	".proofmemory",
+	"docs/build.ts",
+	"docs/img",
+	"evaluation/results.json",
+	"results",
+	"src",
+}
+
+func copyFixture(t *testing.T) string {
+	t.Helper()
+	source, err := filepath.Abs("../..")
+	check(t, err)
+	target := t.TempDir()
+	for _, entry := range docsFixture {
+		from := filepath.Join(source, filepath.FromSlash(entry))
+		to := filepath.Join(target, filepath.FromSlash(entry))
+		check(t, os.MkdirAll(filepath.Dir(to), 0755))
+		if err := copyTree(from, to); err != nil {
+			t.Fatalf("copy %s: %v", entry, err)
+		}
+	}
+	return target
+}
+
+func copyTree(from, to string) error {
+	info, err := os.Stat(from)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		data, err := os.ReadFile(from)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(to, data, info.Mode().Perm())
+	}
+	if err := os.MkdirAll(to, 0755); err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(from)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if err := copyTree(filepath.Join(from, entry.Name()), filepath.Join(to, entry.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func runNodeDocs(t *testing.T, repo string) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "node", "docs/build.ts")
+	cmd.Dir = repo
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("node docs/build.ts: %v\n%s", err, out)
+	}
+	return string(out)
+}
+
+func buildGoDocs(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	binary := filepath.Join(dir, "proofmemory-docs")
+	if runtime.GOOS == "windows" {
+		binary += ".exe"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+	root, err := filepath.Abs("../..")
+	check(t, err)
+	cmd := exec.CommandContext(ctx, "go", "build", "-o", binary, filepath.Join(root, "cmd", "proofmemory-docs"))
+	cmd.Dir = root
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("build proofmemory-docs: %v\n%s", err, out)
+	}
+	return binary
+}
+
+func runGoDocs(t *testing.T, binary, repo string) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, binary)
+	cmd.Dir = repo
+	// The binary lives outside any checkout, so point it at this copy.
+	cmd.Env = append(os.Environ(), "PROOFMEMORY_DOCS_ROOT="+repo)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("proofmemory-docs: %v\n%s", err, out)
+	}
+	return string(out)
+}
+
+func outputFiles(t *testing.T, site string) map[string][]byte {
+	t.Helper()
+	entries, err := os.ReadDir(site)
+	check(t, err)
+	files := map[string][]byte{}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			t.Fatalf("unexpected directory in docs/site: %s", entry.Name())
+		}
+		data, err := os.ReadFile(filepath.Join(site, entry.Name()))
+		check(t, err)
+		files[entry.Name()] = data
+	}
+	return files
+}
+
+func firstDifference(got, want []byte) string {
+	if bytes.Equal(got, want) {
+		return ""
+	}
+	i := 0
+	for i < len(got) && i < len(want) && got[i] == want[i] {
+		i++
+	}
+	from := i - 60
+	if from < 0 {
+		from = 0
+	}
+	end := func(n int) int {
+		if i+60 < n {
+			return i + 60
+		}
+		return n
+	}
+	return fmt.Sprintf("first difference at byte %d:\n  Go:   %q\n  Node: %q", i,
+		string(got[from:end(len(got))]), string(want[from:end(len(want))]))
+}
+
+func TestDocsParity(t *testing.T) {
+	nodeRepo := copyFixture(t)
+	goRepo := copyFixture(t)
+
+	binary := buildGoDocs(t)
+	nodeOut := runNodeDocs(t, nodeRepo)
+	goOut := runGoDocs(t, binary, goRepo)
+	if strings.TrimSpace(nodeOut) != strings.TrimSpace(goOut) {
+		t.Errorf("console output differs:\n  Go:   %q\n  Node: %q", goOut, nodeOut)
+	}
+
+	want := outputFiles(t, filepath.Join(nodeRepo, "docs", "site"))
+	got := outputFiles(t, filepath.Join(goRepo, "docs", "site"))
+	for _, name := range []string{"index.html", "slides.html"} {
+		if _, ok := want[name]; !ok {
+			t.Fatalf("node did not write %s", name)
+		}
+		if _, ok := got[name]; !ok {
+			t.Fatalf("go did not write %s", name)
+		}
+	}
+	if len(want) != len(got) {
+		t.Errorf("output file sets differ: Node %d files, Go %d files", len(want), len(got))
+	}
+	for name, expected := range want {
+		actual, ok := got[name]
+		if !ok {
+			t.Errorf("Go did not write %s", name)
+			continue
+		}
+		if !bytes.Equal(actual, expected) {
+			t.Errorf("%s differs (%d bytes in Go, %d bytes in Node): %s", name, len(actual), len(expected), firstDifference(actual, expected))
+			continue
+		}
+		t.Logf("%s is byte-identical (%d bytes)", name, len(actual))
+	}
+	for name := range got {
+		if _, ok := want[name]; !ok {
+			t.Errorf("Go wrote unexpected file %s", name)
+		}
+	}
+}
