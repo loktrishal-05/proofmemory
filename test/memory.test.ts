@@ -409,6 +409,25 @@ test('seeded', t => {
     }
   });
 
+  test('an assertion failure alongside a skipped case leaves the rule unchecked', async t => {
+    const { repo, remove } = await createShop();
+    t.after(remove);
+    const id = 'PM-0123456789abcdef';
+    const content = `import { test } from 'node:test';
+import assert from 'node:assert/strict';
+test.skip('skipped', () => {});
+test('failed', () => assert.fail());
+`;
+    record(repo, {
+      type: 'receipt', id, verdict: 'verified',
+      tests: [{ path: 'test/partial.test.js', content }],
+    });
+    recordShared(repo, id, 'm1');
+    const result = await recall(repo, { results: [{ chunk_text: id }] }, 'HEAD');
+    assert.deepEqual(result.notTrueHere, []);
+    assert.match(result.couldNotCheck[0].why, /skip/);
+  });
+
   test('a rule revoked while its test runs is not recalled', async t => {
     const { repo, id } = await setup(t);
     recordShared(repo, id, 'm1');
