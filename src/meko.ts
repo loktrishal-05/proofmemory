@@ -67,6 +67,10 @@ export class Meko {
     this.#url = url;
   }
 
+  get datapackId() {
+    return this.#datapack;
+  }
+
   static fromEnvironment() {
     const key = process.env.MEKO_API_KEY?.trim();
     const datapack = process.env.MEKO_DATAPACK_ID?.trim();
@@ -141,8 +145,9 @@ export class Meko {
     this.#ready = true;
   }
 
-  async #call(name: string, args: Json): Promise<Json> {
+  async #call(name: string, args: Json, beforeSend?: () => void): Promise<Json> {
     await this.#connect();
+    beforeSend?.();
     const result = await this.#request('tools/call', { name, arguments: { ...args, datapack_id: this.#datapack, agent_id: agentId } });
     const text = result.content?.find((part: Json) => part.type === 'text')?.text ?? '';
     let value = result.structuredContent;
@@ -157,9 +162,10 @@ export class Meko {
     return value;
   }
 
-  async #conversationId() {
+  async #conversationId(beforeCreate?: () => void) {
     if (!this.#conversation) {
-      const created = await this.#call('conversation_create', { session_id: 'proofmemory-gate', title: 'ProofMemory gate' });
+      const args = { session_id: 'proofmemory-gate', title: 'ProofMemory gate' };
+      const created = await this.#call('conversation_create', args, beforeCreate);
       this.#conversation = String(created.id ?? created.conversation_id ?? '');
       if (!this.#conversation) {
         throw new MekoUnavailable('conversation_create returned no id');
@@ -189,8 +195,8 @@ export class Meko {
     return problems;
   }
 
-  async findMemory(text: string, receiptId: string, receiptHash: string, promoted: boolean) {
-    const conversation = await this.#conversationId();
+  async findMemory(text: string, receiptId: string, receiptHash: string, promoted: boolean, beforeCreate?: () => void) {
+    const conversation = await this.#conversationId(beforeCreate);
     let page = 1;
     let pages = 1;
     while (page <= pages) {

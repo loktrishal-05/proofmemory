@@ -24,6 +24,7 @@ export async function startFakeMeko() {
     promoted: [] as Json[],
     files: [] as string[],
     calls: [] as string[],
+    requests: [] as { name: string; args: Json }[],
     schemas,
     afterCall: (_name: string) => {},
     // Do the work for this tool, then drop the connection, as a lost reply would.
@@ -99,6 +100,7 @@ export async function startFakeMeko() {
     if (message.method === 'tools/call') {
       const { name, arguments: args } = message.params;
       state.calls.push(name);
+      state.requests.push({ name, args });
       const unknown = Object.keys(args).filter(key => !state.schemas[name]?.includes(key));
       const value = unknown.length > 0 ? { error: `unknown arguments: ${unknown}` } : run(name, args);
       state.afterCall(name);
