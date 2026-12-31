@@ -37,6 +37,24 @@ const reasons: Record<string, RegExp> = {
   'a file outside the declared paths': /outside the declared paths/,
 };
 
+test('simultaneous submissions return the same receipt and keep the ledger valid', async t => {
+  const { repo, base, remove } = await createShop();
+  t.after(remove);
+  const decision = await decide(repo, base, goodChange);
+  const [first, second] = await Promise.all([submit(repo, decision), submit(repo, decision)]);
+  assert.equal(first.verdict, 'verified');
+  assert.equal(second.hash, first.hash);
+  assert.equal(audit(repo).ok, true);
+});
+
+test('a patch converted to CRLF applies without changing the proof source', async () => {
+  const decision = await decide(shop.repo, shop.base, goodChange, { ruleKey: 'api.windows' });
+  const patch = decision.patch.replaceAll('\n', '\r\n');
+  const receipt = await submit(shop.repo, { ...decision, patch });
+  assert.equal(receipt.verdict, 'verified', receipt.detail);
+  assert.equal(receipt.tests[0].content, goodChange['test/error-envelope.test.js']);
+});
+
 for (const [name, files] of Object.entries(badChanges)) {
   test(`rejects ${name}`, async () => {
     const receipt = await submit(shop.repo, await decide(shop.repo, shop.base, files));
@@ -71,8 +89,14 @@ import { rate } from '../src/api/tax.js';
 test('rate', () => assert.equal(rate, 1));
 `,
   };
-  const receipt = await submit(shop.repo, await decide(shop.repo, shop.base, files));
+  const decision = await decide(shop.repo, shop.base, files);
+  const receipt = await submit(shop.repo, decision);
   assert.equal(receipt.verdict, 'inconclusive', receipt.detail);
+  const retry = await submit(shop.repo, decision);
+  assert.ok(retry.seq > receipt.seq);
+  record(shop.repo, { type: 'revoked', receiptId: receipt.id });
+  assert.equal((await submit(shop.repo, decision)).hash, retry.hash);
+  assert.equal(audit(shop.repo).ok, true);
 });
 
 test('a verified proof for the missing message leaves the shared envelope rule unchanged', async t => {

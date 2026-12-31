@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
 import { git, mapLimit, resolveCommit, runTests, withWorktree } from './run.ts';
 import type { TestRun } from './run.ts';
-import { findReceipt, receiptId, receipts, record } from './store.ts';
+import { findReceipt, proofRuns, receiptId, receipts, record } from './store.ts';
 import type { Receipt, TestFile } from './store.ts';
 import { canonicalJson } from './vendor/ledger.ts';
 import { safePath } from './vendor/safe-path.ts';
@@ -12,8 +12,6 @@ import { redact } from './vendor/security/redact.ts';
 
 const policy = 1;
 const maxPatchLength = 200_000;
-const steadyRuns = 3;
-const flakyRuns = 20;
 
 export type Decision = {
   ruleKey: string;
@@ -60,7 +58,7 @@ function requireText(value: unknown, name: string, limit: number) {
 
 export function normalPath(path: string) {
   const clean = posix.normalize(path).replace(/\/$/, '');
-  if (path.includes('\\') || path.includes(':') || clean.startsWith('/') || clean.split('/').includes('..')) {
+  if (path.includes('\\') || path.includes(':') || path.startsWith('/') || clean.split('/').includes('..')) {
     throw new InvalidInput(`Unsafe path: ${path}`);
   }
   return clean;
@@ -132,11 +130,27 @@ function checkTestEdit(path: string, before: string, after: string) {
 
 type Change = { path: string; status: string; mode: string; oldMode: string };
 
+export async function applyDiff(dir: string, file: string, mode: '--index' | '--cached', env = process.env) {
+  const apply = (path: string) => git(dir, ['apply', mode, '--whitespace=nowarn', '--', path], env);
+  try {
+    await apply(file);
+  } catch (error) {
+    // Retry only uniformly converted diffs. Git uses LF headers even for CRLF source files.
+    const raw = readFileSync(file, 'latin1');
+    if (!raw.includes('\r\n') || /(?<!\r)\n/.test(raw)) {
+      throw error;
+    }
+    const copy = `${dir}.lf.patch`;
+    writeFileSync(copy, raw.replaceAll('\r\n', '\n'), 'latin1');
+    await apply(copy);
+  }
+}
+
 async function applyPatch(dir: string, patch: string): Promise<Change[]> {
   const patchFile = `${dir}.patch`;
   writeFileSync(patchFile, patch);
   try {
-    await git(dir, ['apply', '--index', '--whitespace=nowarn', patchFile]);
+    await applyDiff(dir, patchFile, '--index');
   } catch {
     throw new Rejected('The patch does not apply to baseSha');
   }
@@ -277,7 +291,7 @@ async function prove(repo: string, decision: Decision, id: string) {
     // The same test bytes run on both sides. Only the source differs.
     const tests = proof.map(path => ({ path, content: readFileSync(safePath(after, path), 'utf8') }));
     writeTests(before, tests);
-    const seeds = Array.from({ length: decision.flaky ? flakyRuns : steadyRuns }, (_, index) => index + 1);
+    const seeds = Array.from({ length: proofRuns(decision.flaky) }, (_, index) => index + 1);
     const runsBefore = await mapLimit(seeds, seed => runTests(before, proof, seed));
     const runsAfter = await mapLimit(seeds, seed => runTests(after, proof, seed));
     checkSeeds(runsBefore, runsAfter, decision.flaky ?? false);
@@ -320,9 +334,9 @@ export async function submit(repo: string, input: unknown): Promise<Receipt> {
   const { patch, agent, ...claim } = decision;
   const patchHash = digest(patch);
   const id = receiptId({ ...claim, patchHash, policy });
-  const known = findReceipt(repo, id);
-  if (known && known.verdict !== 'inconclusive') {
-    return known;
+  const known = receipts(repo).get(id);
+  if (known && known.status !== 'inconclusive') {
+    return known.receipt;
   }
   const facts = {
     id,
@@ -334,15 +348,23 @@ export async function submit(repo: string, input: unknown): Promise<Receipt> {
     platform: process.platform,
     at: new Date().toISOString(),
   };
+  // Only append if the same submission is still eligible after testing.
+  function save(result: object) {
+    const saved = record(repo, { type: 'receipt', ...facts, ...result }, () => {
+      const current = receipts(repo).get(id);
+      return current?.status === known?.status && current?.receipt.hash === known?.receipt.hash;
+    });
+    return (saved ?? findReceipt(repo, id)!) as Receipt;
+  }
   try {
     const proof = await prove(repo, decision, id);
-    return record(repo, { type: 'receipt', ...facts, verdict: 'verified', detail: '', ...proof }) as Receipt;
+    return save({ verdict: 'verified', detail: '', ...proof });
   } catch (error) {
     if (error instanceof Rejected) {
-      return record(repo, { type: 'receipt', ...facts, verdict: 'rejected', detail: error.message, tests: [] }) as Receipt;
+      return save({ verdict: 'rejected', detail: error.message, tests: [] });
     }
     if (error instanceof Inconclusive) {
-      return record(repo, { type: 'receipt', ...facts, verdict: 'inconclusive', detail: error.message, tests: [] }) as Receipt;
+      return save({ verdict: 'inconclusive', detail: error.message, tests: [] });
     }
     throw error;
   }

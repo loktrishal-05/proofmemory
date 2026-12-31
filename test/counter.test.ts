@@ -88,6 +88,15 @@ test('counter exits zero only when every patch is caught', () => {
   assert.deepEqual(report.results.map(result => result.outcome), ['caught', 'caught']);
 });
 
+test('counter accepts a CRLF copy of a patch without rewriting it', () => {
+  const name = 'régression 1.patch';
+  const file = join(shop.repo, name);
+  const patch = readFileSync(join(shop.repo, 'bad'), 'utf8').replaceAll('\n', '\r\n');
+  writeFileSync(file, patch);
+  assert.equal(run(0, [name]).results[0].outcome, 'caught');
+  assert.equal(readFileSync(file, 'utf8'), patch);
+});
+
 test('the upgraded envelope proof catches both invoice mutations', async () => {
   const { original, replacement, mutations } = await proofUpgrade();
   assert.equal(mutations, 2);

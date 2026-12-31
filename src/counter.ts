@@ -1,6 +1,6 @@
 import { mkdirSync, unlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { InvalidInput, isProtected, stagedChanges } from './gate.ts';
+import { applyDiff, InvalidInput, isProtected, stagedChanges } from './gate.ts';
 import { runProof } from './memory.ts';
 import { git, mapLimit, resolveCommit, withWorktree } from './run.ts';
 import { receipts } from './store.ts';
@@ -17,7 +17,7 @@ async function applyCounterexample(dir: string, patch: string, receipt: Receipt)
     GIT_ALTERNATE_OBJECT_DIRECTORIES: (await git(dir, ['rev-parse', '--path-format=absolute', '--git-path', 'objects'])).trim(),
   };
   try {
-    await git(dir, ['apply', '--cached', '--whitespace=nowarn', '--', resolve(patch)], env);
+    await applyDiff(dir, resolve(patch), '--cached', env);
   } catch {
     return 'The patch could not be read or does not apply';
   }
