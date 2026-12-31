@@ -16,6 +16,7 @@ export type TestRun = {
   skipped: number;
   detail: string;
   passed?: string[];
+  failedAssertions?: number;
 };
 
 // Hooks, fsmonitor and line-ending conversion could run code or change the tested bytes.
@@ -163,7 +164,7 @@ export function readTap(output: string): TestRun {
     ? block[2]!.split('\n').map(line => line.trim()).filter(Boolean).join(' ')
     : /error: (.+)/.exec(details)?.[1] ?? 'Unknown failure';
   const outcome = assertions.length > 0 && assertions.length === real.length ? 'fail' : 'error';
-  return { outcome, tests, skipped, detail: message.trim().slice(0, 300) };
+  return { outcome, tests, skipped, failedAssertions: assertions.length, detail: message.trim().slice(0, 300) };
 }
 
 // ponytail: Node's permission flags block writes, child processes and reads outside the checkout,
