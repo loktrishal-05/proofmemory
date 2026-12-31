@@ -230,8 +230,8 @@ node src/cli.ts brief close ID</code></pre>`},
 	round3Title := "Round 3. Admission alone versus replay"
 	round3Results := b.round3Results(round3, matched3, recorded3, conditions3)
 
-	claudeText := stripMarkdown(str(claudeSession, "finalMessage"))
-	codexText := stripMarkdown(str(codexSession, "finalMessage"))
+	claudeText := stripMarkdown(requiredText(claudeSession, "finalMessage"))
+	codexText := stripMarkdown(requiredText(codexSession, "finalMessage"))
 	codexPrefix := ""
 	if truthy(field(codexSession, "reachedMekoItself")) {
 		codexPrefix = "Codex searched Meko itself. "

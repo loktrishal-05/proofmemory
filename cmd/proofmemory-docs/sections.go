@@ -61,8 +61,8 @@ Review reported <code>%s</code></article>`, b.escape(field(item, "id")), b.escap
 func (b *builder) benchmark(task string, orderOf, gatedOf *jsjson.Object, memory *jsjson.Object) string {
 	ordinary := arr(orderOf.Get(task))
 	gated := arr(gatedOf.Get(task))
-	lines := strings.Split(onKey(memory, task+"/ordinary Meko").(string), "\n")
-	proof := strings.Split(onKey(memory, task+"/Meko + ProofMemory").(string), "\n")
+	lines := strings.Split(requiredText(memory, task+"/ordinary Meko"), "\n")
+	proof := strings.Split(requiredText(memory, task+"/Meko + ProofMemory"), "\n")
 	byKey := map[string]string{}
 	var keys []string
 	if len(ordinary) == len(lines) {
@@ -115,14 +115,6 @@ func (b *builder) benchmark(task string, orderOf, gatedOf *jsjson.Object, memory
 <div><h4>Gate only · round 1 estimate</h4>` + prompt(gateOnly) + `</div>
 <div><h4>Meko + ProofMemory · sent to agent</h4>` + prompt(proof) + `</div>
 </div>`
-}
-
-// onKey reads an object property; missing keys are undefined.
-func onKey(o *jsjson.Object, key string) any {
-	if o == nil {
-		return jsjson.Undefined
-	}
-	return o.Get(key)
 }
 
 func (b *builder) score(m any) string {
