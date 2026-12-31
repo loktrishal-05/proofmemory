@@ -41,6 +41,7 @@ Use Git and [Node.js 22.18 or newer](package.json). Open a clone of [this reposi
 
 ```sh
 node demo/brief.ts
+node demo/story.ts
 npm run demo
 node src/cli.ts audit
 node src/cli.ts doctor --rules --ref HEAD
