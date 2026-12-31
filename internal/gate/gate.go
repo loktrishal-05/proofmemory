@@ -20,10 +20,11 @@ func Submit(repo string, input any) (*jsjson.Object, error) {
 	if _, err := run.ResolveCommit(repo, decision.BaseSHA); err != nil {
 		return nil, &InvalidInput{"baseSha is not a commit in this repository"}
 	}
-	facts := decision.fields()
-	facts.Set("patchHash", Digest(decision.Patch))
-	facts.Set("policy", policy)
-	id := store.ReceiptID(facts)
+	patchHash := Digest(decision.Patch)
+	identity := decision.fields()
+	identity.Set("patchHash", patchHash)
+	identity.Set("policy", policy)
+	id := store.ReceiptID(identity)
 	found, err := store.Receipts(repo)
 	if err != nil {
 		return nil, err
@@ -36,9 +37,30 @@ func Submit(repo string, input any) (*jsjson.Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	facts.Set("type", "receipt")
-	facts.Set("id", id)
+	// Preserve caller key order for claim fields to match src/gate.ts's
+	// { type: 'receipt', id, ...claim, agent, policy, patchHash, node, platform, at, ...result }.
+	facts := jsjson.New("type", "receipt", "id", id)
+	if obj, ok := input.(*jsjson.Object); ok {
+		for _, key := range obj.Keys(false) {
+			switch key {
+			case "patch", "agent":
+				continue
+			case "paths":
+				paths := make([]any, len(decision.Paths))
+				for i, p := range decision.Paths {
+					paths[i] = p
+				}
+				facts.Set("paths", paths)
+			default:
+				if v := obj.Get(key); v != jsjson.Undefined {
+					facts.Set(key, v)
+				}
+			}
+		}
+	}
 	facts.Set("agent", decision.Agent)
+	facts.Set("policy", policy)
+	facts.Set("patchHash", patchHash)
 	facts.Set("node", node)
 	facts.Set("platform", run.NodePlatform())
 	facts.Set("at", time.Now().UTC().Format("2006-01-02T15:04:05.000Z"))

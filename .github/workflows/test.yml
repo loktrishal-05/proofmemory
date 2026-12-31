@@ -29,7 +29,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 30
     env:
       CGO_ENABLED: '0'
     steps:
@@ -43,9 +43,13 @@ jobs:
           cache: false
       - name: Check Go formatting
         shell: bash
-        run: test -z "$(gofmt -l internal test/parity)"
+        run: test -z "$(gofmt -l cmd internal test/parity)"
       - run: go vet ./...
-      - run: go test -count=1 -v ./...
+      - name: Build the Go program and compare it with the TypeScript
+        shell: bash
+        run: |
+          go build -o "$RUNNER_TEMP/proofmemory.exe" ./cmd/proofmemory
+          PROOFMEMORY_GO_BIN="$RUNNER_TEMP/proofmemory.exe" go test -count=1 -timeout 25m -v ./...
       - run: node test/parity/generate.mjs
       - run: git diff --exit-code -- test/parity/vectors.jsonl
   review:
