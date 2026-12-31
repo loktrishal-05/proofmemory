@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,6 +20,8 @@ import (
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
 	"github.com/loktrishal-05/proofmemory/internal/memory"
 	"github.com/loktrishal-05/proofmemory/internal/run"
+	"github.com/loktrishal-05/proofmemory/internal/safepath"
+	"github.com/loktrishal-05/proofmemory/internal/security"
 	"github.com/loktrishal-05/proofmemory/internal/store"
 )
 
@@ -145,51 +148,39 @@ var (
 // node runs node in repo. Like spawnSync with a timeout and SIGKILL, a killed
 // child has no exit code: exit is nil and detail is the error code or signal.
 func node(repo string, args []string) (Check, string, error) {
-	nodeBin, err := exec.LookPath("node")
-	if err != nil {
-		return Check{}, "", err
-	}
-	start := time.Now()
-	cmd := exec.Command(nodeBin, args...)
+	cmd := exec.Command("node", args...)
 	cmd.Dir = repo
-	var stdout, stderr strings.Builder
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	cmd.SysProcAttr = sysProcAttr()
-	if err := cmd.Start(); err != nil {
+	cmd.Env = evalGitEnv()
+	return nodeCommand(cmd, 180*time.Second)
+}
+
+func nodeCommand(cmd *exec.Cmd, timeout time.Duration) (Check, string, error) {
+	start := time.Now()
+	stdout, stderr, err := run.CaptureNode(cmd, timeout)
+	ms := int(time.Since(start).Round(time.Millisecond) / time.Millisecond)
+	if epERM.MatchString(stderr + stdout) {
+		return Check{}, "", errors.New("Sandbox blocked a subprocess (spawn EPERM)")
+	}
+	check := Check{Status: inconclusive, MS: ms, Receipts: []string{}}
+	if err == nil {
+		check.Exit = intPtr(0)
+		return check, stdout, nil
+	}
+	var failure *run.CommandError
+	if !errors.As(err, &failure) || failure.Code != "" {
 		return Check{}, "", err
 	}
-	var timedOut bool
-	timer := time.AfterFunc(180*time.Second, func() {
-		timedOut = true
-		killTree(cmd)
-	})
-	waitErr := cmd.Wait()
-	timer.Stop()
-	ms := int(time.Since(start).Round(time.Millisecond) / time.Millisecond)
-	check := Check{Status: inconclusive, MS: ms, Receipts: []string{}}
 	switch {
-	case timedOut:
+	case failure.Killed:
 		check.Detail = "ETIMEDOUT"
-	case waitErr != nil:
-		if signal := signalOf(cmd.ProcessState); signal != "" {
-			check.Detail = signal
-		} else if errors.Is(waitErr, exec.ErrWaitDelay) {
-			check.Detail = ""
-		} else if code := cmd.ProcessState.ExitCode(); code >= 0 {
-			// Like spawnSync, a non-zero exit is a result, not an error.
-			check.Exit = &code
-		} else {
-			return Check{}, "", fmt.Errorf("node %s: %w\n%s", strings.Join(args, " "), waitErr, stderr.String())
-		}
+	case failure.Signal != "":
+		check.Detail = failure.Signal
+	case failure.ExitCode >= 0:
+		check.Exit = intPtr(failure.ExitCode)
 	default:
-		code := cmd.ProcessState.ExitCode()
-		check.Exit = &code
+		return Check{}, "", err
 	}
-	if epERM.MatchString(stderr.String() + stdout.String()) {
-		return Check{}, "", fmt.Errorf("Sandbox blocked a subprocess (spawn EPERM)")
-	}
-	return check, stdout.String(), nil
+	return check, stdout, nil
 }
 
 func suite(repo string) (Check, error) {
@@ -309,30 +300,23 @@ func reviewHead(repo string) (Check, error) {
 	return check, nil
 }
 
-// gitEnv is the environment passed to git; the command pins it before any
-// case runs.
-var gitEnv = filterEnv(os.Environ())
-
 func filterEnv(environ []string) []string {
-	env := []string{}
+	var env []string
 	for _, entry := range environ {
-		name, _, _ := strings.Cut(entry, "=")
-		upper := strings.ToUpper(name)
-		if strings.HasPrefix(upper, "GIT_") || strings.HasPrefix(upper, "MEKO_") || upper == "NODE_OPTIONS" {
-			continue
+		name, _, found := strings.Cut(entry, "=")
+		if found {
+			switch strings.ToUpper(name) {
+			case "PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR":
+				env = append(env, entry)
+			}
 		}
-		env = append(env, entry)
 	}
 	return env
 }
 
 func git(repo string, args ...string) error {
-	_, err := run.Git(repo, args, gitEnv)
+	_, err := run.Git(repo, args, nil)
 	if err != nil {
-		var cmdErr *run.CommandError
-		if errors.As(err, &cmdErr) {
-			return fmt.Errorf("git %s (in %s): %w\nstderr: %s", strings.Join(args, " "), repo, err, strings.TrimSpace(cmdErr.Stderr))
-		}
 		return fmt.Errorf("git %s (in %s): %w", strings.Join(args, " "), repo, err)
 	}
 	return nil
@@ -384,7 +368,7 @@ func evaluate(root, id string, edits []edit) (row Row, cleanup func(), err error
 		repo = real
 	}
 	run := func() error {
-		if err := git(repo, "init", "-q"); err != nil {
+		if err := git(repo, "init", "-q", "--template="); err != nil {
 			return err
 		}
 		for _, p := range copyPaths {
@@ -431,12 +415,23 @@ func evaluate(root, id string, edits []edit) (row Row, cleanup func(), err error
 }
 
 func copyTree(from, to string) error {
-	info, err := os.Stat(from)
+	if err := safepath.Check(from); err != nil {
+		return err
+	}
+	info, err := os.Lstat(from)
 	if err != nil {
 		return err
 	}
 	if !info.IsDir() {
-		data, err := os.ReadFile(from)
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("%s must be a regular file", from)
+		}
+		file, err := safepath.Open(from, os.O_RDONLY)
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+		data, err := io.ReadAll(file)
 		if err != nil {
 			return err
 		}
@@ -598,59 +593,138 @@ func checkValue(c Check) *jsjson.Object {
 	)
 }
 
-// evalGitEnv drops inherited GIT_*, MEKO_* and NODE_OPTIONS variables and pins
-// the configuration and dates used by the TypeScript runner.
-func evalGitEnv(root string) []string {
+// evalGitEnv allows the subprocesses to find their tools and scratch directory.
+func evalGitEnv() []string {
 	env := filterEnv(os.Environ())
 	env = append(env,
 		"GIT_CONFIG_NOSYSTEM=1",
-		"GIT_CONFIG_GLOBAL="+filepath.Join(root, "evaluation", "no-gitconfig"),
+		"GIT_CONFIG_GLOBAL="+os.DevNull,
+		"GIT_ATTR_NOSYSTEM=1",
 		"GIT_AUTHOR_DATE=2026-01-01T00:00:00Z",
 		"GIT_COMMITTER_DATE=2026-01-01T00:00:00Z",
 	)
 	return env
 }
 
+const usage = "Usage: proofmemory-eval [--write]\n\nRun the offline shop evaluation and print Markdown.\nUse --write to replace evaluation/results.json and evaluation/results.md."
+
 func main() {
+	secrets := security.EnvironmentSecrets(nil)
+	write := false
+	if len(os.Args) > 1 {
+		switch {
+		case len(os.Args) == 2 && (os.Args[1] == "--help" || os.Args[1] == "-h"):
+			fmt.Println(usage)
+			return
+		case len(os.Args) == 2 && os.Args[1] == "--write":
+			write = true
+		default:
+			fail(errors.New(usage), secrets)
+		}
+	}
+	if err := runEvaluation(write, secrets); err != nil {
+		fail(err, secrets)
+	}
+}
+
+func runEvaluation(write bool, secrets []string) error {
 	wd, err := os.Getwd()
 	if err != nil {
-		fail(err)
+		return err
 	}
 	root, err := findRoot(wd)
 	if err != nil {
-		fail(err)
+		return err
 	}
-	// Read the environment before clearing it, or TEMP and PATH are lost.
-	gitEnv = evalGitEnv(root)
+	// Nested Git and proof replays also inherit this environment.
+	env := evalGitEnv()
 	os.Clearenv()
-	for _, entry := range gitEnv {
+	for _, entry := range env {
 		name, value, _ := strings.Cut(entry, "=")
-		_ = os.Setenv(name, value)
+		if err := os.Setenv(name, value); err != nil {
+			return err
+		}
 	}
-	rows := []Row{}
+	rows := make([]Row, 0, len(changes))
+	reportRedaction := security.Options{Secrets: secrets, KeepHomePaths: true}
 	for _, c := range changes {
 		row, cleanup, err := evaluate(root, c.id, c.edits)
 		cleanup()
 		if err != nil {
-			fail(err)
+			return err
+		}
+		for _, check := range []*Check{&row.Branch, &row.ProtectedCI, &row.Review} {
+			check.Detail = redactText(check.Detail, reportRedaction)
+			for i := range check.Receipts {
+				check.Receipts[i] = redactText(check.Receipts[i], reportRedaction)
+			}
 		}
 		rows = append(rows, row)
 	}
-	dir := filepath.Join(root, "evaluation")
-	if err := os.WriteFile(filepath.Join(dir, "results.json"), []byte(ReportJSON(rows)), 0644); err != nil {
-		fail(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "results.md"), []byte(table(rows)), 0644); err != nil {
-		fail(err)
-	}
+	return outputReports(root, os.Stdout, write, rows)
 }
 
-func fail(err error) {
-	fmt.Fprintln(os.Stderr, err)
-	var cmdErr *run.CommandError
-	if errors.As(err, &cmdErr) {
-		fmt.Fprintf(os.Stderr, "command: %s\nstderr: %s\n", cmdErr.Command, cmdErr.Stderr)
+func outputReports(root string, stdout io.Writer, write bool, rows []Row) error {
+	markdown := table(rows)
+	if !write {
+		_, err := io.WriteString(stdout, markdown)
+		return err
 	}
+	dir := filepath.Join(root, "evaluation")
+	reports := []struct{ name, content string }{
+		{"results.json", ReportJSON(rows)},
+		{"results.md", markdown},
+	}
+	paths := make([]string, len(reports))
+	for i, report := range reports {
+		path, err := safepath.SafePath(dir, report.name)
+		if err != nil {
+			return err
+		}
+		if info, err := os.Stat(path); err == nil {
+			if !info.Mode().IsRegular() {
+				return fmt.Errorf("%s must be a regular file", path)
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		paths[i] = path
+	}
+	staged := make([]string, len(reports))
+	for i, report := range reports {
+		file, err := os.CreateTemp(dir, ".eval-report-*")
+		if err != nil {
+			return err
+		}
+		staged[i] = file.Name()
+		defer os.Remove(file.Name())
+		_, writeErr := io.WriteString(file, report.content)
+		closeErr := file.Close()
+		if err := errors.Join(writeErr, closeErr); err != nil {
+			return err
+		}
+	}
+	for i, path := range paths {
+		if err := os.Rename(staged[i], path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func redactText(text string, options security.Options) string {
+	if options.Secrets == nil {
+		options.Secrets = []string{}
+	}
+	cleaned, err := security.Redact(text, options)
+	if err != nil {
+		return "[REDACTED]"
+	}
+	return cleaned.(string)
+}
+
+func fail(err error, secrets []string) {
+	fmt.Fprintln(os.Stderr, redactText(err.Error(), security.Options{Secrets: secrets}))
 	os.Exit(1)
 }
 
