@@ -154,7 +154,7 @@ export async function checkHandoff(
   });
   const workers = batch(results, ['digest', 'candidateSha', 'citations', 'outstanding']);
   if (workers.length !== assignments.length || heads.length !== assignments.length) {
-    throw new PolicyError('Supply one result and one current head per assignment');
+    throw new InvalidInput('Supply one result and one current head per assignment');
   }
   const proofs = activeProofs(repo, assignments);
   const candidates = [];
