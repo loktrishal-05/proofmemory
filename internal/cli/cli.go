@@ -1,0 +1,1100 @@
+// Package cli implements the ProofMemory command-line interface.
+package cli
+
+import (
+	"bufio"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/loktrishal-05/proofmemory/internal/brief"
+	"github.com/loktrishal-05/proofmemory/internal/codemap"
+	contextfit "github.com/loktrishal-05/proofmemory/internal/context"
+	"github.com/loktrishal-05/proofmemory/internal/counter"
+	"github.com/loktrishal-05/proofmemory/internal/gate"
+	"github.com/loktrishal-05/proofmemory/internal/handoff"
+	"github.com/loktrishal-05/proofmemory/internal/jsjson"
+	"github.com/loktrishal-05/proofmemory/internal/mcp"
+	"github.com/loktrishal-05/proofmemory/internal/meko"
+	"github.com/loktrishal-05/proofmemory/internal/memory"
+	"github.com/loktrishal-05/proofmemory/internal/run"
+	"github.com/loktrishal-05/proofmemory/internal/security"
+	"github.com/loktrishal-05/proofmemory/internal/store"
+)
+
+const usage = `Usage: proofmemory <command>
+
+  submit --file decision.json     Test a decision and write a receipt
+  list                            List receipts and their status
+  show ID                         Print one receipt with its evidence and test
+  brief goal TEXT [--path P]... [--replace]
+                                  Set the shared task goal and optional file scope
+  brief add constraint|decision|done|next|question TEXT [--agent NAME]
+                                  Append an unproven working note
+  brief close ID                  Finish an open next or question
+  brief show [--max-bytes N]      Print the active task brief (default 2000 bytes)
+  brief check                     List commits and changed files, exit 3 for changes outside scope
+  map FILE [--ref REF]            Map static imports, importers, tests and ledger receipts (default HEAD)
+  counter ID --patch FILE [--patch FILE...] [--ref REF]
+                                  Check which changes the saved test catches (default HEAD)
+  share ID [--memory-id ID] [--confirm]
+                                  Preview promotion or an unconfirmed report. --confirm prompts at a terminal
+  standards FILE... [--confirm]   Preview maintainer documents. --confirm prompts before upload
+  recall (--query TEXT | --meko-answer -) [--ref REF] [--path FILE]... [--max-bytes N]
+         [--brief] [--explain] [--max-response-bytes N]
+                                  Prefer a direct search. For OAuth, pipe the whole knowledgebase_search JSON
+                                  answer to stdin. Its documents are unverified guidance.
+  review --base REF --head REF [--strict]
+                                  Re-run proven rules. Strict checks all recorded seeds and completeness
+  review --staged                  Check staged changes against HEAD
+  handoff create --file tasks.json [--base REF] [--query TEXT]
+                                  Print assignments with a shared base (default HEAD) and optional shared search
+  handoff check --file assignments.json --results workers.json --head REF... [--base REF] [--resolve TOKEN]...
+                                  Repeat --head in assignment order. Review each candidate independently
+  hook install                     Install a pre-commit hook for staged review
+  revoke ID --reason TEXT         Stop using a decision
+  audit                           Check the receipt chain
+  doctor                          Check Node, Git, the test limits and Meko
+  doctor --rules [--ref REF]      Check verified and shared rules offline (default HEAD)
+  mcp-config                      Print stdio MCP configuration for this installation
+  mcp                             Start the MCP server for agents
+
+Exit codes: 0 ok, 1 error, 2 bad input, 3 rejected, rule broken or patch survived, 4 Meko unavailable, 5 inconclusive`
+
+const maxSafeInt = 9007199254740991
+
+type briefSpec struct {
+	args  int
+	flags []string
+}
+
+var (
+	briefCommands = map[string]briefSpec{
+		"goal":  {args: 3, flags: []string{"path", "replace"}},
+		"add":   {args: 4, flags: []string{"agent"}},
+		"close": {args: 3, flags: []string{}},
+		"show":  {args: 2, flags: []string{"max-bytes"}},
+		"check": {args: 2, flags: []string{}},
+	}
+	digitsRE     = regexp.MustCompile(`^[0-9]+$`)
+	notGitRepoRE = regexp.MustCompile(`(?i)not a git repository`)
+)
+
+func verdictCode(verdict string) int {
+	switch verdict {
+	case "verified":
+		return 0
+	case "rejected":
+		return 3
+	case "inconclusive":
+		return 5
+	default:
+		return 1
+	}
+}
+
+func clearGitOverrides() {
+	_ = os.Unsetenv("GIT_INDEX_FILE")
+	_ = os.Unsetenv("GIT_DIR")
+	_ = os.Unsetenv("GIT_WORK_TREE")
+	_ = os.Unsetenv("GIT_COMMON_DIR")
+}
+
+func printJSON(out io.Writer, value any) {
+	_, _ = fmt.Fprintln(out, jsjson.Stringify(value, 2))
+}
+
+func isReaderTTY(r io.Reader) bool {
+	f, ok := r.(*os.File)
+	return ok && isTTY(f)
+}
+
+func isWriterTTY(w io.Writer) bool {
+	f, ok := w.(*os.File)
+	return ok && isTTY(f)
+}
+
+func readLine(r *bufio.Reader) (string, bool, error) {
+	var buf []byte
+	for {
+		b, err := r.ReadByte()
+		if err != nil {
+			if err == io.EOF {
+				if len(buf) == 0 {
+					return "", false, nil
+				}
+				return jsjson.DecodeBytes(buf), true, nil
+			}
+			return "", false, err
+		}
+		if b == '\n' {
+			return jsjson.DecodeBytes(buf), true, nil
+		}
+		if b == '\r' {
+			if next, peekErr := r.Peek(1); peekErr == nil && len(next) == 1 && next[0] == '\n' {
+				_, _ = r.ReadByte()
+			}
+			return jsjson.DecodeBytes(buf), true, nil
+		}
+		buf = append(buf, b)
+	}
+}
+
+func readConfirmation(in io.Reader, out, errOut io.Writer, preview *jsjson.Object, name string) (string, bool, error) {
+	if !isReaderTTY(in) || !isWriterTTY(out) || !isWriterTTY(errOut) {
+		return "", false, &gate.InvalidInput{Message: "Confirmation requires a trusted interactive terminal"}
+	}
+	printJSON(out, preview)
+	_, _ = fmt.Fprintf(errOut, "Review the full preview. Type %s followed by a space and the digest, or Enter to cancel: ", name)
+	return readLine(bufio.NewReader(in))
+}
+
+func byteBudget(name, value string, hasValue bool) (*int, error) {
+	if !hasValue {
+		return nil, nil
+	}
+	if !digitsRE.MatchString(value) {
+		return nil, &gate.InvalidInput{Message: fmt.Sprintf("--%s must be a non-negative integer", name)}
+	}
+	n, err := strconv.ParseUint(value, 10, 64)
+	if err != nil || n > maxSafeInt {
+		camel := name
+		switch name {
+		case "max-bytes":
+			camel = "maxBytes"
+		case "max-response-bytes":
+			camel = "maxResponseBytes"
+		}
+		return nil, &gate.InvalidInput{Message: fmt.Sprintf("%s must be a non-negative integer", camel)}
+	}
+	v := int(n)
+	return &v, nil
+}
+
+func required(value, name string) (string, error) {
+	if value == "" {
+		return "", &gate.InvalidInput{Message: name + " is required\n\n" + usage}
+	}
+	return value, nil
+}
+
+func readJSON(path, label string) (any, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	text := strings.TrimPrefix(jsjson.DecodeBytes(raw), "\ufeff")
+	parsed, err := jsjson.Parse(text)
+	if err != nil {
+		return nil, &gate.InvalidInput{Message: label + " is not valid JSON"}
+	}
+	return parsed, nil
+}
+
+func readStdinJSON(in io.Reader) (any, error) {
+	raw, err := io.ReadAll(in)
+	if err != nil {
+		return nil, err
+	}
+	text := strings.TrimPrefix(jsjson.DecodeBytes(raw), "\ufeff")
+	parsed, err := jsjson.Parse(text)
+	if err != nil {
+		return nil, &gate.InvalidInput{Message: "Expected the complete knowledgebase_search answer as JSON on stdin"}
+	}
+	return parsed, nil
+}
+
+func sha256Bytes(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+func formatReceiptState(state *store.State) *jsjson.Object {
+	out := jsjson.New("receipt", state.Receipt, "status", state.Status)
+	if state.ConfirmedBy != "" {
+		out.Set("confirmedBy", state.ConfirmedBy)
+	}
+	if state.Successor != "" {
+		out.Set("successor", state.Successor)
+	}
+	return out
+}
+
+func codeMapJSON(r codemap.Result) *jsjson.Object {
+	receipts := make([]any, len(r.Receipts))
+	for i, rc := range r.Receipts {
+		receipts[i] = jsjson.New("id", rc.ID, "ruleKey", rc.RuleKey, "status", rc.Status)
+	}
+	return jsjson.New(
+		"file", r.File,
+		"ref", r.Ref,
+		"imports", r.Imports,
+		"importers", r.Importers,
+		"tests", r.Tests,
+		"receipts", receipts,
+		"note", r.Note,
+	)
+}
+
+func counterJSON(r counter.Result) *jsjson.Object {
+	results := make([]any, len(r.Results))
+	for i, item := range r.Results {
+		results[i] = jsjson.New("patch", item.Patch, "outcome", item.Outcome, "why", item.Why)
+	}
+	return jsjson.New("id", r.ID, "ref", r.Ref, "results", results, "note", r.Note)
+}
+
+// Runs a real test that tries to break out, instead of trusting that the flags exist.
+func checkLimits() (string, error) {
+	parent, err := os.MkdirTemp("", "proofmemory-doctor-")
+	if err != nil {
+		return "", err
+	}
+	parent, err = filepath.EvalSymlinks(parent)
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(parent)
+	probe := `
+      import { test } from 'node:test';
+      import assert from 'node:assert/strict';
+      import { readFileSync, writeFileSync } from 'node:fs';
+      import { spawnSync } from 'node:child_process';
+      const denied = { code: 'ERR_ACCESS_DENIED' };
+      test('limits', () => {
+        assert.throws(() => readFileSync(process.execPath), denied);
+        assert.throws(() => writeFileSync('x', 'x'), denied);
+        assert.throws(() => spawnSync(process.execPath), denied);
+      });`
+	if err := os.WriteFile(filepath.Join(parent, "probe.test.mjs"), []byte(probe), 0666); err != nil {
+		return "", err
+	}
+	result := run.RunTests(parent, []string{"probe.test.mjs"}, 1)
+	if result.Outcome == "pass" {
+		return "ok", nil
+	}
+	return "failed: " + result.Detail, nil
+}
+
+func runDoctor(repo string, out io.Writer) (int, error) {
+	chain, err := store.Audit(repo, nil)
+	if err != nil {
+		return 0, err
+	}
+	nodeVer, nodeErr := run.NodeVersion()
+	if nodeErr != nil {
+		nodeVer = "failed: " + nodeErr.Error()
+	}
+	ledgerText := fmt.Sprintf("ok, %d records", len(chain.Records))
+	if !chain.OK {
+		ledgerText = fmt.Sprintf("failed at line %d: %s", chain.FirstBadSeq, chain.Reason)
+	}
+	limits, err := checkLimits()
+	if err != nil {
+		return 0, err
+	}
+	report := jsjson.New(
+		"node", nodeVer,
+		"repository", "ok",
+		"ledger", ledgerText,
+		"testLimits", limits,
+	)
+	code := 0
+	if nodeErr != nil || !chain.OK || limits != "ok" {
+		code = 1
+	}
+	mekoText := "ok"
+	client, err := meko.FromEnvironment()
+	if err != nil {
+		mekoText = "failed: " + err.Error()
+	} else {
+		problems, checkErr := client.CheckTools()
+		if checkErr != nil {
+			mekoText = "failed: " + checkErr.Error()
+		} else if len(problems) > 0 {
+			mekoText = "failed: " + strings.Join(problems, "; ")
+		}
+	}
+	report.Set("meko", mekoText)
+	if mekoText != "ok" && code == 0 {
+		code = 4
+	}
+	printJSON(out, report)
+	return code, nil
+}
+
+func exitCode(err error) int {
+	var invalid *gate.InvalidInput
+	var pErr *parseError
+	if errors.As(err, &invalid) || errors.As(err, &pErr) {
+		return 2
+	}
+	var policy *memory.PolicyError
+	if errors.As(err, &policy) {
+		return 3
+	}
+	var unavail *meko.MekoUnavailable
+	if errors.As(err, &unavail) {
+		return 4
+	}
+	return 1
+}
+
+// Run executes the ProofMemory CLI with the given arguments and streams,
+// returning the process exit code.
+func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	code, err := execute(args, stdin, stdout, stderr)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, err.Error())
+		return exitCode(err)
+	}
+	return code
+}
+
+func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
+	values, err := parseArgs(args)
+	if err != nil {
+		return 0, err
+	}
+	var command, id string
+	if len(values.positionals) > 0 {
+		command = values.positionals[0]
+	}
+	if len(values.positionals) > 1 {
+		id = values.positionals[1]
+	}
+	if values.help || command == "" {
+		_, _ = fmt.Fprintln(stdout, usage)
+		if values.help {
+			return 0, nil
+		}
+		return 2, nil
+	}
+	var hasBrief bool
+	var briefSpecVal briefSpec
+	if command == "brief" && id != "" {
+		briefSpecVal, hasBrief = briefCommands[id]
+	}
+	briefFlags := []string{}
+	if hasBrief {
+		briefFlags = briefSpecVal.flags
+	}
+	handoffFlags := []string{"file", "base", "results", "head", "resolve"}
+	if id == "create" {
+		handoffFlags = []string{"file", "base", "query"}
+	}
+	doctorFlags := []string{}
+	if values.rules {
+		doctorFlags = []string{"rules", "ref"}
+	}
+	allowed := map[string][]string{
+		"submit":     {"file"},
+		"list":       {},
+		"show":       {},
+		"brief":      briefFlags,
+		"map":        {"ref"},
+		"counter":    {"patch", "ref"},
+		"share":      {"confirm", "memory-id"},
+		"standards":  {"confirm"},
+		"recall":     {"query", "meko-answer", "ref", "path", "brief", "explain", "max-bytes", "max-response-bytes"},
+		"handoff":    handoffFlags,
+		"review":     {"base", "head", "staged", "strict"},
+		"hook":       {},
+		"revoke":     {"reason"},
+		"audit":      {},
+		"doctor":     doctorFlags,
+		"mcp-config": {},
+		"mcp":        {},
+	}
+	cmdAllowed, known := allowed[command]
+	if !known {
+		return 0, &gate.InvalidInput{Message: fmt.Sprintf("Unknown command: %s\n\n%s", command, usage)}
+	}
+	takesArgument := slices.Contains([]string{"show", "map", "counter", "share", "handoff", "hook", "revoke"}, command)
+	maxArgs := 1
+	if hasBrief {
+		maxArgs = briefSpecVal.args
+	} else if takesArgument {
+		maxArgs = 2
+	}
+	if command != "standards" && len(values.positionals) > maxArgs {
+		last := values.positionals[len(values.positionals)-1]
+		return 0, &gate.InvalidInput{Message: fmt.Sprintf("Unexpected argument for %s: %s", command, last)}
+	}
+	seen := map[string]bool{}
+	for _, tok := range values.tokens {
+		if !slices.Contains(cmdAllowed, tok.name) {
+			return 0, &gate.InvalidInput{Message: fmt.Sprintf("Unexpected --%s for %s", tok.name, command)}
+		}
+		repeatable := tok.name == "patch" || tok.name == "path" || tok.name == "resolve" || (tok.name == "head" && command == "handoff")
+		if seen[tok.name] && !repeatable {
+			return 0, &gate.InvalidInput{Message: "Duplicate --" + tok.name}
+		}
+		if tok.hasValue && jsjson.TrimSpace(tok.value) == "" {
+			return 0, &gate.InvalidInput{Message: "--" + tok.name + " must not be empty"}
+		}
+		seen[tok.name] = true
+	}
+	if command == "mcp-config" {
+		exe, err := os.Executable()
+		if err != nil {
+			return 0, err
+		}
+		proofmemory := jsjson.New("command", exe, "args", []any{"mcp"})
+		printJSON(stdout, jsjson.New("mcpServers", jsjson.New("proofmemory", proofmemory)))
+		return 0, nil
+	}
+	local := command == "counter" || command == "map" || command == "handoff" || command == "brief"
+	if local || command == "mcp" {
+		clearGitOverrides()
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		return 0, err
+	}
+	repo, err := run.RepoRoot(cwd)
+	if err != nil {
+		if command == "brief" && id == "show" && notGitRepoRE.MatchString(err.Error()) {
+			return 0, nil
+		}
+		return 0, err
+	}
+	// An unstaged .env must not select a different Git index or hooks directory.
+	search := command == "handoff" && id == "create" && values.hasQuery
+	writingBrief := hasBrief && id != "show" && id != "check"
+	loadEnv := !local || search || writingBrief
+	envFile := filepath.Join(repo, ".env")
+	if command != "hook" && loadEnv && !values.staged && !values.rules {
+		if info, statErr := os.Stat(envFile); statErr == nil && !info.IsDir() {
+			if err := loadEnvFile(envFile); err != nil {
+				return 0, err
+			}
+			if writingBrief || command == "mcp" {
+				clearGitOverrides()
+			}
+		}
+	}
+
+	switch command {
+	case "brief":
+		var value, text string
+		if len(values.positionals) > 2 {
+			value = values.positionals[2]
+		}
+		if len(values.positionals) > 3 {
+			text = values.positionals[3]
+		}
+		switch id {
+		case "goal":
+			goalText, err := required(value, "TEXT")
+			if err != nil {
+				return 0, err
+			}
+			entryID, err := brief.SetGoal(repo, goalText, values.paths, values.replace)
+			if err != nil {
+				return 0, err
+			}
+			_, _ = fmt.Fprintln(stdout, entryID)
+			return 0, nil
+		case "add":
+			kind, err := required(value, "KIND")
+			if err != nil {
+				return 0, err
+			}
+			noteText, err := required(text, "TEXT")
+			if err != nil {
+				return 0, err
+			}
+			agent := "cli"
+			if values.hasAgent {
+				agent = values.agent
+			}
+			entryID, err := brief.AddNote(repo, kind, noteText, agent)
+			if err != nil {
+				return 0, err
+			}
+			_, _ = fmt.Fprintln(stdout, entryID)
+			return 0, nil
+		case "close":
+			targetID, err := required(value, "ID")
+			if err != nil {
+				return 0, err
+			}
+			entryID, err := brief.CloseNote(repo, targetID, "cli")
+			if err != nil {
+				return 0, err
+			}
+			_, _ = fmt.Fprintln(stdout, entryID)
+			return 0, nil
+		case "show":
+			budget, err := byteBudget("max-bytes", values.maxBytes, values.hasMaxBytes)
+			if err != nil {
+				return 0, err
+			}
+			output, err := brief.ShowBrief(repo, budget)
+			if err != nil {
+				return 0, err
+			}
+			_, _ = io.WriteString(stdout, output)
+			return 0, nil
+		case "check":
+			result, err := brief.CheckBrief(repo)
+			if err != nil {
+				return 0, err
+			}
+			_, _ = io.WriteString(stdout, result.Output)
+			if len(result.Outside) > 0 {
+				return 3, nil
+			}
+			return 0, nil
+		}
+		return 0, &gate.InvalidInput{Message: "Use brief goal, add, close, show or check"}
+
+	case "submit":
+		file, err := required(values.file, "--file")
+		if err != nil {
+			return 0, err
+		}
+		decision, err := readJSON(file, "The decision file")
+		if err != nil {
+			return 0, err
+		}
+		receipt, err := gate.Submit(repo, decision)
+		if err != nil {
+			return 0, err
+		}
+		out := receipt.Without("tests")
+		rawTests, _ := receipt.Get("tests").([]any)
+		paths := make([]any, len(rawTests))
+		for i, item := range rawTests {
+			if obj, ok := item.(*jsjson.Object); ok {
+				paths[i] = obj.Get("path")
+			}
+		}
+		out.Set("tests", paths)
+		printJSON(stdout, out)
+		return verdictCode(receipt.String("verdict")), nil
+
+	case "list":
+		states, err := store.ReceiptsOrdered(repo)
+		if err != nil {
+			return 0, err
+		}
+		items := make([]any, len(states))
+		for i, state := range states {
+			row := jsjson.New("id", state.Receipt.Get("id"), "status", state.Status)
+			if state.ConfirmedBy != "" {
+				row.Set("confirmedBy", state.ConfirmedBy)
+			}
+			row.Set("ruleKey", state.Receipt.Get("ruleKey"))
+			row.Set("claim", state.Receipt.Get("claim"))
+			row.Set("detail", state.Receipt.Get("detail"))
+			items[i] = row
+		}
+		printJSON(stdout, items)
+		return 0, nil
+
+	case "show":
+		reqID, err := required(id, "ID")
+		if err != nil {
+			return 0, err
+		}
+		state, err := memory.ReceiptDetails(repo, reqID)
+		if err != nil {
+			return 0, err
+		}
+		printJSON(stdout, formatReceiptState(state))
+		return 0, nil
+
+	case "map":
+		file, err := required(id, "FILE")
+		if err != nil {
+			return 0, err
+		}
+		ref := "HEAD"
+		if values.hasRef {
+			ref = values.ref
+		}
+		mapped, err := codemap.CodeMap(repo, file, ref)
+		if err != nil {
+			return 0, err
+		}
+		_, _ = fmt.Fprintln(stdout, jsjson.Stringify(codeMapJSON(mapped), 0))
+		return 0, nil
+
+	case "counter":
+		firstPatch := ""
+		if len(values.patches) > 0 {
+			firstPatch = values.patches[0]
+		}
+		if _, err := required(firstPatch, "--patch"); err != nil {
+			return 0, err
+		}
+		reqID, err := required(id, "ID")
+		if err != nil {
+			return 0, err
+		}
+		ref := "HEAD"
+		if values.hasRef {
+			ref = values.ref
+		}
+		report, err := counter.Counter(repo, reqID, values.patches, ref)
+		if err != nil {
+			return 0, err
+		}
+		printJSON(stdout, counterJSON(report))
+		hasUnchecked := false
+		for _, item := range report.Results {
+			if item.Outcome == "survived" {
+				return 3, nil
+			}
+			if item.Outcome == "unchecked" {
+				hasUnchecked = true
+			}
+		}
+		if hasUnchecked {
+			return 5, nil
+		}
+		return 0, nil
+
+	case "share":
+		name, err := required(id, "ID")
+		if err != nil {
+			return 0, err
+		}
+		var memID *string
+		if values.hasMemoryID {
+			m := values.memoryID
+			memID = &m
+		}
+		var dp *string
+		if trimmed := jsjson.TrimSpace(os.Getenv("MEKO_DATAPACK_ID")); trimmed != "" {
+			dp = &trimmed
+		}
+		preview, err := memory.Publication(repo, name, dp, memID)
+		if err != nil {
+			return 0, err
+		}
+		if preview.String("status") == "shared" {
+			printJSON(stdout, jsjson.New(
+				"id", name,
+				"status", preview.Get("status"),
+				"confirmedBy", preview.Get("confirmedBy"),
+				"note", "Already shared",
+			))
+			return 0, nil
+		}
+		if !values.confirm {
+			printJSON(stdout, preview)
+			return 2, nil
+		}
+		reader := func(plan *jsjson.Object) (string, bool, error) {
+			return readConfirmation(stdin, stdout, stderr, plan, name)
+		}
+		var result *jsjson.Object
+		if memID == nil {
+			client, err := meko.FromEnvironment()
+			if err != nil {
+				return 0, err
+			}
+			result, err = memory.Share(repo, name, client, reader)
+			if err != nil {
+				return 0, err
+			}
+		} else {
+			dpVal := ""
+			if dp != nil {
+				dpVal = *dp
+			}
+			result, err = memory.ShareReport(repo, name, memory.Report{MemoryID: *memID, DatapackID: dpVal}, reader)
+			if err != nil {
+				return 0, err
+			}
+		}
+		printJSON(stdout, result)
+		return 0, nil
+
+	case "standards":
+		files := values.positionals[1:]
+		firstFile := ""
+		if len(files) > 0 {
+			firstFile = files[0]
+		}
+		if _, err := required(firstFile, "FILE"); err != nil {
+			return 0, err
+		}
+		var dpVal any
+		dpStr := ""
+		if trimmed := jsjson.TrimSpace(os.Getenv("MEKO_DATAPACK_ID")); trimmed != "" {
+			dpVal = trimmed
+			dpStr = trimmed
+		}
+		documents := make([]any, len(files))
+		digests := make([]string, len(files))
+		for i, file := range files {
+			data, err := os.ReadFile(file)
+			if err != nil {
+				return 0, err
+			}
+			d := sha256Bytes(data)
+			digests[i] = d
+			documents[i] = jsjson.New("filename", filepath.Base(file), "digest", d)
+		}
+		fields := jsjson.New("mode", "maintainer standards", "datapackId", dpVal, "documents", documents)
+		rawFields := jsjson.Stringify(fields, 0)
+		redacted, err := security.Redact(fields, security.Options{})
+		if err != nil {
+			return 0, err
+		}
+		if rawFields != jsjson.Stringify(redacted, 0) {
+			return 0, &gate.InvalidInput{Message: "Check standard filenames and destination for secrets"}
+		}
+		previewDigest := sha256Bytes([]byte(rawFields))
+		preview := jsjson.New("mode", "maintainer standards", "datapackId", dpVal, "documents", documents, "digest", previewDigest)
+		if !values.confirm {
+			printJSON(stdout, preview)
+			return 2, nil
+		}
+		client, err := meko.FromEnvironment()
+		if err != nil {
+			return 0, err
+		}
+		line, ok, err := readConfirmation(stdin, stdout, stderr, preview, "standards")
+		if err != nil {
+			return 0, err
+		}
+		if !ok || line != "standards "+previewDigest {
+			return 0, &gate.InvalidInput{Message: "Upload cancelled or confirmation mismatched"}
+		}
+		contents := make([][]byte, len(files))
+		changed := client.DatapackID() != dpStr
+		for i, file := range files {
+			data, err := os.ReadFile(file)
+			if err != nil {
+				return 0, err
+			}
+			contents[i] = data
+			if sha256Bytes(data) != digests[i] {
+				changed = true
+			}
+		}
+		if changed {
+			return 0, &memory.PolicyError{Message: "Standards changed. Review a fresh preview"}
+		}
+		for i, file := range files {
+			filename := filepath.Base(file)
+			status, err := client.UploadDocument(filename, contents[i])
+			if err != nil {
+				return 0, &meko.MekoUnavailable{Message: "Document upload or indexing interrupted. Reconcile the datapack before retrying."}
+			}
+			printJSON(stdout, jsjson.New("filename", filename, "status", status))
+		}
+		return 0, nil
+
+	case "recall":
+		maxBytes, err := byteBudget("max-bytes", values.maxBytes, values.hasMaxBytes)
+		if err != nil {
+			return 0, err
+		}
+		maxResponseBytes, err := byteBudget("max-response-bytes", values.maxResponseBytes, values.hasMaxRespBytes)
+		if err != nil {
+			return 0, err
+		}
+		var mekoAnswer any
+		hasMekoAnswer := false
+		if values.hasMekoAnswer {
+			if values.mekoAnswer != "-" || values.hasQuery {
+				return 0, &gate.InvalidInput{Message: "Use --meko-answer - without --query to read JSON from stdin"}
+			}
+			mekoAnswer, err = readStdinJSON(stdin)
+			if err != nil {
+				return 0, err
+			}
+			hasMekoAnswer = true
+		}
+		var query *string
+		if values.hasQuery {
+			q := values.query
+			query = &q
+		}
+		var ref *string
+		if values.hasRef {
+			r := values.ref
+			ref = &r
+		}
+		var explain *bool
+		if values.explain {
+			b := true
+			explain = &b
+		}
+		answer, err := memory.RecallDecisions(repo, memory.RecallRequest{
+			Query:            query,
+			MekoAnswer:       mekoAnswer,
+			HasMekoAnswer:    hasMekoAnswer,
+			Ref:              ref,
+			Paths:            values.paths,
+			Brief:            values.brief,
+			Explain:          explain,
+			MaxBytes:         maxBytes,
+			MaxResponseBytes: maxResponseBytes,
+		})
+		if err != nil {
+			return 0, err
+		}
+		serialized := contextfit.SerializeRecall(answer)
+		if answer.String("commit") == "" {
+			serialized += "\n"
+		}
+		_, _ = io.WriteString(stdout, serialized)
+		return 0, nil
+
+	case "handoff":
+		if id != "create" && id != "check" {
+			return 0, &gate.InvalidInput{Message: "Use handoff create or handoff check"}
+		}
+		file, err := required(values.file, "--file")
+		if err != nil {
+			return 0, err
+		}
+		tasks, err := readJSON(file, file)
+		if err != nil {
+			return 0, err
+		}
+		base := "HEAD"
+		if values.hasBase {
+			base = values.base
+		}
+		if id == "create" {
+			var query *string
+			if values.hasQuery {
+				q := values.query
+				query = &q
+			}
+			assignments, err := handoff.CreateHandoff(repo, tasks, base, query)
+			if err != nil {
+				return 0, err
+			}
+			_, _ = fmt.Fprintln(stdout, jsjson.Stringify(assignments, 0))
+			return 0, nil
+		}
+		resultsFile, err := required(values.results, "--results")
+		if err != nil {
+			return 0, err
+		}
+		results, err := readJSON(resultsFile, resultsFile)
+		if err != nil {
+			return 0, err
+		}
+		report, err := handoff.CheckHandoff(repo, tasks, results, values.heads, base, values.resolves)
+		if err != nil {
+			return 0, err
+		}
+		printJSON(stdout, report)
+		return verdictCode(report.String("verdict")), nil
+
+	case "review":
+		if values.staged && (values.hasBase || len(values.heads) > 0 || values.strict) {
+			return 0, &gate.InvalidInput{Message: "Use --staged without --base, --head or --strict"}
+		}
+		var base, head string
+		if values.staged {
+			base, err = run.ResolveCommit(repo, "HEAD")
+			if err != nil {
+				return 0, err
+			}
+			head, err = run.StagedCommit(repo, base)
+			if err != nil {
+				return 0, err
+			}
+		} else {
+			base, err = required(values.base, "--base")
+			if err != nil {
+				return 0, err
+			}
+			headArg := ""
+			if len(values.heads) > 0 {
+				headArg = values.heads[0]
+			}
+			head, err = required(headArg, "--head")
+			if err != nil {
+				return 0, err
+			}
+		}
+		// The hook's index belongs to the pending commit. Review worktrees need their own.
+		_ = os.Unsetenv("GIT_INDEX_FILE")
+		report, err := memory.Review(repo, base, head, values.strict)
+		if err != nil {
+			return 0, err
+		}
+		printJSON(stdout, report)
+		findings, _ := report.Get("findings").([]any)
+		inconclusive := report.Get("inconclusive") == true
+		if values.strict {
+			if len(findings) > 0 {
+				return 3, nil
+			}
+			if inconclusive {
+				return 5, nil
+			}
+			return 0, nil
+		}
+		if inconclusive {
+			_, _ = fmt.Fprintln(stderr, "Review inconclusive. No rule reached the second check. See couldNotCheck for base test errors or skips.")
+			return 5, nil
+		}
+		if len(findings) == 0 {
+			return 0, nil
+		}
+		return 3, nil
+
+	case "hook":
+		if id != "install" || len(values.positionals) != 2 {
+			return 0, &gate.InvalidInput{Message: "Usage: proofmemory hook install"}
+		}
+		// Our git helper disables hooks, so ask Git directly for the configured path.
+		cmd := exec.Command("git", "rev-parse", "--path-format=absolute", "--git-path", "hooks/pre-commit")
+		cmd.Dir = repo
+		out, err := cmd.Output()
+		if err != nil {
+			return 0, err
+		}
+		hook := jsjson.TrimSpace(jsjson.DecodeBytes(out))
+		exe, err := os.Executable()
+		if err != nil {
+			return 0, err
+		}
+		quote := func(p string) string {
+			return "'" + strings.ReplaceAll(strings.ReplaceAll(p, string(os.PathSeparator), "/"), "'", "'\\''") + "'"
+		}
+		check := quote(exe) + " review --staged || exit $?"
+		if err := os.MkdirAll(filepath.Dir(hook), 0777); err != nil {
+			return 0, err
+		}
+		f, err := os.OpenFile(hook, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0755)
+		if err != nil {
+			if errors.Is(err, os.ErrExist) {
+				return 0, &gate.InvalidInput{Message: fmt.Sprintf("%s already exists. Add this line by hand:\n%s", hook, check)}
+			}
+			return 0, err
+		}
+		_, writeErr := io.WriteString(f, "#!/bin/sh\n"+check+"\n")
+		closeErr := f.Close()
+		if writeErr != nil {
+			return 0, writeErr
+		}
+		if closeErr != nil {
+			return 0, closeErr
+		}
+		_, _ = fmt.Fprintf(stdout, "Installed %s\n", hook)
+		return 0, nil
+
+	case "revoke":
+		reqID, err := required(id, "ID")
+		if err != nil {
+			return 0, err
+		}
+		reason, err := required(values.reason, "--reason")
+		if err != nil {
+			return 0, err
+		}
+		res, err := memory.Revoke(repo, reqID, reason)
+		if err != nil {
+			return 0, err
+		}
+		printJSON(stdout, res)
+		return 0, nil
+
+	case "audit":
+		res, err := store.Audit(repo, nil)
+		if err != nil {
+			return 0, err
+		}
+		out := jsjson.New("ok", res.OK)
+		if !res.OK {
+			out.Set("firstBadSeq", res.FirstBadSeq)
+			out.Set("reason", res.Reason)
+		}
+		out.Set("records", len(res.Records))
+		out.Set("droppedTail", res.DroppedTail)
+		printJSON(stdout, out)
+		if res.OK {
+			return 0, nil
+		}
+		return 1, nil
+
+	case "doctor":
+		if !values.rules {
+			return runDoctor(repo, stdout)
+		}
+		ref := "HEAD"
+		if values.hasRef {
+			ref = values.ref
+		}
+		states, err := store.ReceiptsOrdered(repo)
+		if err != nil {
+			return 0, err
+		}
+		var active []*store.State
+		var activeReceipts []*jsjson.Object
+		for _, state := range states {
+			if state.Status == "verified" || state.Status == "shared" {
+				active = append(active, state)
+				activeReceipts = append(activeReceipts, state.Receipt)
+			}
+		}
+		runs, err := memory.Replay(repo, ref, activeReceipts, false)
+		if err != nil {
+			return 0, err
+		}
+		holds := []any{}
+		broken := []any{}
+		couldNotCheck := []any{}
+		for _, state := range active {
+			rid := state.Receipt.String("id")
+			ruleKey := state.Receipt.Get("ruleKey")
+			claim := state.Receipt.Get("claim")
+			result := runs[rid]
+			why := result.Detail
+			if result.Outcome == "pass" {
+				why = "Proof test passed"
+			}
+			rule := jsjson.New("id", rid, "ruleKey", ruleKey, "claim", claim, "why", why)
+			if result.Outcome == "pass" {
+				holds = append(holds, rule)
+			} else if result.Outcome == "error" {
+				couldNotCheck = append(couldNotCheck, rule)
+			} else {
+				ruleKeyStr := state.Receipt.String("ruleKey")
+				rule.Set("nextSteps", []any{
+					fmt.Sprintf(`node src/cli.ts revoke %s --reason "Rule no longer holds"`, rid),
+					fmt.Sprintf("For a replacement, run node src/cli.ts submit --file decision.json with the same ruleKey (%s).", ruleKeyStr),
+				})
+				broken = append(broken, rule)
+			}
+		}
+		printJSON(stdout, jsjson.New("ref", ref, "holds", holds, "broken", broken, "couldNotCheck", couldNotCheck))
+		if len(broken) > 0 {
+			return 3, nil
+		}
+		if len(couldNotCheck) > 0 {
+			return 5, nil
+		}
+		return 0, nil
+
+	case "mcp":
+		if err := mcp.ServeIO(repo, stdin, stdout); err != nil {
+			return 0, err
+		}
+		return 0, nil
+	}
+	return 1, fmt.Errorf("Unknown command: %s", command)
+}

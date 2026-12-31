@@ -1,0 +1,317 @@
+package cli
+
+import (
+	"fmt"
+	"os"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/loktrishal-05/proofmemory/internal/jsjson"
+)
+
+type parseError struct {
+	message string
+}
+
+func (e *parseError) Error() string { return e.message }
+
+type optionKind int
+
+const (
+	optString optionKind = iota + 1
+	optBool
+)
+
+var cliOptions = map[string]optionKind{
+	"file":               optString,
+	"patch":              optString,
+	"query":              optString,
+	"meko-answer":        optString,
+	"path":               optString,
+	"max-bytes":          optString,
+	"brief":              optBool,
+	"replace":            optBool,
+	"agent":              optString,
+	"explain":            optBool,
+	"max-response-bytes": optString,
+	"ref":                optString,
+	"rules":              optBool,
+	"base":               optString,
+	"head":               optString,
+	"results":            optString,
+	"resolve":            optString,
+	"staged":             optBool,
+	"strict":             optBool,
+	"reason":             optString,
+	"memory-id":          optString,
+	"confirm":            optBool,
+	"help":               optBool,
+}
+
+type optionToken struct {
+	name     string
+	value    string
+	hasValue bool
+}
+
+type parsedArgs struct {
+	file             string
+	patches          []string
+	query            string
+	hasQuery         bool
+	mekoAnswer       string
+	hasMekoAnswer    bool
+	paths            []string
+	maxBytes         string
+	hasMaxBytes      bool
+	brief            bool
+	replace          bool
+	agent            string
+	hasAgent         bool
+	explain          bool
+	maxResponseBytes string
+	hasMaxRespBytes  bool
+	ref              string
+	hasRef           bool
+	rules            bool
+	base             string
+	hasBase          bool
+	heads            []string
+	results          string
+	resolves         []string
+	staged           bool
+	strict           bool
+	reason           string
+	memoryID         string
+	hasMemoryID      bool
+	confirm          bool
+	help             bool
+	positionals      []string
+	tokens           []optionToken
+}
+
+func (p *parsedArgs) setString(name, value string) {
+	switch name {
+	case "file":
+		p.file = value
+	case "patch":
+		p.patches = append(p.patches, value)
+	case "query":
+		p.query = value
+		p.hasQuery = true
+	case "meko-answer":
+		p.mekoAnswer = value
+		p.hasMekoAnswer = true
+	case "path":
+		p.paths = append(p.paths, value)
+	case "max-bytes":
+		p.maxBytes = value
+		p.hasMaxBytes = true
+	case "agent":
+		p.agent = value
+		p.hasAgent = true
+	case "max-response-bytes":
+		p.maxResponseBytes = value
+		p.hasMaxRespBytes = true
+	case "ref":
+		p.ref = value
+		p.hasRef = true
+	case "base":
+		p.base = value
+		p.hasBase = true
+	case "head":
+		p.heads = append(p.heads, value)
+	case "results":
+		p.results = value
+	case "resolve":
+		p.resolves = append(p.resolves, value)
+	case "reason":
+		p.reason = value
+	case "memory-id":
+		p.memoryID = value
+		p.hasMemoryID = true
+	}
+}
+
+func (p *parsedArgs) setBool(name string) {
+	switch name {
+	case "brief":
+		p.brief = true
+	case "replace":
+		p.replace = true
+	case "explain":
+		p.explain = true
+	case "rules":
+		p.rules = true
+	case "staged":
+		p.staged = true
+	case "strict":
+		p.strict = true
+	case "confirm":
+		p.confirm = true
+	case "help":
+		p.help = true
+	}
+}
+
+// parseArgs replicates Node.js util.parseArgs({ allowPositionals: true, tokens: true, options }).
+func parseArgs(args []string) (parsedArgs, error) {
+	var parsed parsedArgs
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" {
+			parsed.positionals = append(parsed.positionals, args[i+1:]...)
+			break
+		}
+		if arg == "-" || !strings.HasPrefix(arg, "-") {
+			parsed.positionals = append(parsed.positionals, arg)
+			continue
+		}
+		if !strings.HasPrefix(arg, "--") {
+			r, _ := utf8.DecodeRuneInString(arg[1:])
+			return parsed, &parseError{message: fmt.Sprintf("Unknown option '-%c'", r)}
+		}
+		name, inlineValue, hasInline := strings.Cut(arg[2:], "=")
+		kind, known := cliOptions[name]
+		if !known {
+			return parsed, &parseError{message: fmt.Sprintf("Unknown option '--%s'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- \"--%s\"", name, name)}
+		}
+		if hasInline {
+			if kind == optBool {
+				return parsed, &parseError{message: fmt.Sprintf("Option '--%s' does not take an argument", name)}
+			}
+			parsed.setString(name, inlineValue)
+			parsed.tokens = append(parsed.tokens, optionToken{name: name, value: inlineValue, hasValue: true})
+			continue
+		}
+		if kind == optBool {
+			parsed.setBool(name)
+			parsed.tokens = append(parsed.tokens, optionToken{name: name})
+			continue
+		}
+		if i+1 >= len(args) {
+			return parsed, &parseError{message: fmt.Sprintf("Option '--%s <value>' argument missing", name)}
+		}
+		next := args[i+1]
+		if len(next) > 1 && strings.HasPrefix(next, "-") {
+			return parsed, &parseError{message: fmt.Sprintf(
+				"Option '--%s <value>' argument is ambiguous.\n"+
+					"Did you forget to specify the option argument for '--%s'?\n"+
+					"To specify an option argument starting with a dash use '--%s=-XYZ'.",
+				name, name, name,
+			)}
+		}
+		i++
+		parsed.setString(name, next)
+		parsed.tokens = append(parsed.tokens, optionToken{name: name, value: next, hasValue: true})
+	}
+	return parsed, nil
+}
+
+// loadEnvFile approximates Node.js process.loadEnvFile (util.parseEnv) without
+// overriding variables that are already present in the environment.
+func loadEnvFile(path string) error {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	content := strings.TrimPrefix(jsjson.DecodeBytes(raw), "\ufeff")
+	pos := 0
+	for pos < len(content) {
+		// Skip leading whitespace and newlines.
+		for pos < len(content) && (content[pos] == ' ' || content[pos] == '\t' || content[pos] == '\r' || content[pos] == '\n') {
+			pos++
+		}
+		if pos >= len(content) {
+			break
+		}
+		// Skip comment lines.
+		if content[pos] == '#' {
+			for pos < len(content) && content[pos] != '\n' {
+				pos++
+			}
+			continue
+		}
+		// Optional "export " prefix.
+		if strings.HasPrefix(content[pos:], "export") {
+			rest := content[pos+len("export"):]
+			if rest != "" && (rest[0] == ' ' || rest[0] == '\t') {
+				pos += len("export")
+				for pos < len(content) && (content[pos] == ' ' || content[pos] == '\t') {
+					pos++
+				}
+			}
+		}
+		lineStart := pos
+		eq := -1
+		for pos < len(content) && content[pos] != '\n' && content[pos] != '\r' {
+			if eq < 0 && content[pos] == '=' {
+				eq = pos
+			}
+			pos++
+		}
+		if eq < 0 {
+			continue
+		}
+		key := strings.TrimSpace(content[lineStart:eq])
+		if key == "" {
+			continue
+		}
+		valStart := eq + 1
+		for valStart < pos && (content[valStart] == ' ' || content[valStart] == '\t') {
+			valStart++
+		}
+		var value string
+		if valStart < len(content) && (content[valStart] == '"' || content[valStart] == '\'' || content[valStart] == '`') {
+			quote := content[valStart]
+			cursor := valStart + 1
+			var b strings.Builder
+			closed := false
+			for cursor < len(content) {
+				ch := content[cursor]
+				if ch == quote {
+					cursor++
+					closed = true
+					break
+				}
+				if quote == '"' && ch == '\\' && cursor+1 < len(content) {
+					next := content[cursor+1]
+					if next == 'n' {
+						b.WriteByte('\n')
+						cursor += 2
+						continue
+					}
+					if next == 'r' {
+						b.WriteByte('\r')
+						cursor += 2
+						continue
+					}
+				}
+				b.WriteByte(ch)
+				cursor++
+			}
+			if closed {
+				value = b.String()
+				pos = cursor
+				for pos < len(content) && content[pos] != '\n' {
+					pos++
+				}
+			} else {
+				value = strings.TrimRightFunc(content[valStart:pos], unicode.IsSpace)
+			}
+		} else {
+			rawVal := content[valStart:pos]
+			if hash := strings.IndexByte(rawVal, '#'); hash >= 0 {
+				rawVal = rawVal[:hash]
+			}
+			value = strings.TrimRight(rawVal, " \t\r")
+		}
+		if _, exists := os.LookupEnv(key); !exists {
+			if err := os.Setenv(key, value); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
