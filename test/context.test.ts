@@ -48,6 +48,19 @@ test('the exact response boundary includes Unicode, JSON escapes, paths and diag
   }
 });
 
+test('explanation and omission bytes are mandatory even when a quoted Unicode claim is dropped', () => {
+  const events = [{ id: rule.id, status: 'passed' }];
+  const render = (maxResponseBytes?: number) =>
+    packRecall({ ...diagnostics, events }, [rule], [rule.claim], [], { maxResponseBytes });
+  const full = render();
+  assert.deepEqual(render(bytes(full)), full);
+  const minimum = render(bytes(full) - 1);
+  assert.deepEqual(minimum.events, [{ id: rule.id, status: 'omitted' }]);
+  assert.deepEqual(minimum.unverifiedGuidance, []);
+  assert.deepEqual(render(bytes(minimum)), minimum);
+  assert.throws(() => render(bytes(minimum) - 1), /maxResponseBytes/);
+});
+
 test('mandatory diagnostics and omissions must fit, even if the last excerpt is cheaper to keep', () => {
   const render = (maxResponseBytes: number) =>
     packRecall(diagnostics, [rule], ['é'], [], { brief: true, maxResponseBytes });

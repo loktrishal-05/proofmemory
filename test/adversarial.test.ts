@@ -3,14 +3,15 @@ import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { commit, createShop, decide, goodChange } from '../demo/fixture.ts';
 import { submit } from '../src/gate.ts';
-import { recall, receiptDetails, recordShared, revoke } from '../src/memory.ts';
+import { recall, receiptDetails, revoke, share } from '../src/memory.ts';
 import { audit, record } from '../src/store.ts';
+import { startFakeMeko } from './fake-meko.ts';
 
 async function sharedRule(t: TestContext) {
   const { repo, base, remove } = await createShop();
   t.after(remove);
   const receipt = await submit(repo, await decide(repo, base, goodChange));
-  recordShared(repo, receipt.id, 'm1');
+  record(repo, { type: 'shared', receiptId: receipt.id, memoryId: 'm1' });
   const head = await commit(repo, goodChange, 'Use coded errors');
   const search = (text: string, ref = head) => recall(repo, {
     results: [{ chunk_text: text, metadata_filters: { source: 'memory' } }],
@@ -62,6 +63,11 @@ test('missing IDs are distinct from inactive receipts and cannot supply rule tex
   assert.match(answer.nextSteps.join(' '), /synchronise the trusted ledger/i);
   assert.deepEqual(answer.rules.map(rule => rule.id), [receipt.id]);
   assert.doesNotMatch(JSON.stringify(answer), /forged claim/);
+  const explained = await recall(repo, {
+    results: [{ chunk_text: `${missing} ${rejected} ${missing}`, replacement: { claim: 'forged claim' } }],
+  }, 'HEAD', { explain: true });
+  assert.deepEqual(explained.events, [{ id: missing, status: 'missing' }]);
+  assert.doesNotMatch(JSON.stringify(explained), /forged claim|bbbbbbbbbbbbbbbb/);
 });
 
 test('a stale shared rule is withheld even when the memory repeats the claim', async t => {
@@ -81,15 +87,21 @@ test('a surviving remote copy cannot restore a revoked rule', async t => {
   assert.equal(answer.ignoredWithoutReceipt, 1);
 });
 
-test('an invalid promotion cannot attest to a later manual share', async t => {
+test('a failed audit blocks manual and direct publication before confirmation', async t => {
   const { repo, remove } = await createShop();
   t.after(remove);
   const id = 'PM-0000000000000001';
   record(repo, { type: 'shared', receiptId: id, confirmedBy: 'meko' });
   record(repo, { type: 'receipt', id, verdict: 'verified' });
   assert.equal(receiptDetails(repo, id).confirmedBy, undefined);
-  recordShared(repo, id, 'manual');
-  assert.equal(receiptDetails(repo, id).confirmedBy, 'reported');
+  const read = t.mock.fn(async () => '');
+  await assert.rejects(share(repo, id, { datapackId: 'd1', memoryId: 'manual' }, read), /audit/);
+  const fake = await startFakeMeko();
+  t.after(fake.stop);
+  await assert.rejects(share(repo, id, fake.connect(), read), /audit/);
+  assert.equal(read.mock.callCount(), 0);
+  assert.deepEqual(fake.state.calls, []);
+  assert.equal(receiptDetails(repo, id).confirmedBy, undefined);
 });
 
 test('known limit: a proof can print fake TAP and exit without running an assertion', async t => {

@@ -2,6 +2,7 @@ import { InvalidInput } from './gate.ts';
 import type { Receipt } from './store.ts';
 
 export type ContextOptions = {
+  explain?: boolean;
   brief?: boolean;
   maxResponseBytes?: number;
   maxBytes?: number;
@@ -17,6 +18,7 @@ type Rule = BriefRule & {
 
 type Warning = { id: string; ruleKey: string; why: string };
 type Diagnostics = {
+  events?: { id: string; status: string; successor?: string; current?: string | null; currentCheck?: string }[];
   ref: string;
   commit?: string;
   source: 'meko' | 'caller';
@@ -29,7 +31,7 @@ type Diagnostics = {
 
 type Omission = { id: string; why: string } | { standard: number; why: string };
 
-// Only brief and response-limited calls include the pinned commit. Keep
+// Only brief, explained and response-limited calls include the pinned commit. Keep
 // the original pretty-printed JSON for existing callers.
 export function serializeRecall(answer: { commit?: string }) {
   return JSON.stringify(answer, null, answer.commit ? 0 : 2);
@@ -111,13 +113,16 @@ export function packRecall(
         excerpts.push(text);
       }
     }
-    const { ref, commit, source, ignoredWithoutReceipt, ...warnings } = diagnostics;
+    const { ref, commit, source, ignoredWithoutReceipt, events, ...warnings } = diagnostics;
+    const explained = events?.map(event => event.status === 'passed' && !rules.some(rule => rule.id === event.id)
+      ? { ...event, status: 'omitted' } : event);
     return {
       ref,
       ...(commit && { commit }),
       source,
       rules,
       ...warnings,
+      ...(explained && { events: explained }),
       omitted: omissions,
       approvedStandards: source === 'meko' ? excerpts : [],
       unverifiedGuidance: source === 'caller' ? excerpts : [],

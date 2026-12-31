@@ -1,12 +1,13 @@
-// Sharing, recall and review. All three trust the ledger, and re-run a receipt's own test to see if it still holds.
+// Sharing audits the receipt. Recall and review replay its saved proof.
 import { type ContextOptions, packRecall } from './context.ts';
 import { digest, InvalidInput, matchesPath, normalPath, replaySeeds, writeTests } from './gate.ts';
 import { checkMekoError, Meko, MekoUnavailable } from './meko.ts';
 import { mapLimit, resolveCommit, runTests, withWorktree } from './run.ts';
 import type { TestRun } from './run.ts';
-import { receipts, record } from './store.ts';
+import { audit, proofRuns, receipts, record } from './store.ts';
 import type { Receipt } from './store.ts';
 import { canonicalJson } from './vendor/ledger.ts';
+import { redact } from './vendor/security/redact.ts';
 
 const idPattern = /PM-[0-9a-f]{16}(?![0-9a-f])/g;
 
@@ -16,19 +17,26 @@ function describe({ id, ruleKey, claim, reason, paths, agent }: Receipt) {
   return { id, ruleKey, claim, reason, paths, provenBy: agent };
 }
 
-type Replay = TestRun & { casesBySeed?: string[][] };
+type Attempt = TestRun & { seed: number };
+type Replay = TestRun & { casesBySeed?: string[][]; attempts?: Attempt[] };
 
-export async function runProof(dir: string, receipt: Receipt, mode: 'replay' | 'counter' = 'replay'): Promise<Replay> {
+export async function runProof(dir: string, receipt: Receipt, mode: 'replay' | 'counter' | 'strict' = 'replay'): Promise<Replay> {
+  const seeds = replaySeeds(receipt, mode === 'strict');
+  if (!seeds?.length) {
+    const detail = mode === 'strict' ? 'Missing or invalid proof evidence' : 'No recorded seeds';
+    return { outcome: 'error', tests: 0, skipped: 0, detail };
+  }
   writeTests(dir, receipt.tests);
   const files = receipt.tests.map(test => test.path);
-  const seeds = replaySeeds(receipt);
-  if (!seeds?.length) {
-    return { outcome: 'error', tests: 0, skipped: 0, detail: 'No recorded seeds' };
-  }
+  const attempts: Attempt[] = [];
   const casesBySeed: string[][] = [];
   let result!: TestRun;
   for (const { seed } of seeds) {
     const run = await runTests(dir, files, seed);
+    if (mode === 'strict') {
+      attempts.push({ ...run, seed });
+      continue;
+    }
     if (run.skipped > 0) {
       return { ...run, outcome: 'error', detail: 'The proof test skips cases' };
     }
@@ -41,16 +49,31 @@ export async function runProof(dir: string, receipt: Receipt, mode: 'replay' | '
       result = run;
     }
   }
+  if (mode === 'strict') {
+    const error = attempts.find(run => run.outcome === 'error' || run.skipped > 0);
+    const failure = attempts.find(run => run.outcome === 'fail');
+    const summary = error ?? failure ?? attempts[0]!;
+    return { ...summary, outcome: error ? 'error' : summary.outcome, attempts };
+  }
   return { ...result, casesBySeed };
 }
 
-export async function replay(repo: string, ref: string, list: Receipt[]) {
-  return replayAt(repo, await resolveCommit(repo, ref), list);
+export async function replay(repo: string, ref: string, list: Receipt[], strict = false) {
+  return replayAt(repo, await resolveCommit(repo, ref), list, strict);
 }
 
-async function replayAt(repo: string, commit: string, list: Receipt[]) {
+async function replayAt(repo: string, commit: string, list: Receipt[], strict = false) {
   // Each receipt gets a clean checkout, so one receipt's test files cannot affect another's result.
-  const runs = await mapLimit(list, receipt => withWorktree(repo, commit, dir => runProof(dir, receipt)));
+  const runs = await mapLimit(list, async (receipt): Promise<Replay> => {
+    try {
+      return await withWorktree(repo, commit, dir => runProof(dir, receipt, strict ? 'strict' : 'replay'));
+    } catch (error) {
+      if (!strict) {
+        throw error;
+      }
+      return { outcome: 'error', tests: 0, skipped: 0, detail: 'Could not prepare or run proof' };
+    }
+  });
   return new Map(list.map((receipt, index) => [receipt.id, runs[index]!]));
 }
 
@@ -67,69 +90,120 @@ export function receiptDetails(repo: string, id: string) {
   return found;
 }
 
-function shareable(repo: string, id: string) {
-  const found = receiptDetails(repo, id);
+export function publication(repo: string, id: string, datapackId: string | null, memoryId?: string) {
+  const history: ReturnType<typeof receipts> = new Map();
+  const check = audit(repo, history);
+  if (!check.ok || check.droppedTail) {
+    throw new PolicyError(`Ledger audit failed: ${check.reason ?? 'incomplete tail'}`);
+  }
+  const found = history.get(id);
+  if (!found) {
+    throw new PolicyError('No such receipt in this project');
+  }
   if (found.status !== 'verified' && found.status !== 'shared') {
     throw new PolicyError(`${id} is ${found.status}, so it cannot be shared`);
   }
-  return found;
-}
-
-type Confirmation = 'reported' | 'meko';
-
-function alreadyShared(repo: string, id: string) {
-  return { id, status: 'shared', confirmedBy: shareable(repo, id).confirmedBy, note: 'Already shared' };
-}
-
-function savePromotion(repo: string, id: string, memoryId: string, confirmedBy: Confirmation) {
-  const event = { type: 'shared', receiptId: id, memoryId, confirmedBy, at: new Date().toISOString() };
-  // Recheck under the ledger lock in case someone revoked the receipt while Meko was responding.
-  const saved = record(repo, event, () => shareable(repo, id).status === 'verified');
-  if (!saved) {
-    return alreadyShared(repo, id);
+  const { receipt, status, confirmedBy } = found;
+  if (!receipt.tests?.length || typeof receipt.evidence?.failure !== 'string') {
+    throw new PolicyError('Cannot preview a publication without its proof test and failure detail');
   }
-  const note = confirmedBy === 'meko' ? 'Confirmed in Meko' : 'Recorded as reported. ProofMemory did not check Meko';
-  return { id, status: 'shared', confirmedBy, note };
-}
-
-// For projects without an API key: the memory was promoted through an agent's own Meko sign-in.
-// 'reported' means that nothing here checked it.
-export function recordShared(repo: string, id: string, memoryId: string) {
-  if (!memoryId.trim()) {
+  if (memoryId !== undefined && !memoryId.trim()) {
     throw new InvalidInput('A Meko memory ID is required');
   }
-  return savePromotion(repo, id, memoryId, 'reported');
+  const predecessor = [...history.values()].find(item =>
+    item.status === 'shared' && item.receipt.ruleKey === receipt.ruleKey && item.receipt.id !== id);
+  const text = memoryText(receipt);
+  const artifact = { filename: `${id}.json`, hash: digest(canonicalJson(receipt)) };
+  const metadata = { receiptId: id, ruleKey: receipt.ruleKey, receiptHash: receipt.hash, artifactHash: artifact.hash };
+  const reasoning = `Without the change its test failed: ${receipt.evidence?.failure}. With the change it passed.`;
+  const trace = { seed: id, input: `Share ${id}`, output: text, reasoning };
+  const fields = {
+    receipt, status, confirmedBy, predecessor: predecessor?.receipt.id ?? null, datapackId,
+    mode: memoryId === undefined ? 'promote' : 'unconfirmed report', memoryId, text, metadata, artifact, trace,
+  };
+  const json = canonicalJson(fields);
+  if (json !== canonicalJson(redact(fields))) {
+    throw new PolicyError('Possible secret in publication. Check the receipt and destination.');
+  }
+  return { ...fields, digest: digest(json) };
 }
 
-export async function share(repo: string, id: string, meko: Meko) {
-  const { receipt, status } = shareable(repo, id);
-  if (status === 'shared') {
-    return alreadyShared(repo, id);
+type Reader = (preview: ReturnType<typeof publication>) => Promise<string | undefined>;
+type Report = { datapackId: string; memoryId: string };
+
+export async function share(repo: string, id: string, target: Meko | Report, read: Reader) {
+  const preview = () => publication(repo, id, target.datapackId, 'memoryId' in target ? target.memoryId : undefined);
+  const plan = preview();
+  if (plan.status === 'shared') {
+    return { id, status: plan.status, confirmedBy: plan.confirmedBy, note: 'Already shared' };
   }
-  // Look before writing: an earlier try may have reached Meko before its reply was lost.
-  const text = memoryText(receipt);
-  const find = (promoted: boolean) => meko.findMemory(text, id, receipt.hash, promoted);
-  let promoted = await find(true);
-  if (!promoted) {
+  if (!plan.datapackId?.trim()) {
+    throw new InvalidInput('Set MEKO_DATAPACK_ID before confirming');
+  }
+  if (await read(structuredClone(plan)) !== `${id} ${plan.digest}`) {
+    throw new InvalidInput('Publication cancelled or confirmation mismatched');
+  }
+  const actions: string[] = [];
+  function check(action?: string) {
+    if (preview().digest !== plan.digest) {
+      throw new PolicyError('Publication changed. Review a fresh preview');
+    }
+    if (action) {
+      actions.push(action);
+    }
+    return true;
+  }
+
+  async function promote(meko: Meko) {
+    const { receipt, text, artifact, metadata, trace } = plan;
+    const find = (promoted: boolean) => meko.findMemory(text, id, receipt.hash, promoted, () => check('conversation_create'));
+    // A previous attempt may have succeeded before the reply was lost.
+    const existing = await find(true);
+    if (existing) {
+      return existing.id;
+    }
     let memory = await find(false);
     if (!memory) {
-      const file = canonicalJson(receipt);
-      await meko.putArtifact(`${id}.json`, file);
-      await meko.addMemory(text, { receiptId: id, ruleKey: receipt.ruleKey, receiptHash: receipt.hash, artifactHash: digest(file) });
+      check('artifact_put');
+      await meko.putArtifact(artifact.filename, canonicalJson(receipt));
+      check('memory_add');
+      await meko.addMemory(text, metadata);
       memory = await find(false);
     }
     if (!memory?.id) {
-      throw new PolicyError(`Meko does not list ${id} yet. Nothing was shared. Run the same command again`);
+      throw new PolicyError(`Meko does not list ${id} yet`);
     }
-    const failure = String(receipt.evidence?.failure);
-    await meko.addTrace(id, `Share ${id}`, text, `Without the change its test failed: ${failure}. With the change it passed.`);
+    check('conversation_add_message');
+    await meko.addTrace(trace.seed, trace.input, trace.output, trace.reasoning);
+    check('memory_promote');
     await meko.promote(String(memory.id));
-    promoted = await find(true);
+    const promoted = await find(true);
     if (!promoted) {
-      throw new PolicyError(`Meko has not confirmed ${id} as shared. Run the same command again`);
+      throw new PolicyError(`Meko has not confirmed ${id} as shared`);
     }
+    return promoted.id;
   }
-  return savePromotion(repo, id, promoted.id, 'meko');
+
+  check();
+  try {
+    const manual = 'memoryId' in target;
+    const memoryId = manual ? plan.memoryId : await promote(target);
+    const confirmedBy = manual ? 'reported' : 'meko';
+    const event = { type: 'shared', receiptId: id, memoryId, confirmedBy, at: new Date().toISOString() };
+    record(repo, event, check);
+    const note = confirmedBy === 'meko' ? 'Confirmed in Meko' : 'Recorded as reported. ProofMemory did not check Meko';
+    return { id, status: 'shared', confirmedBy, note };
+  } catch (error) {
+    if (!actions.length) {
+      if (error instanceof MekoUnavailable) {
+        throw new MekoUnavailable('Could not connect to Meko for publication');
+      }
+      throw error;
+    }
+    const why = error instanceof PolicyError ? error.message : 'Publication interrupted';
+    const Failure = error instanceof MekoUnavailable ? MekoUnavailable : PolicyError;
+    throw new Failure(`${why}. ${actions.join(', ')} may have occurred. Reconcile Meko and the ledger before retrying.`);
+  }
 }
 
 type RecallOptions = ContextOptions & { paths?: string[] };
@@ -162,6 +236,10 @@ export async function recallDecisions(repo: string, request: RecallRequest) {
     throw new InvalidInput('ref must be non-empty text');
   }
   const options = recallOptions(paths, maxBytes, request.brief, request.maxResponseBytes);
+  if (request.explain !== undefined && typeof request.explain !== 'boolean') {
+    throw new InvalidInput('explain must be a boolean');
+  }
+  options.explain = request.explain;
   if ((mekoAnswer === undefined) === (query === undefined)) {
     throw new InvalidInput('Supply exactly one of query and mekoAnswer');
   }
@@ -199,8 +277,6 @@ async function replayAnswer(repo: string, answer: unknown, ref: string, options:
   }
   const known = receipts(repo);
   const ids = new Set<string>();
-  const inactive = new Set<Receipt>();
-  const missing = new Set<string>();
   const standards: string[] = [];
   let ignored = 0;
   for (const [index, result] of answer.results.entries()) {
@@ -210,39 +286,63 @@ async function replayAnswer(repo: string, answer: unknown, ref: string, options:
       throw new InvalidAnswer(`Invalid knowledgebase_search result at index ${index}`);
     }
     // Meko only suggests which receipts matter. The rule text always comes from the ledger.
-    const mentioned = JSON.stringify(result).match(idPattern) ?? [];
-    let shared = false;
+    // Explained hits must occur in search text. Preserve legacy metadata matching by default.
+    const hit = options.explain ? result.chunk_text : JSON.stringify(result);
+    const mentioned = hit.match(idPattern) ?? [];
     for (const id of mentioned) {
-      const local = known.get(id);
-      if (!local) {
-        missing.add(id);
-      } else if (local.status === 'shared') {
-        ids.add(id);
-        shared = true;
-      } else if (local.status === 'revoked' || local.status === 'superseded') {
-        inactive.add(local.receipt);
-      }
+      ids.add(id);
     }
     const isFile = result.metadata_filters && result.metadata_filters.source !== 'memory' && !result.metadata_filters.memory_id
       && typeof result.document_id === 'string' && result.document_id.trim() !== '';
     if (isFile) {
       standards.push(result.chunk_text);
-    } else if (!shared) {
+    } else if (!mentioned.some(id => known.get(id)?.status === 'shared')) {
       ignored++;
     }
   }
-  const suggested = [...ids].map(id => known.get(id)!.receipt);
-  const commit = brief || maxResponseBytes !== undefined ? await resolveCommit(repo, ref) : undefined;
-  const runs = commit ? await replayAt(repo, commit, suggested) : await replay(repo, ref, suggested);
+  const suggested = [...ids].filter(id => known.get(id)?.status === 'shared').map(id => known.get(id)!.receipt);
+  const commit = await resolveCommit(repo, ref);
+  const runs = await replayAt(repo, commit, suggested);
   // Tests take time. Someone may have revoked or replaced a rule meanwhile.
   const current = receipts(repo);
-  const passing = [];
+  const missing = [...ids].filter(id => !current.has(id));
+  function check(id: string) {
+    const run = runs.get(id);
+    if (!run || known.get(id)?.receipt.hash !== current.get(id)?.receipt.hash) {
+      return 'untested';
+    }
+    return { pass: 'passed', fail: 'failed', error: 'unknown' }[run.outcome];
+  }
+  const events = [];
+  if (options.explain) {
+    const shared = new Map<string, string>();
+    for (const { receipt, status } of current.values()) {
+      if (status === 'shared') {
+        shared.set(receipt.ruleKey, receipt.id);
+      }
+    }
+    for (const id of ids) {
+      const item = current.get(id);
+      if (!item) {
+        events.push({ id, status: 'missing' });
+      } else if (item.status === 'shared') {
+        events.push({ id, status: check(id) });
+      } else if (item.confirmedBy) {
+        const latest = shared.get(item.receipt.ruleKey);
+        events.push({
+          id, status: item.status, successor: item.successor, current: latest ?? null,
+          currentCheck: latest && check(latest),
+        });
+      }
+    }
+  }
+  const eligible = [];
   const notTrueHere = [];
   const couldNotCheck = [];
   for (const receipt of suggested) {
     const { id, ruleKey } = receipt;
     const status = current.get(id)?.status;
-    if (status !== 'shared') {
+    if (status !== 'shared' || check(id) === 'untested') {
       continue;
     }
     const run = runs.get(id)!;
@@ -253,26 +353,30 @@ async function replayAnswer(repo: string, answer: unknown, ref: string, options:
       const why = run.skipped > 0 ? 'Proof test skipped cases' : 'Proof test error';
       couldNotCheck.push({ id, ruleKey, why });
     } else {
-      passing.push(receipt);
+      eligible.push(receipt);
     }
   }
 
-  const eligible = passing.filter(({ id }) => current.get(id)?.status === 'shared');
   if (paths.length) {
     const matches = (receipt: Receipt) => paths.some(path => matchesPath(receipt.paths, path));
     eligible.sort((a, b) => Number(matches(b)) - Number(matches(a)));
   }
 
   const rules = eligible.map(receipt => ({ ...describe(receipt), confirmedBy: current.get(receipt.id)!.confirmedBy }));
-  const withheld = [...inactive, ...suggested.filter(receipt => !eligible.includes(receipt))];
+  const withheld = [...ids].flatMap(id => {
+    const item = current.get(id) ?? known.get(id);
+    const hidden = options.explain || item?.status === 'superseded' || item?.status === 'revoked' || runs.has(id);
+    return hidden && item && !eligible.some(rule => rule.id === id) ? [item.receipt] : [];
+  });
   return packRecall({
     ref,
-    commit,
+    commit: brief || options.explain || maxResponseBytes !== undefined ? commit : undefined,
+    ...(options.explain && { events }),
     source,
     notTrueHere,
     couldNotCheck,
-    missingReceiptIds: [...missing],
-    nextSteps: missing.size ? ['Synchronise the trusted ledger for this project and retry recall.'] : [],
+    missingReceiptIds: missing,
+    nextSteps: missing.length ? ['Synchronise the trusted ledger for this project and retry recall.'] : [],
     ignoredWithoutReceipt: ignored,
   }, rules, standards, withheld, options);
 }
@@ -289,9 +393,107 @@ function missingCases(before: string[], after: string[]) {
   });
 }
 
-export async function review(repo: string, base: string, head: string) {
+function activeProofs(repo: string) {
+  return [...receipts(repo).values()].filter(({ status }) => status === 'verified' || status === 'shared');
+}
+
+function snapshot(active: ReturnType<typeof activeProofs>) {
+  return canonicalJson(active.map(({ receipt }) => [receipt.id, receipt.hash]));
+}
+
+function counts() {
+  return { expected: 0, attempted: 0, failedAssertions: 0, errors: 0, skipped: 0 };
+}
+
+async function strictReview(repo: string, base: string, head: string) {
   const start = performance.now();
-  const active = [...receipts(repo).values()].filter(({ status }) => status === 'verified' || status === 'shared');
+  const active = activeProofs(repo);
+  const [baseSha, headSha] = await Promise.all([resolveCommit(repo, base), resolveCommit(repo, head)]);
+  const list = active.map(item => item.receipt);
+  const before = await replayAt(repo, baseSha, list, true);
+  const eligible = list.filter(receipt => before.get(receipt.id)!.outcome === 'pass');
+  const after = await replayAt(repo, headSha, eligible, true);
+  const totals = { active: active.length, eligible: eligible.length, base: counts(), head: counts() };
+  const findings = [];
+  const notTrueAtBase = [];
+  const couldNotCheck = [];
+  const coverageReduced = [];
+  const incomplete = [];
+  for (const { receipt, confirmedBy } of active) {
+    const { id, ruleKey } = receipt;
+    const prior = before.get(id)!;
+    for (const side of ['base', 'head'] as const) {
+      const run = side === 'base' ? prior : after.get(id);
+      if (!run) {
+        continue;
+      }
+      const count = totals[side];
+      count.expected += proofRuns(receipt.flaky);
+      if (!run.attempts) {
+        count.errors++;
+        couldNotCheck.push({ id, side, why: run.detail });
+        continue;
+      }
+      for (const attempt of run.attempts) {
+        const { seed, outcome, skipped } = attempt;
+        count.attempted++;
+        count.skipped += skipped;
+        count.failedAssertions += attempt.failedAssertions ?? 0;
+        if (outcome === 'error' || skipped) {
+          count.errors += Number(outcome === 'error');
+          const why = skipped ? 'Proof test skipped cases' : 'Proof test error';
+          couldNotCheck.push({ id, side, seed, why });
+        }
+        if (attempt.failedAssertions) {
+          if (side === 'base') {
+            notTrueAtBase.push({ id, seed, why: 'Assertion failed' });
+          } else {
+            findings.push({ id, seed, confirmedBy, problem: 'Assertion failed' });
+          }
+        }
+        if (side === 'head' && outcome === 'pass' && !skipped) {
+          const names = prior.attempts![seed - 1]!.passed!;
+          const missing = missingCases(names, attempt.passed!);
+          if (missing.length) {
+            coverageReduced.push({ id, ruleKey, seed, missing });
+          }
+        }
+      }
+    }
+  }
+  if (!eligible.length) {
+    incomplete.push('No eligible base proofs');
+  }
+  for (const [ref, expected, side] of [[base, baseSha, 'Base'], [head, headSha, 'Head']] as const) {
+    if (expected !== await resolveCommit(repo, ref).catch(() => undefined)) {
+      incomplete.push(`${side} ref changed or became unavailable`);
+    }
+  }
+  try {
+    if (snapshot(active) !== snapshot(activeProofs(repo))) {
+      incomplete.push('Active proofs changed');
+    }
+    const ledger = audit(repo);
+    if (!ledger.ok || ledger.droppedTail) {
+      incomplete.push('Ledger audit incomplete');
+    }
+  } catch {
+    incomplete.push('Ledger unavailable');
+  }
+  const inconclusive = Boolean(incomplete.length || notTrueAtBase.length || couldNotCheck.length || coverageReduced.length);
+  const elapsedMs = Math.round(performance.now() - start);
+  return {
+    base: baseSha, head: headSha, elapsedMs, checked: after.size, totals, incomplete,
+    findings, coverageReduced, notTrueAtBase, couldNotCheck, inconclusive,
+  };
+}
+
+export async function review(repo: string, base: string, head: string, strict = false) {
+  if (strict) {
+    return strictReview(repo, base, head);
+  }
+  const start = performance.now();
+  const active = activeProofs(repo);
   const list = active.map(({ receipt }) => receipt);
   const before = await replay(repo, base, list);
   const after = await replay(repo, head, list.filter(receipt => before.get(receipt.id)!.outcome === 'pass'));
