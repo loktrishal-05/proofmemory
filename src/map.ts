@@ -14,7 +14,7 @@ function* specifiers(source: string) {
   const tokens = source.match(/\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`|[\w$]+|\S/g) ?? [];
   const code = tokens.filter(token => !token.startsWith('//') && !token.startsWith('/*'));
   for (const [i, token] of code.entries()) {
-    if (!/^['"]\.\.?\//.test(token) || token.includes('\\')) {
+    if (!/^['"]\.\.?(?:\/|['"]$)/.test(token) || token.includes('\\')) {
       continue;
     }
     const previous = code[i - 1];
@@ -30,7 +30,9 @@ function resolveImport(files: Set<string>, from: string, specifier: string) {
   if (files.has(path)) {
     return path;
   }
-  const candidates = [path, posix.join(path, 'index')]
+  const index = posix.join(path, 'index');
+  const bases = /(?:^|\/)\.\.?$/.test(specifier) ? [index] : [path, index];
+  const candidates = bases
     .flatMap(base => extensions.map(ext => base + ext))
     .filter(candidate => files.has(candidate));
   return candidates.length === 1 ? candidates[0] : undefined;

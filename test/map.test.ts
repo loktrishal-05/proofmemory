@@ -29,6 +29,10 @@ before(async () => {
     'src/api/setup.js': '',
     'src/api/tools/index.ts': '',
     'src/helper.cjs': '',
+    'src/資料 set.js': '',
+    'src/資料 set/index.js': '',
+    'src/資料 set/local.js': "require('.');\r\n",
+    'src/資料 set/sub/test.spec.ts': "require('..');\r\n",
     'src/api/ambiguous.js': '',
     'src/api/ambiguous.ts': '',
     'src/index.ts': "export { handler } from './api/orders.js';",
@@ -76,6 +80,14 @@ test('map uses the requested commit for both directions and the current ledger f
   assert.deepEqual(report.imports, []);
   assert.deepEqual(report.importers, ['test/orders.test.js']);
   assert.equal(report.receipts[0].status, 'revoked');
+});
+
+test('map resolves bare relative directory imports under a Windows-style Unicode path', () => {
+  const result = run('src\\資料 set\\index.js');
+  assert.equal(result.status, 0, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.deepEqual(report.importers, ['src/資料 set/local.js', 'src/資料 set/sub/test.spec.ts']);
+  assert.deepEqual(report.tests, ['src/資料 set/sub/test.spec.ts']);
 });
 
 test('map rejects paths outside the repository, missing files and non-source files', () => {
