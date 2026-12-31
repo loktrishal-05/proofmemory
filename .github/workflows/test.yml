@@ -23,6 +23,31 @@ jobs:
       - run: node --experimental-test-coverage --test "test/*.test.ts" "showcase/test/*.test.js" "evaluation/*.test.ts"
       - run: npm run demo
       - run: node src/cli.ts audit
+  go:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - uses: actions/setup-go@7a3fe6cf4cb3a834922a1244abfce67bcef6a0c5 # v6.2.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Check Go formatting
+        shell: bash
+        run: test -z "$(gofmt -l internal test/parity)"
+      - run: go vet ./...
+      - run: go test -count=1 -v ./...
+      - run: node test/parity/generate.mjs
+      - run: git diff --exit-code -- test/parity/vectors.jsonl
   review:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
