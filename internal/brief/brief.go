@@ -46,10 +46,8 @@ func briefPath(repo string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	rel, err := filepath.Rel(repo, common)
 	// A custom Git directory inside the checkout could itself be staged.
-	if err == nil && !filepath.IsAbs(rel) && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) &&
-		rel != ".." && !slices.Contains(strings.Split(rel, string(filepath.Separator)), ".git") {
+	if safepath.TrackableGitDir(repo, common) {
 		return "", errors.New("Refusing to store a brief in a trackable directory")
 	}
 	file, err := safepath.SafePath(common, "proofmemory/brief.jsonl")
@@ -65,10 +63,17 @@ func briefPath(repo string) (string, error) {
 func read(file string) (state, error) {
 	lines, err := ledger.LoadLines(file)
 	if err != nil {
+		var invalid *ledger.InvalidLedgerJSON
+		if errors.As(err, &invalid) {
+			return state{}, damagedBrief(invalid.FirstBadSeq)
+		}
 		return state{}, err
 	}
-	if lines.DroppedTail || !ledger.VerifyChain(lines.Records).OK {
-		return state{}, errors.New("Incomplete or damaged task brief")
+	if chain := ledger.VerifyChain(lines.Records); !chain.OK {
+		return state{}, damagedBrief(chain.FirstBadSeq)
+	}
+	if lines.DroppedTail {
+		return state{}, damagedBrief(len(lines.Records) + 1)
 	}
 	start := -1
 	for i := len(lines.Records) - 1; i >= 0; i-- {
@@ -103,6 +108,10 @@ func read(file string) (state, error) {
 		previous = lines.Records[len(lines.Records)-1].(*jsjson.Object).String("hash")
 	}
 	return state{goal: goal, notes: notes, active: active, previous: previous}, nil
+}
+
+func damagedBrief(line int) error {
+	return fmt.Errorf("Incomplete or damaged task brief at line %d of proofmemory/brief.jsonl in Git's common directory. Restore the file from a known-good backup.", line)
 }
 
 func isOpen(note *jsjson.Object) bool {
@@ -202,7 +211,7 @@ func appendEntry(repo, kind, text, agent string, paths []string, hasPaths, repla
 				}
 			}
 			if !found {
-				return &gate.InvalidInput{Message: "Expected the ID of an open next or question"}
+				return &gate.InvalidInput{Message: "Expected the ID of an open next or question. Use proofmemory brief show or get_brief to find it."}
 			}
 		}
 		id = "B-" + gate.Digest(st.previous + content)[:16]
@@ -344,7 +353,8 @@ func ShowBrief(repo string, maxBytes *int) (string, error) {
 		}
 	}
 	if len(footer(omitted)) > remaining {
-		return "", &gate.InvalidInput{Message: "maxBytes is too small for the goal, constraints and mandatory notices"}
+		minimum := limit - remaining + len(footer(omitted))
+		return "", &gate.InvalidInput{Message: fmt.Sprintf("maxBytes is too small for the goal, constraints and mandatory notices. Use at least %d bytes.", minimum)}
 	}
 	return output + footer(omitted), nil
 }

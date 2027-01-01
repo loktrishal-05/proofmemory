@@ -126,7 +126,7 @@ func auditedProofs(repo string) ([]*store.State, error) {
 		return nil, err
 	}
 	if !audit.OK || audit.DroppedTail {
-		return nil, errors.New("Incomplete or damaged receipt ledger")
+		return nil, errors.New("Incomplete or damaged receipt ledger. Run proofmemory audit for details.")
 	}
 	var states []*store.State
 	for _, raw := range audit.Records {
@@ -357,7 +357,7 @@ func (r *resumeReport) fit(limit int) (string, error) {
 	trim(&r.open, 0)
 	trim(&r.rules, 0)
 	if size > limit {
-		return "", &gate.InvalidInput{Message: "maxBytes is too small for mandatory resume sections and warnings"}
+		return "", &gate.InvalidInput{Message: fmt.Sprintf("maxBytes is too small for mandatory resume sections and warnings. Use at least %d bytes.", size)}
 	}
 	return r.render(), nil
 }
