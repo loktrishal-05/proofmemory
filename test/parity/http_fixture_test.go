@@ -23,6 +23,12 @@ type fixtureResponse struct {
 func fixtureHTTP(t *testing.T, name string, handler http.Handler) string {
 	t.Helper()
 	host := name + ".invalid"
+	fixtureHTTPHost(t, host, handler)
+	return "http://" + host
+}
+
+func fixtureHTTPHost(t *testing.T, host string, handler http.Handler) {
+	t.Helper()
 	previous := http.DefaultTransport
 	http.DefaultTransport = parityRoundTripper(func(req *http.Request) (*http.Response, error) {
 		if req.URL.Host != host {
@@ -44,5 +50,4 @@ func fixtureHTTP(t *testing.T, name string, handler http.Handler) string {
 	t.Cleanup(func() {
 		http.DefaultTransport = previous
 	})
-	return "http://" + host
 }

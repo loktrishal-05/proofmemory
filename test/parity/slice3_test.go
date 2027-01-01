@@ -221,7 +221,7 @@ func (f *s3FakeMeko) runToolLocked(name string, args *jsjson.Object) *jsjson.Obj
 	case "artifact_put":
 		return jsjson.New("content_hash", "h")
 	case "memory_add":
-		row := jsjson.New("id", fmt.Sprintf("m%d", len(f.private)+1), "data", args.Get("text"))
+		row := jsjson.New("id", fmt.Sprintf("m%d", len(f.private)+len(f.promoted)+1), "data", args.Get("text"))
 		f.private = append(f.private, row)
 		return jsjson.New("results", []any{})
 	case "memory_get_all":
@@ -1030,8 +1030,12 @@ func TestBriefParity(t *testing.T) {
 	// Hard-linked brief refusal.
 	goCopy := filepath.Join(goRepo, "copy.jsonl")
 	check(t, os.Link(goBriefFile, goCopy))
+	beforeLinkWrite := cliReadFile(t, goCopy)
 	_, linkErr := brief.AddNote(goRepo, "done", "Private", "cli")
 	s3CompareErr(t, linkErr, nextRecordedObject(t, "slice-brief-add"))
+	if got := cliReadFile(t, goCopy); got != beforeLinkWrite {
+		t.Fatal("brief write changed the hard-linked file")
+	}
 	check(t, os.Remove(goCopy))
 
 	// Damaged history check.

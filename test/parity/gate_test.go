@@ -70,11 +70,11 @@ func writeFixture(t *testing.T, dir, path, content string) {
 	check(t, os.WriteFile(target, []byte(content), 0666))
 }
 
-func commitFixture(t *testing.T, dir string) string {
+func commitFixture(t *testing.T, dir string, paths ...string) string {
 	t.Helper()
 	t.Setenv("GIT_AUTHOR_DATE", cliFixedGitDate)
 	t.Setenv("GIT_COMMITTER_DATE", cliFixedGitDate)
-	gitFixture(t, dir, "add", "--all")
+	gitFixture(t, dir, append([]string{"add", "--all", "--"}, paths...)...)
 	gitFixture(t, dir, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture")
 	return strings.TrimSpace(gitFixture(t, dir, "rev-parse", "HEAD"))
 }

@@ -1919,7 +1919,9 @@ test('another case', { skip }, () => {});
 	}
 	cliWriteFile(t, filepath.Join(p.repo, "stale"), "--- a/value\n+++ b/value\n@@ -1 +1 @@\n-old\n+bad\n")
 	cliWriteFile(t, filepath.Join(p.repo, "empty.patch"), "")
-	cliWriteFile(t, filepath.Join(p.repo, "régression 1.patch"), "--- a/value\r\n+++ b/value\r\n@@ -1 +1 @@\r\n-good\r\n+bad\r\n")
+	crlfPath := filepath.Join(p.repo, "régression 1.patch")
+	crlfPatch := "--- a/value\r\n+++ b/value\r\n@@ -1 +1 @@\r\n-good\r\n+bad\r\n"
+	cliWriteFile(t, crlfPath, crlfPatch)
 	cliWriteFile(t, filepath.Join(p.repo, "unsafe-proof.patch"), fmt.Sprintf("--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-throw new Error();\n+assert.fail();\n", proof, proof))
 	cliWriteFile(t, filepath.Join(p.repo, "unsafe-proof-upper.patch"), fmt.Sprintf("--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-throw new Error();\n+assert.fail();\n", strings.ToUpper(proof), strings.ToUpper(proof)))
 	for i, path := range []string{".proofmemory/ledger.jsonl", "../escape", "link"} {
@@ -1955,6 +1957,9 @@ test('another case', { skip }, () => {});
 	cRLF := cliParity(t, p, "counter-crlf-unicode", []string{"counter", id, "--patch", "régression 1.patch"}, opts)
 	if cRLF.code != 0 {
 		t.Errorf("expected CRLF exit 0, got %d", cRLF.code)
+	}
+	if got := cliReadFile(t, crlfPath); got != crlfPatch {
+		t.Fatal("counter rewrote the CRLF patch")
 	}
 	baseWithBrokenTestFail := cliParity(t, p, "counter-baseline-fail", []string{"counter", id, "--patch", "bad", "--patch", "other", "--ref", "HEAD^"}, opts)
 	if baseWithBrokenTestFail.code != 5 {
