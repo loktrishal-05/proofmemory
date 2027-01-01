@@ -22,6 +22,7 @@ type Diagnostics = {
   ref: string;
   commit?: string;
   source: 'meko' | 'caller';
+  localReceiptIds?: string[];
   notTrueHere: Warning[];
   couldNotCheck: Warning[];
   missingReceiptIds: string[];

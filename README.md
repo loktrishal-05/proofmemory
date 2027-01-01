@@ -146,7 +146,7 @@ Follow [the repository instructions](AGENTS.md) and try a direct query first. Fo
 | Direct search | Set `MEKO_API_KEY` and `MEKO_DATAPACK_ID` in the environment or the target repository’s [`.env`](.env.example). | ProofMemory filters the answer first. Only this route can return `approvedStandards`. Tested with a [stand-in server](test/fake-meko.ts). |
 | Agent sign-in | Connect the client to `https://mcp.mekodata.ai/mcp`, sign in and supply the project datapack ID. In this clone Codex uses `codex mcp login meko`. | If direct credentials are missing, call `knowledgebase_search` and pass its **entire JSON answer unchanged** as `mekoAnswer`. The agent sees raw text. Documents are `unverifiedGuidance`. [Hosted sessions](results/transfer/README.md) used this route. |
 
-A failed search leaves the rules unknown. Report the failure. There is no local search fallback. To exercise replay without a connection, feed a [saved answer](results/transfer/meko-answer-1.json) to the CLI in PowerShell.
+A failed search leaves the rules unknown. Report the failure. After a successful direct search, recall can replay up to five additional shared receipts with overlapping path scopes or case-insensitive query identifiers of at least five characters found in only one shared receipt. A receipt scoped to `.` matches only an explicit `.` request by path. The response lists these additional candidates in `localReceiptIds`. To exercise replay without a connection, feed a [saved answer](results/transfer/meko-answer-1.json) to the CLI in PowerShell.
 
 ```powershell
 Get-Content -Raw results/transfer/meko-answer-1.json | proofmemory recall --meko-answer - --brief --explain --path showcase/src/api/invoices.js --max-bytes 1200 --max-response-bytes 4096
@@ -298,7 +298,7 @@ Run `node demo/handoff.ts` for a [two-worker example](demo/handoff.ts) in a temp
 
 | Command | Input and output |
 | --- | --- |
-| `handoff create --file tasks.json --base HEAD [--query TEXT]` | Supply an array of tasks with `goal`, `paths`, `acceptanceCriteria` and `receiptIds`. Save the returned array as `assignments.json` with its base SHA and digests intact. Optional `--query` recalls once and adds passing IDs to all assignments. |
+| `handoff create --file tasks.json --base HEAD [--query TEXT]` | Supply an array of tasks with `goal`, `paths`, `acceptanceCriteria` and `receiptIds`. Save the returned array as `assignments.json` with its base SHA and digests intact. Optional `--query` recalls once and adds passing IDs with overlapping paths or empty path lists to each assignment. |
 | `handoff check --file assignments.json --results workers.json --head worker` | Supply an array of reports with `digest`, `candidateSha`, `citations` and `outstanding`. Repeat `--head` in assignment order and use the same base. |
 
 A cited rule that fails on the base rejects the handoff. Inspect partial reviews before acknowledging a specific warning set with `--resolve TOKEN`. See the [handoff tests](test/handoff.test.ts).
