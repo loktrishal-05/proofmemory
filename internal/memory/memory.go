@@ -25,7 +25,7 @@ const maxSafeInt = 9007199254740991
 const maxLocalReplays = 5
 
 var idPattern = regexp.MustCompile(`PM-[0-9a-f]{16}`)
-var codeName = regexp.MustCompile(`_|[a-z][A-Z]`)
+var codeName = regexp.MustCompile(`_|[a-z0-9][A-Z]`)
 var identifierPattern = regexp.MustCompile(`\b[A-Za-z_][A-Za-z0-9_]{4,}\b`)
 
 // PolicyError reports a decision or ledger state that blocks the requested action.
@@ -756,6 +756,11 @@ func discoverLocal(known store.History, hits map[string]bool, paths []string, qu
 			strong[lower] = true
 		}
 	}
+	var named []string
+	for _, field := range strings.Fields(strings.ToLower(query)) {
+		named = append(named, strings.Trim(field, ".,:;!?()[]{}\"'`"))
+	}
+	byIdentifier := map[string]bool{}
 	owners := map[string]string{}
 	byPath := map[string]bool{}
 	for id, item := range known {
@@ -765,6 +770,11 @@ func discoverLocal(known store.History, hits map[string]bool, paths []string, qu
 		receipt := item.Receipt
 		if len(paths) > 0 && !hits[id] && ReceiptPathsOverlap(receipt.Get("paths"), paths, false) {
 			byPath[id] = true
+		}
+		// A full rule key such as shop.trimmed-ids names its rule, although each part may be a plain or short word.
+		key := strings.ToLower(receipt.String("ruleKey"))
+		if !hits[id] && !byPath[id] && strings.ContainsAny(key, "._-") && slices.Contains(named, key) {
+			byIdentifier[id] = true
 		}
 		if len(terms) == 0 {
 			continue
@@ -788,7 +798,6 @@ func discoverLocal(known store.History, hits map[string]bool, paths []string, qu
 	}
 	// One plain word shared with a rule is a coincidence more often than a match: require a code name or two words.
 	words := map[string]int{}
-	byIdentifier := map[string]bool{}
 	for term, id := range owners {
 		if id == "" || hits[id] || byPath[id] {
 			continue
@@ -990,7 +999,7 @@ func replayAnswer(repo string, answer any, ref string, opts RecallOpts, source, 
 		// Stable sorting keeps Meko hits first when path relevance is equal.
 		matches := make(map[*jsjson.Object]bool, len(eligible))
 		for _, receipt := range eligible {
-			if len(localIDs) > 0 {
+			if source == "meko" {
 				matches[receipt] = ReceiptPathsOverlap(receipt.Get("paths"), opts.Paths, false)
 				continue
 			}
