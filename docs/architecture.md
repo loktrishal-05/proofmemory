@@ -21,7 +21,7 @@ Run `proofmemory-demo brief` (or `go run ./cmd/proofmemory-demo brief`) to see t
 
 Start ProofMemory in the Git repository being checked. The [Claude Code plugin](../.claude-plugin/plugin.json) starts ProofMemory, and [`.mcp.json`](../.mcp.json) in the repository root registers Meko (requires sign-in) and ProofMemory. The [Codex plugin](../.codex-plugin/plugin.json) provides only the shared [skill](../skills/proofmemory/SKILL.md). [Register the server separately](../README.md#plugin-setup) with `codex mcp add proofmemory -- proofmemory mcp`. For another client, `proofmemory mcp-config` prints `mcpServers.proofmemory` with the absolute executable path and `["mcp"]`. It leaves settings unchanged.
 
-There is no Go equivalent yet for the former TypeScript integration test that checked the plugin manifests, shared skill, and configured hook command together. A session with an installed plugin and a real model remains unverified.
+A Go test (`test/parity/plugin_test.go`) checks the plugin manifests, shared skill, hook command and MCP servers together. A session with an installed plugin and a real model remains unverified.
 
 | [MCP tool](../internal/mcp/mcp.go) | Result |
 | --- | --- |
@@ -140,7 +140,7 @@ When both runs pass, review compares case names under their enclosing tests and 
 
 ### CI and local checks
 
-The [pull request workflow](../.github/workflows/test.yml) uses the base revision’s reviewer and ledger (the workflow file has not yet been updated to invoke the Go binary). `hook install` adds a pre-commit hook that runs `review --staged`. CI, hooks and worker handoffs use default review. Both review modes show `elapsedMs` for the review, including both rounds of tests. Installation prints the line to add by hand if a hook exists. Any nonzero exit blocks the commit. Developers can bypass the hook, so keep branch review in CI.
+The [pull request workflow](../.github/workflows/test.yml) uses the base revision’s reviewer and ledger. `hook install` adds a pre-commit hook that runs `review --staged`. CI, hooks and worker handoffs use default review. Both review modes show `elapsedMs` for the review, including both rounds of tests. Installation prints the line to add by hand if a hook exists. Any nonzero exit blocks the commit. Developers can bypass the hook, so keep branch review in CI.
 
 `proofmemory doctor --rules --ref HEAD` checks verified and shared rules offline at the selected commit. It groups them under `holds`, `broken` and `couldNotCheck`. Each broken rule has `nextSteps` to revoke it and submit a replacement with the same `ruleKey`. The command leaves the ledger unchanged.
 
@@ -152,7 +152,7 @@ The [pull request workflow](../.github/workflows/test.yml) uses the base revisio
 2. **Check.** Pass the original assignments, worker reports and the same base to `handoff check`. Repeat `--head` in assignment order. Reports match by digest and require exact citations, an empty `outstanding` list and the full candidate SHA. Each head must descend from the base with a nonempty diff inside its scope. The checker rechecks base, heads and active proofs after review.
 3. **Interpret.** Each candidate gets a full offline review, including uncited rules. Any finding or cited base assertion failure rejects it (exit 3). Zero checks or a cited unknown makes it inconclusive (exit 5). Other base errors or lost cases require inspection. Repeat the check with `--resolve` and the returned resolution value to acknowledge that candidate and warning set. A rejection takes precedence over an inconclusive result in the batch.
 
-A verified handoff checks each candidate separately. A person must assess the written criteria and combined changes. See [`internal/handoff/handoff.go`](../internal/handoff/handoff.go) for the implementation (the former TypeScript handoff test is being removed).
+A verified handoff checks each candidate separately. A person must assess the written criteria and combined changes. See [`internal/handoff/handoff.go`](../internal/handoff/handoff.go) for the implementation.
 
 <details>
 <summary>Replay the invoice change in PowerShell</summary>

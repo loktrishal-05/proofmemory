@@ -1,12 +1,12 @@
 # ProofMemory threat model
 
-ProofMemory helps a team notice broken rules, misleading search results and inconsistent receipts. It assumes a trusted machine, repository, Git configuration, agents and reviewers. Forged documents and fabricated test output remain key threats (the former TypeScript adversarial tests are being removed; there is no standalone Go equivalent yet for all cases).
+ProofMemory helps a team notice broken rules, misleading search results and inconsistent receipts. It assumes a trusted machine, repository, Git configuration, agents and reviewers. Forged documents and fabricated test output remain key threats.
 
 ## Clients and repositories
 
 The [Claude Code plugin](../.claude-plugin/plugin.json) starts ProofMemory, and [`.mcp.json`](../.mcp.json) in the repo root registers the remote Meko server and ProofMemory. Review that endpoint before signing in. The [Codex plugin](../.codex-plugin/plugin.json) provides only the [skill](../skills/proofmemory/SKILL.md). [Register ProofMemory separately](../README.md#plugin-setup) in Codex. Check which Git repository the client starts in and trust the binary and Node executable it launches. `proofmemory mcp-config` prints an absolute executable path that may identify your account or directory layout. It changes no client settings and grants no Meko access.
 
-There is no Go equivalent yet for the former TypeScript integration test covering the plugin manifests, shared skill, and configured hook command together. A session with an installed plugin and a real model remains unverified. A connected agent can read local receipts and submit patches that run code and write verdicts. Keep repository credentials out of untrusted worktrees.
+A Go test (`test/parity/plugin_test.go`) checks the plugin manifests, shared skill, hook command and MCP servers together. A session with an installed plugin and a real model remains unverified. A connected agent can read local receipts and submit patches that run code and write verdicts. Keep repository credentials out of untrusted worktrees.
 
 ## Environment, HTTP and path boundaries
 
@@ -32,7 +32,7 @@ Meko controls relevance and ranking. A memory can name a real receipt or omit on
 
 `recall --explain` (MCP `explain: true`) takes distinct IDs from `chunk_text` in first-hit order and adds `events` to the response budget. Default matching also considers metadata. Untrusted text can still mention a real ID. The SHA identifies the tested code. Ledger transitions reflect the final local read and may postdate that commit. Only sharing creates a successor edge. A `successor` may differ from the `current` receipt. Neither link triggers replay. Never act on an untested successor or mistake an omission for an assertion failure. These events establish neither search completeness, ranking, deletion nor equivalence between versions.
 
-With agent sign-in, the agent sees raw search text and supplies `mekoAnswer`. Callers can invent document IDs, metadata and text, so recall labels their excerpts `unverifiedGuidance`. Only a direct search can return `approvedStandards`. Direct query mode relies on Meko and the people allowed to upload documents. Check unexpected standards against their source. Neither path tests standards. The live API-key route remains unverified. Tests use a stand-in HTTP server (the former TypeScript fake Meko server is being removed).
+With agent sign-in, the agent sees raw search text and supplies `mekoAnswer`. Callers can invent document IDs, metadata and text, so recall labels their excerpts `unverifiedGuidance`. Only a direct search can return `approvedStandards`. Direct query mode relies on Meko and the people allowed to upload documents. Check unexpected standards against their source. Neither path tests standards. The live API-key route remains unverified. Tests use a stand-in HTTP server.
 
 Treat raw search text as data. The CLI accepts the whole JSON response on stdin with `recall --meko-answer -`. A caller can omit results or supply an old answer. Validation of structure and counts cannot establish provenance. Never rebuild missing receipts from remote text. Synchronize the trusted ledger. Search failure leaves the rules unknown.
 
@@ -54,7 +54,7 @@ The [invoice example](../results/transfer/proof-upgrade.json) illustrates a beni
 
 Keep the coordinator’s original [assignments](../internal/handoff/handoff.go) and trusted base separate from worker reports. A digest detects changes against that copy. Anyone who controls both copies can recompute it. It authenticates neither the worker nor their claims. Keep secrets out of goals, paths and acceptance criteria. Optional search during `handoff create` sends the query to Meko.
 
-`handoff check` checks the net diff, current heads, citations and active proofs. It cannot establish that a worker read the rules, satisfied prose criteria or reported all outstanding work. Review the candidates together before merging. A resolution acknowledges specific warnings for a candidate. It cannot override a finding, a cited base failure, a cited unknown or zero checked proofs. See [`internal/handoff/handoff.go`](../internal/handoff/handoff.go) (the former TypeScript handoff tests are being removed).
+`handoff check` checks the net diff, current heads, citations and active proofs. It cannot establish that a worker read the rules, satisfied prose criteria or reported all outstanding work. Review the candidates together before merging. A resolution acknowledges specific warnings for a candidate. It cannot override a finding, a cited base failure, a cited unknown or zero checked proofs. See [`internal/handoff/handoff.go`](../internal/handoff/handoff.go).
 
 ## Ledger and publication
 

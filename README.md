@@ -306,7 +306,7 @@ proofmemory mcp-config
 
 Copy the printed `mcpServers.proofmemory` entry (absolute executable path and `["mcp"]`) into your client's stdio MCP config.
 
-> There is no Go equivalent yet for the former TypeScript integration test that checked manifest entries, the shared skill, and hook arguments together. A full session with an installed plugin and a real model is unverified.
+> A Go test (`test/parity/plugin_test.go`) checks the plugin manifests, shared skill, hook command and MCP servers together. A full session with an installed plugin and a real model is unverified.
 
 ## MCP tools
 
@@ -424,7 +424,7 @@ Review caught two regressions after the branch weakened its tests. **Review caug
 - **Ledger & revocation:** `audit` cannot detect truncation of whole trailing records or a rebuilt chain, and `checkChain` tolerates an incomplete trailing `{` line (`internal/store/store.go`). `revoke` is local only.
 - **Scope:** Replay requires dependency-free `node:test` tests. `map` misses dynamic imports, computed paths, aliases, and non-JS/TS files. `brief.jsonl` and `stats.jsonl` stay local to one clone; `brief check` checks file scope only.
 - **Unverified paths:** Live hosted API-key Meko calls, real-model sessions with installed plugins, and the continuation benchmark have no results under `results/`. OAuth callers see raw Meko text before filtering.
-- **CI workflow (not yet migrated):** `.github/workflows/test.yml` is unchanged in this pass and still invokes the former TypeScript test, demo, audit, review, and parity-vector commands in its `test`, `go`, and PR `review` jobs.
+- **CI:** `.github/workflows/test.yml` runs the Go tests on Ubuntu and Windows, the showcase tests, the demo, the ledger audit and, on pull requests, `proofmemory review` built from the base commit.
 
 ## License
 

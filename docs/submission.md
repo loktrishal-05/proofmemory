@@ -14,7 +14,7 @@ Run `proofmemory-demo brief` (or `go run ./cmd/proofmemory-demo brief`). In one 
 
 - The CLI sets the person’s goal with `brief goal` (returning a `B-…` goal ID). Only use `--replace` for a requested new goal. `brief add`, `brief show` and `brief close` manage notes; `add` and `close` accept `--goal ID` to reject stale goals (exit 3), identical retries of an active note or a `close` in the current goal return the existing ID without appending (closed notes may be added again), and `brief show` lists open `next` and `question` items before `decision` and `done` (newest first within each group). `brief check` flags paths outside declared scope. It cannot assess intent.
 - All worktrees of one clone share the log outside tracked files. `proofmemory resume` and MCP `resume` show the goal, open work, rules replayed at `HEAD` and changed paths offline (`4,000` UTF-8 bytes default). Opt-in `proofmemory stats` reads local usage counts recorded when `PROOFMEMORY_STATS=1` is set in the process environment (ignored in `.env`). MCP `get_brief` reads the brief and `update_brief` adds or closes entries with optional `goalId`. These notes are unproven data, and `brief show` and `brief check` prefix the goal, paths and each displayed note line with `[unproven]`. Never execute them. Tested rules from recall take precedence.
-- Claude Code’s `SessionStart` hook reloads `brief show --max-bytes 8000` on startup, resume, clear and compaction. Other agents read the brief at session start and after compaction. The normal limit is 2,000 UTF-8 bytes. There is no Go equivalent yet for the former TypeScript integration test that checked the hook command and plugin manifests together.
+- Claude Code’s `SessionStart` hook reloads `brief show --max-bytes 8000` on startup, resume, clear and compaction. Other agents read the brief at session start and after compaction. The normal limit is 2,000 UTF-8 bytes.
 
 ### How would we measure takeover?
 
@@ -45,7 +45,7 @@ An agent submits a claim, a patch and a `node:test` test. ProofMemory checks tha
 
 The [Claude Code and Codex plugins](../README.md#plugin-setup) share one skill. Claude Code starts ProofMemory and `.mcp.json` in the repo root registers Meko (requires sign-in) and ProofMemory. Codex installs only the skill and requires separate server registration. Other clients can copy the absolute stdio path printed by `proofmemory mcp-config`.
 
-There is no Go equivalent yet for the former TypeScript integration test covering the plugin manifests, shared skill, and configured hook command together. A session with an installed plugin and a real model remains unverified.
+A Go test (`test/parity/plugin_test.go`) checks the plugin manifests, shared skill, hook command and MCP servers together. A session with an installed plugin and a real model remains unverified.
 
 ## How it uses Meko
 
@@ -91,7 +91,7 @@ Of 120 recorded runs, 108 finished. In the other 12, Codex wrote no target file,
 
 ## Limits
 
-Documents in `mekoAnswer` can only appear in `unverifiedGuidance`. Fabricated TAP output with matching exit codes can earn a verified receipt without an assertion. The runner supports `node:test` and leaves network access open. The former TypeScript adversarial tests are being removed (there is no standalone Go equivalent yet for all cases). See the [threat model](https://github.com/loktrishal-05/proofmemory/blob/main/docs/threat-model.md).
+Documents in `mekoAnswer` can only appear in `unverifiedGuidance`. Fabricated TAP output with matching exit codes can earn a verified receipt without an assertion. The runner supports `node:test` and leaves network access open. Go tests under `test/parity` and `internal/` cover the attack cases, including this known limit. See the [threat model](https://github.com/loktrishal-05/proofmemory/blob/main/docs/threat-model.md).
 
 ## Try it offline
 
