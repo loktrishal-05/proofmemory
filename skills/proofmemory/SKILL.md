@@ -34,9 +34,15 @@ it, and replace a goal only at their request.
    in hit order. The SHA pins replay only. An untested successor supplies no
    guidance. Distinguish omitted rules from unknown and failed proofs.
 3. To propose a rule, use `submit_decision` or `submit --file decision.json`.
-   Include a `node:test` test that fails without the change. Leave sharing to a
-   person. Never edit `.proofmemory/` or write decisions directly to Meko.
-   Leave terminal confirmation of the reviewed ID and digest, including
+   Include a `node:test` test that fails without the change. Check `detail` for
+   any advisory warning about a new `package.json` dependency or `npm:` alias
+   one edit from 12 hardcoded names (never blocks; misses other names, distance
+   ≥ 2, homoglyphs, lockfiles and transitive dependencies). Leave sharing and
+   signing (`keygen`, `sign`) to a person. Never edit `.proofmemory/` (including
+   `signatures.json`) or write decisions directly to Meko. `audit --signatures --pub FILE`
+   verifies receipt hashes only (not lifecycle or `note` events), misses
+   trailing deletions paired with their signatures, and is not run by other
+   commands. Leave terminal confirmation of the reviewed ID and digest, including
    manual reports, to that person. Never publish proposals as standards.
    `standards` refuses documents, filenames or destinations that fail the secret
    check (`redact`, exit 2, naming only the offending file) and rechecks document
@@ -49,7 +55,10 @@ it, and replace a goal only at their request.
    A goal mismatch fails without appending (exit 3 in CLI, tool error in MCP), and
    identical retries of an active note or a `close` in the current goal return the
    existing ID without appending; a closed note may be added again. Opt-in usage
-   totals use `PROOFMEMORY_STATS=1` in the process environment and `proofmemory stats`.
+   totals use `PROOFMEMORY_STATS=1` in the process environment and `proofmemory stats`
+   (or `dashboard --out FILE.html [--repo PATH]...`). `export --out FILE` writes a
+   redacted JSON bundle without signatures; both check the hash chain only and
+   redact secret-named values from each repo's `.env` (refusing linked `.env` files).
 5. Ordinary recall and review use seed 1 for steady proofs and the recorded
    seeds for flaky proofs. Use `review --strict --base REF --head REF` for all
    recorded seeds. Report incomplete checks and lost cases alongside findings.
