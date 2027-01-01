@@ -11,7 +11,8 @@ import (
 
 func ReplaySeeds(receipt *jsjson.Object, strict bool) []any {
 	tests, _ := receipt.Get("tests").([]any)
-	if strict && (store.CheckReceipt(receipt) != "" || len(tests) == 0) {
+	// With no test files, Node would run the repository's own suite instead.
+	if len(tests) == 0 || (strict && store.CheckReceipt(receipt) != "") {
 		return []any{}
 	}
 	if strict || truthy(receipt.Get("flaky")) {

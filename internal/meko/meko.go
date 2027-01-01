@@ -245,19 +245,9 @@ func New(key, datapack, url string) *Client {
 	}
 }
 
-func checkRedirect(req *http.Request, via []*http.Request) error {
-	if len(via) >= 10 {
-		return fmt.Errorf("stopped after 10 redirects")
-	}
-	// net/http can copy sensitive headers from the original request on each hop.
-	for _, prev := range via {
-		if prev.URL.Scheme != req.URL.Scheme || !strings.EqualFold(prev.URL.Host, req.URL.Host) {
-			req.Header.Del("Authorization")
-			req.Header.Del("Mcp-Session-Id")
-			break
-		}
-	}
-	return nil
+// Never follow a redirect. A 307 or 308 would send the request body elsewhere.
+func checkRedirect(_ *http.Request, _ []*http.Request) error {
+	return http.ErrUseLastResponse
 }
 
 func (c *Client) DatapackID() string {

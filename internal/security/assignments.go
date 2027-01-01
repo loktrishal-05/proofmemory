@@ -22,11 +22,18 @@ var (
 	source      = regexp.MustCompile("^(?:typeof|\x60|/|[\\w.]+\\()")
 )
 
-func sourceExpression(before, prefix, value, after string, flag bool) bool {
+func sourceExpression(before, prefix, value, after string, flag, quoted bool) bool {
 	if flag || strings.Contains(prefix, `"`) {
 		return false
 	}
-	if typeEnd.MatchString(before) || expression.MatchString(value) {
+	if typeEnd.MatchString(before) {
+		return true
+	}
+	// A quoted value is a literal, never code.
+	if quoted {
+		return false
+	}
+	if expression.MatchString(value) {
 		return true
 	}
 	if strings.HasSuffix(prefix, ": ") && annotation.MatchString(value) {
@@ -71,7 +78,8 @@ func (c cleaner) assignments(text string) string {
 			continue
 		}
 		valueStart, end := cursor, cursor+found[1]
-		if found[6] < 0 {
+		quoted := found[6] < 0
+		if quoted {
 			valueStart++
 			end--
 		}
@@ -84,13 +92,20 @@ func (c cleaner) assignments(text string) string {
 			// high surrogate before it prevents /\btype$/ from matching.
 			before = ""
 		}
-		if sourceExpression(before, rest[m[0]:m[1]], value, after, flag) {
+		if sourceExpression(before, rest[m[0]:m[1]], value, after, flag, quoted) {
 			continue
 		}
 		if kind := context(key, value); kind != "" {
 			b.WriteString(text[offset:valueStart])
 			b.WriteString(c.mask(kind))
 			offset = end
+		} else if quoted {
+			// An ordinary name can hold text such as "failed: password=...".
+			if inner := c.assignments(value); inner != value {
+				b.WriteString(text[offset:valueStart])
+				b.WriteString(inner)
+				offset = end
+			}
 		}
 	}
 	b.WriteString(text[offset:])

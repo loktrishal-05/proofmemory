@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -22,6 +23,9 @@ const (
 	optString optionKind = iota + 1
 	optBool
 )
+
+// A repository's .env must not steer Git, Node, the shell, proxies or certificates.
+var unsafeEnv = regexp.MustCompile(`(?i)^(GIT_|NODE_|SSL_CERT|LD_|DYLD_)|^(PATH|PATHEXT|COMSPEC|SYSTEMROOT|HOME|USERPROFILE|TEMP|TMP|TMPDIR|HTTPS?_PROXY|ALL_PROXY|NO_PROXY)$`)
 
 var cliOptions = map[string]optionKind{
 	"file":               optString,
@@ -314,7 +318,7 @@ func loadEnvFile(path string) error {
 	}
 	// The last assignment in the file wins, but inherited variables take priority.
 	for key, value := range values {
-		if _, exists := os.LookupEnv(key); !exists {
+		if _, exists := os.LookupEnv(key); !exists && !unsafeEnv.MatchString(key) {
 			if err := os.Setenv(key, value); err != nil {
 				return err
 			}

@@ -209,6 +209,9 @@ async function checkChanges(dir: string, changes: Change[], paths: string[]) {
 
 export function writeTests(dir: string, tests: TestFile[]) {
   for (const { path, content } of tests) {
+    if (isProtected(path)) {
+      throw new Error('Protected proof test path');
+    }
     const target = safePath(dir, path);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, content);
@@ -247,7 +250,8 @@ function checkSeeds(before: TestRun[], after: TestRun[], flaky: boolean) {
 }
 
 export function replaySeeds(receipt: Receipt, strict = false) {
-  if (strict && (checkReceipt(receipt) || !receipt.tests?.length)) {
+  // With no test files, Node would run the repository's own suite instead.
+  if (!receipt.tests?.length || (strict && checkReceipt(receipt))) {
     return [];
   }
   return strict || receipt.flaky ? (receipt.evidence?.withChange ?? []) as { seed: number }[] : [{ seed: 1 }];

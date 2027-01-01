@@ -2,6 +2,7 @@ package gate
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -161,6 +162,9 @@ func readTest(dir, path string) (TestFile, error) {
 
 func WriteTests(dir string, tests []TestFile) error {
 	for _, test := range tests {
+		if IsProtected(test.Path) {
+			return errors.New("Protected proof test path")
+		}
 		target, err := safepath.SafePath(dir, test.Path)
 		if err != nil {
 			return err

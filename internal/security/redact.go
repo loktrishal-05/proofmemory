@@ -115,10 +115,12 @@ func userHome() string {
 }
 
 func homePattern(home string) *regexp.Regexp {
-	if home == "" {
+	// A home of "/" or a bare drive would redact every path separator.
+	home = strings.TrimRight(strings.ReplaceAll(home, `\`, "/"), "/")
+	if home == "" || strings.HasSuffix(home, ":") {
 		return nil
 	}
-	parts := strings.Split(strings.ReplaceAll(home, `\`, "/"), "/")
+	parts := strings.Split(home, "/")
 	for i, part := range parts {
 		var b strings.Builder
 		for _, r := range part {

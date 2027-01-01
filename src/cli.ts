@@ -67,6 +67,9 @@ const briefCommands: Record<string, { args: number; flags: string[] }> = {
   check: { args: 2, flags: [] },
 };
 
+// A repository's .env must not steer Git, Node, the shell, proxies or certificates.
+const unsafeEnv = /^(GIT_|NODE_|SSL_CERT|LD_|DYLD_)|^(PATH|PATHEXT|COMSPEC|SYSTEMROOT|HOME|USERPROFILE|TEMP|TMP|TMPDIR|HTTPS?_PROXY|ALL_PROXY|NO_PROXY)$/i;
+
 function clearGitOverrides() {
   delete process.env.GIT_INDEX_FILE;
   delete process.env.GIT_DIR;
@@ -281,7 +284,13 @@ async function main() {
   const writingBrief = brief && id !== 'show' && id !== 'check';
   const loadEnv = !local || search || writingBrief;
   if (command !== 'hook' && loadEnv && !values.staged && !values.rules && existsSync(join(repo, '.env'))) {
+    const inherited = new Set(Object.keys(process.env));
     process.loadEnvFile(join(repo, '.env'));
+    for (const key of Object.keys(process.env)) {
+      if (!inherited.has(key) && unsafeEnv.test(key)) {
+        delete process.env[key];
+      }
+    }
     if (writingBrief || command === 'mcp') {
       clearGitOverrides();
     }
