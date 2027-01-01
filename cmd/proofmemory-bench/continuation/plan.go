@@ -159,6 +159,7 @@ func Plan(repoRoot string, fake bool) (PlanData, error) {
 // directly, so historical results need neither these inputs nor a new hash.
 func protocolFingerprint(repoRoot string) (string, error) {
 	files := []string{
+		"AGENTS.md",
 		"go.mod",
 		"benchmark/continuation/PROTOCOL.md",
 		"benchmark/continuation/isolate.sh",

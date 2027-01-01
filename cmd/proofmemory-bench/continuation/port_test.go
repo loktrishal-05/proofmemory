@@ -14,6 +14,7 @@ import (
 func TestGoPlanAndLegacyReport(t *testing.T) {
 	root := t.TempDir()
 	files := []string{
+		"AGENTS.md",
 		"go.mod",
 		"cmd/proofmemory/main.go",
 		"cmd/proofmemory-bench/agents/agents.go",
@@ -42,6 +43,11 @@ func TestGoPlanAndLegacyReport(t *testing.T) {
 	changed, err := Plan(root, false)
 	if err != nil || changed.Fingerprint == plan.Fingerprint {
 		t.Fatalf("Go source change did not affect the fingerprint: %q, %v", changed.Fingerprint, err)
+	}
+	testWrite(t, root, "AGENTS.md", "new instructions")
+	withInstructions, err := Plan(root, false)
+	if err != nil || withInstructions.Fingerprint == changed.Fingerprint {
+		t.Fatalf("AGENTS.md change did not affect the fingerprint: %q, %v", withInstructions.Fingerprint, err)
 	}
 
 	saved := t.TempDir()
