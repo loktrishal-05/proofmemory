@@ -25,12 +25,15 @@ var docsFixture = []string{
 	"src",
 }
 
-func copyFixture(t *testing.T) string {
+func copyFixture(t *testing.T, includeReference bool) string {
 	t.Helper()
 	source, err := filepath.Abs("../..")
 	check(t, err)
 	target := t.TempDir()
 	for _, entry := range docsFixture {
+		if !includeReference && (entry == "src" || entry == "docs/build.ts") {
+			continue
+		}
 		from := filepath.Join(source, filepath.FromSlash(entry))
 		to := filepath.Join(target, filepath.FromSlash(entry))
 		check(t, os.MkdirAll(filepath.Dir(to), 0755))
@@ -106,8 +109,7 @@ func runGoDocs(t *testing.T, binary, repo string) string {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, binary)
 	cmd.Dir = repo
-	// The binary lives outside any checkout, so point it at this copy.
-	cmd.Env = append(os.Environ(), "PROOFMEMORY_DOCS_ROOT="+repo)
+	cmd.Env = append(os.Environ(), "PROOFMEMORY_DOCS_ROOT=")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("proofmemory-docs: %v\n%s", err, out)
@@ -154,8 +156,8 @@ func firstDifference(got, want []byte) string {
 }
 
 func TestDocsParity(t *testing.T) {
-	nodeRepo := copyFixture(t)
-	goRepo := copyFixture(t)
+	nodeRepo := copyFixture(t, true)
+	goRepo := copyFixture(t, false)
 
 	binary := buildGoDocs(t)
 	nodeOut := runNodeDocs(t, nodeRepo)
@@ -178,6 +180,14 @@ func TestDocsParity(t *testing.T) {
 		t.Errorf("output file sets differ: Node %d files, Go %d files", len(want), len(got))
 	}
 	for name, expected := range want {
+		expected = []byte(strings.NewReplacer(
+			"node demo/brief.ts", "proofmemory-demo brief",
+			"node demo/handoff.ts", "proofmemory-demo handoff",
+			"node demo/proof-upgrade.ts", "proofmemory-demo upgrade",
+			"node benchmark/continuation/run.ts --dry-run", "proofmemory-bench continuation --dry-run",
+			"npm run demo", "proofmemory-demo gate",
+			"node docs/build.ts", "proofmemory-docs",
+		).Replace(string(expected)))
 		actual, ok := got[name]
 		if !ok {
 			t.Errorf("Go did not write %s", name)
@@ -187,7 +197,7 @@ func TestDocsParity(t *testing.T) {
 			t.Errorf("%s differs (%d bytes in Go, %d bytes in Node): %s", name, len(actual), len(expected), firstDifference(actual, expected))
 			continue
 		}
-		t.Logf("%s is byte-identical (%d bytes)", name, len(actual))
+		t.Logf("%s is byte-identical after the command substitutions (%d bytes)", name, len(actual))
 	}
 	for name := range got {
 		if _, ok := want[name]; !ok {
@@ -197,7 +207,7 @@ func TestDocsParity(t *testing.T) {
 }
 
 func TestDocsInvalidInput(t *testing.T) {
-	repo := copyFixture(t)
+	repo := copyFixture(t, true)
 	binary := buildGoDocs(t)
 	for _, tc := range []struct{ file, data string }{
 		{"evaluation/results.json", "{}"},

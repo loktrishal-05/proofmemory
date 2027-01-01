@@ -247,13 +247,13 @@ proofmemory brief close $step --goal $goal</code></pre>`},
 <p>Use <code>brief add</code> for a constraint, decision, done, next or question note. <code>brief close</code> finishes an open next step or question. <a href="` + SourceURL + `/README.md#task-brief-example-powershell">PowerShell example</a>.</p></details>
 ` + Reload + `</section>
 <section><h2>Would the brief help a fresh agent?</h2>` + Continuation + `
-<pre><code>node benchmark/continuation/run.ts --dry-run</code></pre></section>
+<pre><code>proofmemory-bench continuation --dry-run</code></pre></section>
 <section><h2>Explore saved results offline</h2>
 <p>Claude Code and Codex share decisions through Meko. At recall, ProofMemory reruns the matching shared tests at the next agent’s commit.</p>
 ` + replay + `</section>
 <section><h2>Run it locally</h2>
 <p>The demo uses Git and Node.js 22.18 or newer. Use the Go <code>proofmemory</code> binary for the CLI examples. These commands work offline in a fresh clone. <a href="` + SourceURL + `/README.md#install">Requirements</a>.</p>
-<pre><code>npm run demo
+<pre><code>proofmemory-demo gate
 proofmemory audit</code></pre>
 <p>The demo deliberately triggers a hash mismatch in a temporary repository. The separate audit checks ledger hashes, transitions, recomputable IDs and recorded outcomes.</p>
 </section>
@@ -273,14 +273,14 @@ proofmemory audit</code></pre>
 <pre><code>proofmemory review --strict --base HEAD^ --head HEAD</code></pre>` + Strict + `</section>
 <section><h2>Find related files and check worker results</h2>
 <pre><code>proofmemory map showcase/src/api/invoices.js --ref HEAD
-node demo/handoff.ts</code></pre>
+proofmemory-demo handoff</code></pre>
 ` + MapAndHandoff + `
 <p>The demo uses two scripted workers in a temporary shop. It reports the byte sizes of the assignments.</p></section>
 <section><h2>Can the test detect a missing message?</h2>
 <pre><code>proofmemory counter PM-573ada7cc5c867e5 --patch showcase/counterexamples/remove-code.patch --patch showcase/counterexamples/remove-message.patch</code></pre>
 <p>` + Gap + ` The code patch is marked <code>caught</code> and the message patch <code>survived</code> (exit 3).</p>
 ` + upgradeResult + upgradeTable + `
-<p>Run <code>node demo/proof-upgrade.ts</code> in a disposable clone. It rewrites <code>results/transfer/proof-upgrade.json</code> there. Only the temporary shop receives a new receipt.</p></section>
+<p>Run <code>proofmemory-demo upgrade</code> in a disposable clone. It rewrites <code>results/transfer/proof-upgrade.json</code> there. Only the temporary shop receives a new receipt.</p></section>
 <section><h2>Session 3. Claude uses Codex’s ID trimming rule</h2>
 <p>In a fresh session, Claude was asked for a new endpoint and told to follow AGENTS.md. The prompt left out the rules. Claude searched Meko and had the rules tested again. Today, the documents in that caller-supplied answer would be unverified guidance.</p>
 <div class="quote">` + b.escape(claudeText) + `</div></section>
@@ -296,7 +296,7 @@ node demo/handoff.ts</code></pre>
 <p>All tasks were small and synthetic. We planted the bad claims, so we cannot say how often they occur in real projects. Agents did not search Meko themselves in this benchmark. Usage figures exclude search and proof replay costs. See the results for <a href="` + GitHubURL + `/benchmark/summary.md">rounds 1 and 2</a> and <a href="` + GitHubURL + `/benchmark/round3-summary.md">round 3</a>.</p></section>
 <section><h2>Limits</h2><ul>` + limitsHTML.String() + `</ul>
 <a href="` + SourceURL + `/test/adversarial.test.ts">Attack tests</a> · <a href="` + SourceURL + `/docs/threat-model.md">Threat model</a></section>
-</main><footer>Built from saved files by <code>node docs/build.ts</code>. <a href="slides.html">Slides</a>. <a href="https://github.com/loktrishal-05/proofmemory">Source code</a>.</footer>
+</main><footer>Built from saved files by <code>proofmemory-docs</code>. <a href="slides.html">Slides</a>. <a href="https://github.com/loktrishal-05/proofmemory">Source code</a>.</footer>
 <script>
 for (const test of document.querySelectorAll('.receipt details')) test.open = false;
 for (const controls of document.querySelectorAll('.picker > fieldset')) {
@@ -361,11 +361,11 @@ for (const controls of document.querySelectorAll('.picker > fieldset')) {
 		slide{"What the test misses", `<p>` + Gap + `</p>
 <p><code>counter</code> reports <strong>caught</strong> for removing the code and <strong>survived</strong> for removing the message. Both test suites caught the missing message in case O2.</p>
 ` + upgradeResult},
-		slide{"Compare the proofs", upgradeTable + `<p>Run <code>node demo/proof-upgrade.ts</code> in a disposable clone. It rewrites the saved report there. Only the temporary shop gets the new receipt.</p>`},
+		slide{"Compare the proofs", upgradeTable + `<p>Run <code>proofmemory-demo upgrade</code> in a disposable clone. It rewrites the saved report there. Only the temporary shop gets the new receipt.</p>`},
 		slide{"Security safeguards", Security},
 		slide{"Where trust matters", `<p>` + Attacks + `</p><p>` + KeyLimit + `</p>
 <p><a href="` + SourceURL + `/test/adversarial.test.ts">Attack tests</a> · <a href="` + SourceURL + `/docs/threat-model.md">Threat model</a></p>`},
-		slide{"Try ProofMemory offline", `<p>Run <code>npm run demo</code> in a clone to see the gate, branch review and receipt audit in a temporary repository.</p><p>Audit checks hashes, receipt history, recomputable IDs and recorded outcomes.</p><p>github.com/loktrishal-05/proofmemory</p>`},
+		slide{"Try ProofMemory offline", `<p>Run <code>proofmemory-demo gate</code> in a clone to see the gate, branch review and receipt audit in a temporary repository.</p><p>Audit checks hashes, receipt history, recomputable IDs and recorded outcomes.</p><p>github.com/loktrishal-05/proofmemory</p>`},
 	)
 	var slideHTML []string
 	for _, s := range slides {

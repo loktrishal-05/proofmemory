@@ -16,7 +16,7 @@ const KeyLimit = "Sessions 3 and 4 used agent sign-in. The live API-key route re
 
 const Intro = "<p>After compaction an agent can lose track of the goal. A second agent may have to reread the conversation to find the last correction. The <strong>shared task brief</strong> records the goal, constraints, progress and open work across worktrees of one clone.</p>"
 
-const BriefExample = `<p>Run <code>node demo/brief.ts</code> for a scripted handoff in a temporary shop.</p>
+const BriefExample = `<p>Run <code>proofmemory-demo brief</code> for a scripted handoff in a temporary shop.</p>
 <p><strong>Goal</strong> &nbsp; [unproven] Verify order lookup responses.<br><strong>Constraint</strong> &nbsp; [unproven] Leave the handlers unchanged.</p>`
 
 const Notes = `<p><code>brief goal</code> sets the person’s stated goal and returns its <code>B-…</code> ID. Use <code>--replace</code> only when the person requests a new goal. Pass <code>--goal ID</code> on every add and close, or <code>goalId</code> in MCP <code>update_brief</code>. A stale goal ID stops the write (CLI exit 3). Identical retries of an active note or a close in the same goal return the existing ID.</p>

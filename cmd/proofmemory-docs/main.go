@@ -1,5 +1,5 @@
 // Builds docs/site/index.html and docs/site/slides.html from the ledger and
-// saved results. It is a port of docs/build.ts and must write identical bytes.
+// saved results.
 package main
 
 import (
@@ -55,8 +55,8 @@ func build() (err error) {
 	return nil
 }
 
-// findRoot walks up from the binary to the module directory, the equivalent
-// of the URL-based root in docs/build.ts. PROOFMEMORY_DOCS_ROOT overrides it.
+// findRoot looks for the documentation checkout from the working directory
+// or binary location. PROOFMEMORY_DOCS_ROOT overrides it.
 func findRoot() (string, error) {
 	if root := os.Getenv("PROOFMEMORY_DOCS_ROOT"); root != "" {
 		return filepath.Abs(root)
@@ -77,7 +77,9 @@ func findRoot() (string, error) {
 	for _, start := range starts {
 		dir := start
 		for {
-			if _, err := os.Stat(filepath.Join(dir, "docs", "build.ts")); err == nil {
+			docs, docsErr := os.Stat(filepath.Join(dir, "docs"))
+			saved, savedErr := os.Stat(filepath.Join(dir, "results", "benchmark"))
+			if docsErr == nil && docs.IsDir() && savedErr == nil && saved.IsDir() {
 				return dir, nil
 			}
 			parent := filepath.Dir(dir)
@@ -87,8 +89,7 @@ func findRoot() (string, error) {
 			dir = parent
 		}
 	}
-	fail("File URL path must not be a directory")
-	return "", nil
+	return "", fmt.Errorf("cannot find the documentation root with docs and results/benchmark")
 }
 
 type builder struct {
