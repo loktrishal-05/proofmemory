@@ -42,6 +42,8 @@ const usage = `Usage: proofmemory <command>
   list                            List receipts and their status
   show ID                         Print one receipt with its evidence and test
   export --out FILE               Write a redacted JSON bundle of receipts and their status
+  dashboard --out FILE.html [--repo PATH...]
+                                  Write an offline ledger and usage dashboard
   brief goal TEXT [--path P]... [--replace]
                                   Set the shared task goal and optional file scope
   brief add constraint|decision|done|next|question TEXT [--agent NAME] [--goal ID]
@@ -482,6 +484,7 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		"list":       {},
 		"show":       {},
 		"export":     {"out"},
+		"dashboard":  {"out", "repo"},
 		"brief":      briefFlags,
 		"resume":     {"since", "max-bytes"},
 		"stats":      {},
@@ -553,7 +556,7 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 			}
 			return 0, &gate.InvalidInput{Message: fmt.Sprintf("Unexpected --%s for %s", tok.name, command)}
 		}
-		repeatable := tok.name == "patch" || tok.name == "path" || tok.name == "resolve" || (tok.name == "head" && command == "handoff")
+		repeatable := tok.name == "patch" || tok.name == "path" || tok.name == "resolve" || tok.name == "repo" || (tok.name == "head" && command == "handoff")
 		if seen[tok.name] && !repeatable {
 			return 0, &gate.InvalidInput{Message: "Duplicate --" + tok.name}
 		}
@@ -571,7 +574,7 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		printJSON(stdout, jsjson.New("mcpServers", jsjson.New("proofmemory", proofmemory)))
 		return 0, nil
 	}
-	local := slices.Contains([]string{"counter", "map", "handoff", "brief", "resume", "stats"}, command)
+	local := slices.Contains([]string{"counter", "map", "handoff", "brief", "resume", "stats", "dashboard"}, command)
 	if local || command == "mcp" {
 		clearGitOverrides()
 	}
@@ -582,7 +585,12 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 			return 0, err
 		}
 	}
-	repo, err = run.RepoRoot(cwd)
+	repoDir := cwd
+	if command == "dashboard" && len(values.repos) > 0 {
+		repoDir = fromDir(cwd, values.repos[0])
+		values.repos = values.repos[1:]
+	}
+	repo, err = run.RepoRoot(repoDir)
 	if err != nil {
 		if notGitRepoRE.MatchString(err.Error()) {
 			if command == "brief" && id == "show" {
@@ -768,6 +776,23 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 			return 0, err
 		}
 		return 0, exportReceipts(repo, fromDir(cwd, path))
+
+	case "dashboard":
+		path, err := required(values.out, "--out")
+		if err != nil {
+			return 0, err
+		}
+		repos := []string{repo}
+		for _, dir := range values.repos {
+			root, err := run.RepoRoot(fromDir(cwd, dir))
+			if err != nil {
+				return 0, err
+			}
+			if !slices.Contains(repos, root) {
+				repos = append(repos, root)
+			}
+		}
+		return 0, writeDashboard(repos, fromDir(cwd, path))
 
 	case "map":
 		file, err := required(id, "FILE")
