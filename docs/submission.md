@@ -89,6 +89,10 @@ The [protocol](https://github.com/loktrishal-05/proofmemory/blob/main/benchmark/
 
 Of 120 recorded runs, 108 finished. In the other 12, Codex wrote no target file, six times with ordinary Meko and six with gate only. The second row counts each as a failure to follow the rule. The runner did not save what Codex said, so the reasons are unknown.
 
+### Retrieval measurement (1 January 2027)
+
+On a synthetic test set written by AI models, requiring more than one plain word before local discovery adds a rule cut wrong rules from 5 to 1 on held-out queries and from 17 to 13 on harder ones, where right rules found fell from 25 to 24 of 25. No model was run. See [the measurement](../results/retrieval/2027-01-01.md).
+
 ## Limits
 
 Documents in `mekoAnswer` can only appear in `unverifiedGuidance`. Fabricated TAP output with matching exit codes can earn a verified receipt without an assertion. The runner supports `node:test` and leaves network access open. Go tests under `test/parity` and `internal/` cover the attack cases, including this known limit. See the [threat model](https://github.com/loktrishal-05/proofmemory/blob/main/docs/threat-model.md).
