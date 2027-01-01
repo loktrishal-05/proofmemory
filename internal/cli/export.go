@@ -13,6 +13,10 @@ import (
 )
 
 func exportReceipts(repo, path string) error {
+	secrets, err := repoEnvSecrets(repo)
+	if err != nil {
+		return err
+	}
 	states, err := store.ReceiptsOrdered(repo)
 	if err != nil {
 		return err
@@ -21,7 +25,7 @@ func exportReceipts(repo, path string) error {
 	for i, state := range states {
 		receipts[i] = formatReceiptState(state)
 	}
-	data, err := ledger.RedactedJSON(jsjson.New("receipts", receipts), 2, nil)
+	data, err := ledger.RedactedJSON(jsjson.New("receipts", receipts), 2, secrets)
 	if err != nil {
 		return err
 	}

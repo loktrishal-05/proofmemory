@@ -20,7 +20,7 @@ new file mode 100644
 +
 +test('order guards use braces', () => {
 +  const source = readFileSync(new URL('../src/api/orders.js', import.meta.url), 'utf8');
-+  const guards = source.split(/\r?\n/).filter(line => line.trimStart().startsWith('if ('));
++  const guards = source.split(/\r?\n/).filter(line => /^\s*if\s*\(/.test(line));
 +  assert.ok(guards.length > 0);
 +  for (const guard of guards) assert.match(guard, /\) \{$/);
 +});

@@ -61,6 +61,14 @@ func dependencyNames(dir, blob string) map[string]bool {
 			continue
 		}
 		for _, name := range deps.Keys(false) {
+			spec := deps.String(name)
+			if len(spec) > 4 && strings.EqualFold(spec[:4], "npm:") {
+				name = spec[4:]
+				// Skip a possible leading @ in a scoped package name.
+				if version := strings.IndexByte(name[1:], '@'); version >= 0 {
+					name = name[:version+1]
+				}
+			}
 			names[name] = true
 		}
 	}

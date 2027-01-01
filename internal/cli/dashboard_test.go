@@ -16,9 +16,16 @@ import (
 func TestDashboardReportsRepositories(t *testing.T) {
 	first := newReportRepo(t)
 	second := newReportRepo(t)
+	const firstSecret = "synthetic-first-dashboard-credential"
+	const secondSecret = "synthetic-second-dashboard-credential"
+	for repo, secret := range map[string]string{first: firstSecret, second: secondSecret} {
+		if err := os.WriteFile(filepath.Join(repo, ".env"), []byte("FIXTURE_DASHBOARD_TOKEN="+secret), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for repo, entry := range map[string]*jsjson.Object{
-		first:  jsjson.New("type", "receipt", "id", "PM-first", "verdict", "rejected", "claim", "<script>alert(1)</script>"),
-		second: jsjson.New("type", "receipt", "id", "PM-second", "verdict", "inconclusive", "claim", "Second & final"),
+		first:  jsjson.New("type", "receipt", "id", "PM-first", "verdict", "rejected", "claim", "<script>alert(1)</script> "+firstSecret),
+		second: jsjson.New("type", "receipt", "id", "PM-second", "verdict", "inconclusive", "claim", "Second & final "+secondSecret+" "+firstSecret),
 	} {
 		if _, err := store.Record(repo, entry, nil); err != nil {
 			t.Fatal(err)
@@ -41,12 +48,12 @@ func TestDashboardReportsRepositories(t *testing.T) {
 	}
 	page := string(data)
 	sections := strings.Split(page, "<section>")
-	if len(sections) != 3 || strings.Contains(page, "<script") {
+	if len(sections) != 3 || strings.Contains(page, "<script") || strings.Contains(page, firstSecret) || strings.Contains(page, secondSecret) {
 		t.Fatalf("unexpected dashboard: %s", page)
 	}
 	for i, want := range [][]string{
-		{"<li>rejected (1)</li>", "PM-first", "&lt;script&gt;alert(1)&lt;/script&gt;", "<caption>Usage stats</caption>", "<td>fixture</td><td>1</td><td>7</td><td>13</td>"},
-		{"<li>inconclusive (1)</li>", "PM-second", "Second &amp; final"},
+		{"<li>rejected (1)</li>", "PM-first", "&lt;script&gt;alert(1)&lt;/script&gt; [REDACTED]", "<caption>Usage stats</caption>", "<td>fixture</td><td>1</td><td>7</td><td>13</td>"},
+		{"<li>inconclusive (1)</li>", "PM-second", "Second &amp; final [REDACTED] [REDACTED]"},
 	} {
 		for _, fragment := range want {
 			if !strings.Contains(sections[i+1], fragment) {

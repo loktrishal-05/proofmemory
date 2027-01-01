@@ -63,3 +63,23 @@ test('requires React', () => {
 		}
 	}
 }
+
+func TestDependencyWarningsResolveAliases(t *testing.T) {
+	dir, git := submissionRepo(t)
+	writeManifest := func(content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+		git("add", "package.json")
+	}
+	writeManifest(`{"dependencies":{"existing":"npm:jestt@1","client":"npm:react@1"}}`)
+	git("commit", "-qm", "base")
+	writeManifest(`{"dependencies":{"client":"npm:recat@1","reactt":"npm:react@1","server":"NPM:exprexs","scoped":"npm:@fixture/lodassh@1"},"devDependencies":{"renamed":"npm:jestt@2"}}`)
+	warnings := dependencyWarnings(dir, []Change{{Path: "package.json", Status: "M"}})
+	want := "Warning: package.json adds dependency \"exprexs\" one edit from \"express\"\n" +
+		"Warning: package.json adds dependency \"recat\" one edit from \"react\""
+	if warnings != want {
+		t.Fatalf("warnings = %q, want %q", warnings, want)
+	}
+}

@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/loktrishal-05/proofmemory/internal/safepath"
 	"github.com/loktrishal-05/proofmemory/internal/store"
@@ -20,6 +22,26 @@ func generateKeys(repo, key, pub string) error {
 	if err := safepath.Check(key); err != nil {
 		return err
 	}
+	if err := safepath.Check(pub); err != nil {
+		return err
+	}
+	if err := checkPrivateKeyLocation(repo, key); err != nil {
+		return err
+	}
+	public, private, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		return err
+	}
+	if err := writeNewKey(key, private); err != nil {
+		return err
+	}
+	if err := writeNewKey(pub, public); err != nil {
+		return errors.Join(err, os.Remove(key))
+	}
+	return nil
+}
+
+func checkPrivateKeyLocation(repo, key string) error {
 	root, err := os.Stat(repo)
 	if err != nil {
 		return err
@@ -36,16 +58,6 @@ func generateKeys(repo, key, pub string) error {
 		if filepath.Dir(dir) == dir {
 			break
 		}
-	}
-	public, private, err := ed25519.GenerateKey(nil)
-	if err != nil {
-		return err
-	}
-	if err := writeNewKey(key, private); err != nil {
-		return err
-	}
-	if err := writeNewKey(pub, public); err != nil {
-		return errors.Join(err, os.Remove(key))
 	}
 	return nil
 }
@@ -67,7 +79,12 @@ func signaturePath(repo string) string {
 }
 
 func readSignatures(path string) (map[string][]byte, error) {
-	data, err := os.ReadFile(path)
+	f, err := safepath.Open(path, os.O_RDONLY)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(f)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +96,28 @@ func readSignatures(path string) (map[string][]byte, error) {
 }
 
 func signReceipt(repo, id, key string) error {
-	private, err := os.ReadFile(key)
+	key, err := filepath.Abs(key)
+	if err != nil {
+		return err
+	}
+	if err := checkPrivateKeyLocation(repo, key); err != nil {
+		return err
+	}
+	f, err := safepath.Open(key, os.O_RDONLY)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if runtime.GOOS != "windows" {
+		info, err := f.Stat()
+		if err != nil {
+			return err
+		}
+		if info.Mode().Perm()&0077 != 0 {
+			return errors.New("private key must be accessible only by its owner")
+		}
+	}
+	private, err := io.ReadAll(f)
 	if err != nil {
 		return err
 	}
@@ -124,18 +162,19 @@ func signReceipt(repo, id, key string) error {
 }
 
 func verifySignatures(repo string, found store.History, pub string) error {
-	public, err := os.ReadFile(pub)
+	f, err := safepath.Open(pub, os.O_RDONLY)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	public, err := io.ReadAll(f)
 	if err != nil {
 		return err
 	}
 	if len(public) != ed25519.PublicKeySize {
 		return errors.New("invalid Ed25519 public key")
 	}
-	path := signaturePath(repo)
-	if err := safepath.Check(path); err != nil {
-		return err
-	}
-	signatures, err := readSignatures(path)
+	signatures, err := readSignatures(signaturePath(repo))
 	if err != nil {
 		return err
 	}

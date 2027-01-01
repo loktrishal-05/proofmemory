@@ -578,7 +578,7 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		printJSON(stdout, jsjson.New("mcpServers", jsjson.New("proofmemory", proofmemory)))
 		return 0, nil
 	}
-	local := slices.Contains([]string{"counter", "map", "handoff", "brief", "resume", "stats", "dashboard", "keygen", "sign"}, command) || values.signatures
+	local := slices.Contains([]string{"counter", "map", "handoff", "brief", "resume", "stats", "export", "dashboard", "keygen", "sign"}, command) || values.signatures
 	if local || command == "mcp" {
 		clearGitOverrides()
 	}
@@ -610,13 +610,11 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 	loadEnv := !local || search || writingBrief
 	envFile := filepath.Join(repo, ".env")
 	loadRepoEnv := func() error {
-		if info, statErr := os.Stat(envFile); statErr == nil && !info.IsDir() {
-			if err := loadEnvFile(envFile); err != nil {
-				return err
-			}
-			if writingBrief || command == "mcp" {
-				clearGitOverrides()
-			}
+		if err := loadEnvFile(envFile); err != nil {
+			return err
+		}
+		if writingBrief || command == "mcp" {
+			clearGitOverrides()
 		}
 		return nil
 	}

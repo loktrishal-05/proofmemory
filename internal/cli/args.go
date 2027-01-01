@@ -1,13 +1,17 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
+	"github.com/loktrishal-05/proofmemory/internal/safepath"
 	"github.com/loktrishal-05/proofmemory/internal/security"
 )
 
@@ -254,12 +258,26 @@ func parseArgs(args []string) (parsedArgs, error) {
 	return parsed, nil
 }
 
-// loadEnvFile approximates Node.js process.loadEnvFile (util.parseEnv) without
-// overriding variables that are already present in the environment.
-func loadEnvFile(path string) error {
-	raw, err := os.ReadFile(path)
+// readEnvFile approximates Node.js util.parseEnv for an optional .env file.
+func readEnvFile(path string) (map[string]string, error) {
+	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) || (err == nil && info.IsDir()) {
+		return nil, nil
+	}
 	if err != nil {
-		return err
+		return nil, err
+	}
+	f, err := safepath.Open(path, os.O_RDONLY)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	raw, err := io.ReadAll(f)
+	if err != nil {
+		return nil, err
 	}
 	content := strings.TrimPrefix(jsjson.DecodeBytes(raw), "\ufeff")
 	// Node strips physical carriage returns, including inside multiline values.
@@ -353,6 +371,14 @@ func loadEnvFile(path string) error {
 		}
 		values[key] = value
 	}
+	return values, nil
+}
+
+func loadEnvFile(path string) error {
+	values, err := readEnvFile(path)
+	if err != nil {
+		return err
+	}
 	// The last assignment in the file wins, but inherited variables take priority.
 	for key, value := range values {
 		if _, exists := os.LookupEnv(key); !exists && allowedEnv(key, value) {
@@ -362,4 +388,16 @@ func loadEnvFile(path string) error {
 		}
 	}
 	return nil
+}
+
+func repoEnvSecrets(repo string) ([]string, error) {
+	values, err := readEnvFile(filepath.Join(repo, ".env"))
+	if err != nil {
+		return nil, err
+	}
+	env := make([]string, 0, len(values))
+	for key, value := range values {
+		env = append(env, key+"="+value)
+	}
+	return security.EnvironmentSecrets(env), nil
 }
