@@ -34,6 +34,8 @@ Replay the complete session 1 answer. The caller supplies the JSON and any docum
 Get-Content -Raw results/transfer/meko-answer-1.json | proofmemory recall --meko-answer - --brief --explain --path showcase/src/api/invoices.js --max-bytes 1200 --max-response-bytes 4096
 ```
 
+The saved answer predates `document_id` on document excerpts. Expect `ignoredWithoutReceipt: 2` and an empty `unverifiedGuidance` array.
+
 Try each invoice patch independently. Keep `caught`, `survived` and exit 3 visible.
 
 ```powershell
