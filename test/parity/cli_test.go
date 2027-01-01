@@ -16,7 +16,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -116,6 +115,8 @@ type cliCompareOpts struct {
 	stdin               string
 	cwdRel              string
 	normalizeElapsed    bool
+	normalizeStagedHead bool
+	importerPath        string
 	chainLedger         bool
 	chainBrief          bool
 	skipLedger          bool
@@ -938,11 +939,11 @@ func cliSnapshotTree(t *testing.T, repo string, skipLedger, skipBrief, ignoreHoo
 	return files
 }
 
-func cliCompareRecords(t *testing.T, label, kind, repo string, records []map[string]any, exists bool, substitutions map[string]string) {
+func cliCompareRecords(t *testing.T, label, kind string, records []map[string]any, exists bool, normalize func(string) string) {
 	t.Helper()
 	lines := make([]any, 0, len(records))
 	for _, rec := range records {
-		line := cliReplaceMap(cliNormalizeText(cliCanonicalJSON(t, rec), repo), substitutions)
+		line := normalize(cliCanonicalJSON(t, rec))
 		lines = append(lines, parse(t, line))
 	}
 	got := jsjson.New("exists", exists, "records", lines)
@@ -986,26 +987,29 @@ func cliParityDir(t *testing.T, cfg cliEnvConfig, repo string, isGit bool, label
 	}
 	res := cliRun(t, cfg, cwd, args, opts.stdin, opts.env, opts.unsetEnv)
 	substitutions := map[string]string{}
+	norm := func(s string) string {
+		out := cliReplaceMap(cliNormalizeText(s, repo), substitutions)
+		if opts.importerPath != "" {
+			out = normalizeCLIImporter(out, opts.importerPath)
+		}
+		if opts.normalizeElapsed {
+			out = cliNormalizeElapsed(out)
+		}
+		if opts.normalizeStagedHead {
+			out = stagedHead.ReplaceAllString(out, `"head": "<STAGED>"`)
+		}
+		return out
+	}
 	if isGit && opts.chainLedger {
 		records, hashes, exists := cliVerifyLedger(t, label, cliLedgerPath(repo))
 		maps.Copy(substitutions, hashes)
-		cliCompareRecords(t, label, "ledger", repo, records, exists, substitutions)
+		cliCompareRecords(t, label, "ledger", records, exists, norm)
 	}
 	if isGit && opts.chainBrief {
 		records, ids, hashes, exists := cliVerifyBrief(t, label, cliBriefPath(repo))
 		maps.Copy(substitutions, ids)
 		maps.Copy(substitutions, hashes)
-		cliCompareRecords(t, label, "brief", repo, records, exists, substitutions)
-	}
-	norm := func(s string) string {
-		out := cliReplaceMap(cliNormalizeText(s, repo), substitutions)
-		if opts.normalizeElapsed {
-			out = cliNormalizeElapsed(out)
-			if slices.Contains(args, "--staged") {
-				out = stagedHead.ReplaceAllString(out, `"head": "<STAGED>"`)
-			}
-		}
-		return out
+		cliCompareRecords(t, label, "brief", records, exists, norm)
 	}
 	got := jsjson.New("exit", res.code, "files", cliChanges(t, before, files()))
 	if !opts.skipStdout {
@@ -1509,7 +1513,7 @@ test('rate', () => assert.equal(rate, 1));
 `),
 		}
 		file := cliWriteDecision(t, p, "inc.json", files, nil, false)
-		opts := cliCompareOpts{chainLedger: true, checkWorktrees: true}
+		opts := cliCompareOpts{chainLedger: true, checkWorktrees: true, importerPath: "test/tax.test.js"}
 		first := cliParity(t, p, "inconclusive-first", []string{"submit", "--file", file}, opts)
 		if first.code != 5 {
 			t.Fatalf("expected exit 5, got %d: %s", first.code, first.stdout)
@@ -2234,6 +2238,7 @@ func TestCLIReviewAndHook(t *testing.T) {
 			"verdict": "verified",
 			"tests":   []map[string]any{{"path": "test/config.test.js", "content": "import './missing.js';"}},
 		})
+		opts.importerPath = "test/config.test.js"
 		inc := cliParity(t, p2, "review-base-error-inconclusive", []string{"review", "--staged"}, opts)
 		if inc.code != 5 {
 			t.Errorf("base error review expected exit 5, got %d", inc.code)
@@ -2267,7 +2272,7 @@ func TestCLIReviewAndHook(t *testing.T) {
 		cliWriteFiles(t, p.repo, cliNewRefunds())
 		cliGit(t, p.cfg, p.repo, "add", "src/api/refunds.js")
 		cliWriteFiles(t, p.repo, cliOldRefunds())
-		opts := cliCompareOpts{normalizeElapsed: true, checkWorktrees: true, checkIndexUnchanged: true}
+		opts := cliCompareOpts{normalizeElapsed: true, normalizeStagedHead: true, checkWorktrees: true, checkIndexUnchanged: true}
 		allow := cliParity(t, p, "review-staged-allow", []string{"review", "--staged"}, opts)
 		if allow.code != 0 {
 			t.Errorf("staged allow expected exit 0, got %d", allow.code)
@@ -2762,7 +2767,9 @@ func TestCLIMCP(t *testing.T) {
 		}
 		replies = cliMCPExchange(t, p, "mcp-recall-submit", recallReqs, nil)
 		records, hashes, exists := cliVerifyLedger(t, "mcp-submit", cliLedgerPath(p.repo))
-		cliCompareRecords(t, "mcp-submit", "ledger", p.repo, records, exists, hashes)
+		cliCompareRecords(t, "mcp-submit", "ledger", records, exists, func(s string) string {
+			return cliReplaceMap(cliNormalizeText(s, p.repo), hashes)
+		})
 		for i, reply := range replies {
 			cliAssertMCPReply(t, fmt.Sprintf("recall-reply-%d", i), reply, p.repo, hashes)
 		}
@@ -2814,7 +2821,10 @@ func TestCLIMCP(t *testing.T) {
 		replies := cliMCPExchange(t, p, "mcp-brief-ops", reqs, map[string]string{"GIT_COMMON_DIR": filepath.Join(p.root, "evil")})
 		records, ids, hashes, exists := cliVerifyBrief(t, "mcp-brief", cliBriefPath(p.repo))
 		maps.Copy(ids, hashes)
-		cliCompareRecords(t, "mcp-brief", "brief", p.repo, records, exists, ids)
+		normalize := func(s string) string {
+			return cliReplaceMap(cliNormalizeText(s, p.repo), ids)
+		}
+		cliCompareRecords(t, "mcp-brief", "brief", records, exists, normalize)
 		for i, reply := range replies {
 			cliAssertMCPReply(t, fmt.Sprintf("brief-reply-%d", i), reply, p.repo, ids)
 		}
@@ -2831,7 +2841,7 @@ func TestCLIMCP(t *testing.T) {
 		}
 		records, ids, hashes, exists = cliVerifyBrief(t, "mcp-close", cliBriefPath(p.repo))
 		maps.Copy(ids, hashes)
-		cliCompareRecords(t, "mcp-brief-close", "brief", p.repo, records, exists, ids)
+		cliCompareRecords(t, "mcp-brief-close", "brief", records, exists, normalize)
 		cliAssertMCPReply(t, "brief-close-reply", reply, p.repo, ids)
 	})
 }

@@ -255,7 +255,7 @@
   "recall__recallDecisions__and_recallFrom/slice-recall/08": {
     "result": {
       "ref": "HEAD",
-      "commit": "2527747e28ad201bacebe2b93b28f4c7a75e6064",
+      "commit": "124e60686ac72a5f354a07451511ce6e69488752",
       "source": "caller",
       "rules": [
         {
@@ -292,7 +292,7 @@
     "result": {
       "answer": {
         "ref": "HEAD",
-        "commit": "2527747e28ad201bacebe2b93b28f4c7a75e6064",
+        "commit": "124e60686ac72a5f354a07451511ce6e69488752",
         "source": "meko",
         "rules": [
           {
@@ -549,7 +549,7 @@
   "review_normal__strict__and_revoke/slice-review": {
     "result": {
       "base": "0aa661c3b80a02343dc85b3430fec176c781adf2",
-      "head": "2527747e28ad201bacebe2b93b28f4c7a75e6064",
+      "head": "124e60686ac72a5f354a07451511ce6e69488752",
       "elapsedMs": 0,
       "checked": 0,
       "findings": [],
@@ -584,8 +584,8 @@
   },
   "review_normal__strict__and_revoke/slice-review/02": {
     "result": {
-      "base": "2527747e28ad201bacebe2b93b28f4c7a75e6064",
-      "head": "4e4dd13c3885d51770072666434d14f2cb7b4170",
+      "base": "124e60686ac72a5f354a07451511ce6e69488752",
+      "head": "b2597c4ac3a1ce8123739e2397872285502aafff",
       "elapsedMs": 0,
       "checked": 2,
       "findings": [
@@ -623,8 +623,8 @@
   },
   "review_normal__strict__and_revoke/slice-review/03": {
     "result": {
-      "base": "2527747e28ad201bacebe2b93b28f4c7a75e6064",
-      "head": "4e4dd13c3885d51770072666434d14f2cb7b4170",
+      "base": "124e60686ac72a5f354a07451511ce6e69488752",
+      "head": "b2597c4ac3a1ce8123739e2397872285502aafff",
       "elapsedMs": 0,
       "checked": 2,
       "totals": {

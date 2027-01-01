@@ -88,13 +88,14 @@ var (
 	stagedHead                = regexp.MustCompile(`"head": "[0-9a-f]{40}"`)
 	recordedNodeVersionInText = regexp.MustCompile(`\bv\d+\.\d+\.\d+\b`)
 	recordedOS                = regexp.MustCompile(`\b(?:win32|linux|darwin)\b`)
-	truncatedWorktree         = regexp.MustCompile(`(?i)(?:~|[a-z]:|/)[^"'<>\r\n]*?[/\\]+proofmemory-(?:<TMP>|[a-z0-9_-]+)(?:\\+)?(?:$|["\\])`)
+	truncatedWorktree         = regexp.MustCompile(`(?i)(?:~|[a-z]:|/)[^"'<>\r\n]*?[/\\]+proofmemory-(?:<TMP>|[a-z0-9_-]+)(?:[/\\]+(?:t|tr|tre)?)?($|")`)
 	recordedHash              = regexp.MustCompile(`^[a-f0-9]{64}$`)
 	recordedNodeVersion       = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+(?:[-+].*)?$`)
 	recordedBriefID           = regexp.MustCompile(`B-[0-9a-f]{16}`)
 	recordedGoTemp            = regexp.MustCompile(`(?i)(?:[a-z]:|/)[^"'<>\r\n]*?[/\\]+Test[^/\\:"'<>\r\n]*[0-9]+[/\\]+[0-9]{3}[/\\]*`)
-	recordedWorktree          = regexp.MustCompile(`(?i)(?:file:/+|~|[a-z]:|/)[^"'<>\r\n]*?[/\\]+proofmemory-(?:<TMP>|[a-z0-9_-]+)[/\\]+tree(?:[/\\]+[a-z0-9_./\\-]+)?`)
+	recordedWorktree          = regexp.MustCompile(`(?i)(?:file:/+|~|[a-z]:|/)[^"'<>\r\n]*?[/\\]+proofmemory-(?:<TMP>|[a-z0-9_-]+)[/\\]+tree(?:[/\\]+[a-z0-9_.-]+)*`)
 	recordedRelativeRepo      = regexp.MustCompile(`relative-brief-[0-9]+`)
+	recordedCLIImporter       = regexp.MustCompile(` imported from <WORKTREE>(/[a-zA-Z0-9_./-]*)?(\\")?(")`)
 )
 
 // Reference replies include environment metadata, generated ledger hashes and
@@ -218,5 +219,43 @@ func normalizeWorktree(v string) string {
 		}
 		return path
 	})
-	return truncatedWorktree.ReplaceAllString(v, "<WORKTREE>")
+	return truncatedWorktree.ReplaceAllString(v, "<WORKTREE>${1}")
+}
+
+// TAP caps the diagnostic before the temporary path is normalized. Retain the
+// recorded prefix only when the remaining path agrees with the fixture.
+func normalizeCLIImporter(text, path string) string {
+	return recordedCLIImporter.ReplaceAllStringFunc(text, func(importer string) string {
+		parts := recordedCLIImporter.FindStringSubmatch(importer)
+		fullPath := "/" + path
+		if !strings.HasPrefix(fullPath, parts[1]) || parts[2] != "" && parts[1] != fullPath {
+			return importer
+		}
+		return " imported from <WORKTREE>" + parts[3]
+	})
+}
+
+func TestCLIImportDiagnosticNormalization(t *testing.T) {
+	const missing = `Cannot find module '<WORKTREE>/src/api/tax.js' imported from <WORKTREE>`
+	cases := []struct {
+		name     string
+		importer string
+		want     string
+	}{
+		{"Linux", `/tmp/proofmemory-abcdef/tree/test/tax.test.js\"`, missing},
+		{"Windows", `C:\\Temp\\proofmemory-abcdef\\tree\\test\\tax.test.js\"`, missing},
+		{"truncated importer", `/tmp/proofmemory-abcdef/tree/test/ta`, missing},
+		{"truncated worktree", `/tmp/proofmemory-abcdef/tr`, missing},
+		{"wrong file", `/tmp/proofmemory-abcdef/tree/test/other.test.js\"`, missing + `/test/other.test.js"`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			text := `{"detail":"Cannot find module '/tmp/proofmemory-abcdef/tree/src/api/tax.js' imported from ` + c.importer + `"}`
+			normalized := normalizeCLIImporter(normalizeWorktree(text), "test/tax.test.js")
+			got := parse(t, normalized).(*jsjson.Object).String("detail")
+			if got != c.want {
+				t.Errorf("normalized detail = %q, want %q", got, c.want)
+			}
+		})
+	}
 }

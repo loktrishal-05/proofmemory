@@ -791,14 +791,11 @@ func TestMemoryShareRecallReviewParity(t *testing.T) {
 		tsEarly := s3MustResult(t, nextRecordedObject(t, "slice-recall"))
 		compareJSON(t, early, tsEarly)
 
-		// Commit fix on both repos so the rule holds.
-		{
-			r := repo
-			for p, c := range fixedFiles {
-				writeFixture(t, r, p, c)
-			}
-			commitFixture(t, r)
+		// Keep the timestamped ledger out of the fixture commit.
+		for path, content := range fixedFiles {
+			writeFixture(t, repo, path, content)
 		}
+		commitFixture(t, repo, "src/value.mjs", proofPath)
 		later, err := memory.Recall(repo, searchAnswer, "HEAD", memory.RecallOpts{Brief: true, MaxResponseBytes: s3IntPtr(1200)})
 		check(t, err)
 		tsLater := s3MustResult(t, nextRecordedObject(t, "slice-recall"))
@@ -826,7 +823,7 @@ func TestMemoryShareRecallReviewParity(t *testing.T) {
 		gitFixture(t, repo, "worktree", "add", "-b", "broken", "--quiet", broken, head)
 		t.Cleanup(func() { gitFixture(t, repo, "worktree", "remove", "--force", broken) })
 		writeFixture(t, broken, "src/value.mjs", "export const value = 1;\n")
-		brokenSHA := commitFixture(t, broken)
+		brokenSHA := commitFixture(t, broken, "src/value.mjs")
 
 		badRep, err := memory.Review(repo, head, brokenSHA, false)
 		check(t, err)

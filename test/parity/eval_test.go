@@ -2,6 +2,7 @@ package parity
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -47,6 +48,7 @@ type evalOutcome struct {
 func evalFixture(t *testing.T, root string) string {
 	t.Helper()
 	scratch := t.TempDir()
+	check(t, os.Mkdir(filepath.Join(scratch, "evaluation"), 0755))
 	for _, path := range []string{"package.json", "showcase", ".proofmemory/ledger.jsonl"} {
 		if err := evalCopyAll(filepath.Join(root, path), filepath.Join(scratch, path)); err != nil {
 			t.Fatal(err)
@@ -109,14 +111,63 @@ func evalCopyAll(from, to string) error {
 
 var evalTiming = regexp.MustCompile(`(?m)^(      "ms": )[0-9]+,$`)
 var evalCell = regexp.MustCompile(`^(blocked-inconclusive|blocked-by-assertion|pass) \([0-9]+\)$`)
+var evalDetailLine = regexp.MustCompile(`(?m)^      "detail": ".*"$`)
+var evalPathSeparators = strings.NewReplacer(`\\`, "/", `\`, "/")
+var evalWorktreeSuffix = regexp.MustCompile(`^[a-zA-Z0-9]{0,6}$`)
 
-// withoutTimings blanks the measured milliseconds, the only part of the report
-// that legitimately differs between two runs.
-func withoutTimings(name string, data []byte) string {
-	if strings.HasSuffix(name, ".json") {
-		return evalTiming.ReplaceAllString(strings.ReplaceAll(string(data), "\r\n", "\n"), `${1}0,`)
+func normalizeEvalImportDiagnostic(line, tempDir string) string {
+	const field = `      "detail": `
+	const missing = `"Cannot find module 'showcase/src/api/missing.js' imported from `
+	const importerPath = "showcase/src/api/customers.js"
+	var detail string
+	if err := json.Unmarshal([]byte(strings.TrimPrefix(line, field)), &detail); err != nil {
+		return line
 	}
-	lines := strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
+	importer, ok := strings.CutPrefix(evalPathSeparators.Replace(detail), missing)
+	if !ok || importer == "" {
+		return line
+	}
+	if path, complete := strings.CutSuffix(importer, `"`); complete {
+		if path != importerPath {
+			return line
+		}
+	} else if !strings.HasPrefix(importerPath, importer) && !truncatedEvalWorktree(importer, tempDir, importerPath) {
+		return line
+	}
+	return fmt.Sprintf("%s%q", field, missing+importerPath+`"`)
+}
+
+func truncatedEvalWorktree(importer, tempDir, importerPath string) bool {
+	prefix := filepath.ToSlash(filepath.Join(tempDir, "proofmemory-"))
+	if filepath.IsAbs(filepath.FromSlash(importer)) && strings.HasPrefix(prefix, importer) {
+		return true
+	}
+	suffix, ok := strings.CutPrefix(importer, prefix)
+	if !ok {
+		return false
+	}
+	random, path, hasPath := strings.Cut(suffix, "/")
+	if !evalWorktreeSuffix.MatchString(random) {
+		return false
+	}
+	return !hasPath || len(random) == 6 && strings.HasPrefix("tree/"+importerPath, path)
+}
+
+// normalizeEvalReport ignores measured milliseconds and uses slashes for
+// fixture paths in JSON diagnostics.
+func normalizeEvalReport(name string, data []byte) string {
+	report := strings.ReplaceAll(string(data), "\r\n", "\n")
+	if strings.HasSuffix(name, ".json") {
+		report = evalTiming.ReplaceAllString(report, `${1}0,`)
+		tempDir := os.TempDir()
+		if real, err := filepath.EvalSymlinks(tempDir); err == nil {
+			tempDir = real
+		}
+		return evalDetailLine.ReplaceAllStringFunc(report, func(line string) string {
+			return normalizeEvalImportDiagnostic(line, tempDir)
+		})
+	}
+	lines := strings.Split(report, "\n")
 	for i, line := range lines {
 		if cells := strings.Split(line, " | "); len(cells) == 6 && strings.HasPrefix(line, "| ") {
 			for col := 1; col <= 3; col++ {
@@ -132,11 +183,11 @@ func TestEvalTimingNormalizationPreservesReportText(t *testing.T) {
 	const row = "| O1 | pass (1) | pass (2) | pass (3) | - | Observed pass (10) |\n"
 	const duration = "| O1 | pass (4) | pass (5) | pass (6) | - | Observed pass (10) |\n"
 	const text = "| O1 | pass (4) | pass (5) | pass (6) | - | Observed pass (11) |\n"
-	first := withoutTimings("results.md", []byte(row))
-	if first != withoutTimings("results.md", []byte(duration)) {
+	first := normalizeEvalReport("results.md", []byte(row))
+	if first != normalizeEvalReport("results.md", []byte(duration)) {
 		t.Error("timing-only changes affect the comparison")
 	}
-	if first == withoutTimings("results.md", []byte(text)) {
+	if first == normalizeEvalReport("results.md", []byte(text)) {
 		t.Error("a change to the comparison text was masked as timing")
 	}
 }
@@ -167,8 +218,8 @@ func TestEvalReportParity(t *testing.T) {
 		}
 		saved, err := os.ReadFile(filepath.Join(root, "evaluation", name))
 		check(t, err)
-		wantText := withoutTimings(name, saved)
-		gotText := withoutTimings(name, got)
+		wantText := normalizeEvalReport(name, saved)
+		gotText := normalizeEvalReport(name, got)
 		if wantText == gotText {
 			continue
 		}
