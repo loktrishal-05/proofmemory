@@ -12,6 +12,9 @@ test('quoted and nested literals are redacted', () => {
     `token = "/${secret}"`,
     `detail: "login failed: password=${secret}"`,
     `note = 'token=${secret}'`,
+    `note = "password: ${secret}"`,
+    String.raw`password = "abc\"${secret}"`,
+    String.raw`token = 'abc\'${secret}'`,
   ]) {
     assert.ok(!redact(text).includes(secret), text);
   }

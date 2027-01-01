@@ -52,7 +52,8 @@ function sourceExpression(text: string, match: RegExpExecArray, value: string, q
 
 function assignments(text: string, mask: (kind: string) => string) {
   const prefix = /(?:^|[^\w.-])(?:--([\w-]{1,96})[ \t]+|["']?([\w-]{1,96})["']?[ \t]*[:=][ \t]*)/gm;
-  const field = /"([^"\r\n]*)"|'([^'\r\n]*)'|([^\s"',{}]+)/y;
+  const field = /"((?:\\[^\r\n]|[^"\\\r\n])*\\?)"|'((?:\\[^\r\n]|[^'\\\r\n])*\\?)'|([^\s"',{}]+)/y;
+  const nestedLabel = /^[ \t]*[\w-]{1,96}[ \t]*:/;
   const nested = /[\w-]{1,96}[:=](?=[^\s=])/y;
   const parts = [];
   let offset = 0;
@@ -74,7 +75,8 @@ function assignments(text: string, mask: (kind: string) => string) {
     const kind = context(key, value);
     if (!kind) {
       // An ordinary name can hold text such as "failed: password=...".
-      const inner = quoted && value.includes('=') ? assignments(value, mask) : value;
+      const scan = quoted && (value.includes('=') || nestedLabel.test(value));
+      const inner = scan ? assignments(value, mask) : value;
       if (inner !== value) {
         parts.push(text.slice(offset, start), inner);
         offset = start + value.length;

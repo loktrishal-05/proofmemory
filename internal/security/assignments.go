@@ -15,7 +15,8 @@ var (
 	firstPrefix = regexp.MustCompile(`(?:^|[^\w.-])` + assignment)
 	nextPrefix  = regexp.MustCompile(`[^\w.-]` + assignment)
 	nested      = regexp.MustCompile(`^[\w-]{1,96}[:=][^=` + whitespace + `]`)
-	field       = regexp.MustCompile(`^(?:"([^"\r\n]*)"|'([^'\r\n]*)'|([^"',{}` + whitespace + `]+))`)
+	nestedLabel = regexp.MustCompile(`^[ \t]*[\w-]{1,96}[ \t]*:`)
+	field       = regexp.MustCompile(`^(?:"((?:\\[^\r\n]|[^"\\\r\n])*\\?)"|'((?:\\[^\r\n]|[^'\\\r\n])*\\?)'|([^"',{}` + whitespace + `]+))`)
 	typeEnd     = regexp.MustCompile(`\btype$`)
 	schemaWord  = regexp.MustCompile(`^(?:string|Token|plain|omit|include|same-origin)$`)
 	route       = regexp.MustCompile(`^/[A-Za-z_./-]*$`)
@@ -101,7 +102,7 @@ func (c cleaner) assignments(text string) string {
 			b.WriteString(text[offset:valueStart])
 			b.WriteString(c.mask(kind))
 			offset = end
-		} else if quoted && strings.Contains(value, "=") {
+		} else if quoted && (strings.Contains(value, "=") || nestedLabel.MatchString(value)) {
 			// An ordinary name can hold text such as "failed: password=...".
 			if inner := c.assignments(value); inner != value {
 				b.WriteString(text[offset:valueStart])
