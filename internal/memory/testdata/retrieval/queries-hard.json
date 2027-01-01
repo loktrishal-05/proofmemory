@@ -1,0 +1,379 @@
+{
+  "schemaVersion": 1,
+  "split": "hard",
+  "synthetic": true,
+  "label": "SYNTHETIC HARD QUERY SET (Phase 3) — 40 coding-agent queries.",
+  "counts": {
+    "total": 40,
+    "byCategory": {
+      "right": 12,
+      "near-miss": 8,
+      "stale-or-wrong": 10,
+      "no-answer": 10
+    }
+  },
+  "queries": [
+    {
+      "id": "Q-HARD-001",
+      "query": "I'm adding a shop lookup. A copied reference can have padding or be nothing but spaces. How should the handler interpret it, and what should the failure body look like?",
+      "paths": ["showcase/src/api/gift-cards.js"],
+      "expectedRuleIds": ["PM-8906035620947ef7", "PM-573ada7cc5c867e5"],
+      "mustNotReturnIds": ["PM-2dec9253d1406fa5", "PM-0000000000001001"],
+      "category": "right",
+      "tags": ["shop", "paraphrase"]
+    },
+    {
+      "id": "Q-HARD-002",
+      "query": "The stock lookup currently sends a bare sentence when validation fails. What response body should I assert in the handler spec?",
+      "paths": ["src/errors/stock.js"],
+      "expectedRuleIds": ["PM-0000000000001001"],
+      "mustNotReturnIds": ["PM-573ada7cc5c867e5", "PM-2dec9253d1406fa5"],
+      "category": "right",
+      "tags": ["errors", "task-context"]
+    },
+    {
+      "id": "Q-HARD-003",
+      "query": "The session still points to an account that was deleted. What status should the account route send when the lookup comes back empty?",
+      "paths": ["src/access/profile.js"],
+      "expectedRuleIds": ["PM-0000000000001002"],
+      "mustNotReturnIds": ["PM-0000000000001101"],
+      "category": "right",
+      "tags": ["access", "task-context"]
+    },
+    {
+      "id": "Q-HARD-004",
+      "query": "A client timed out after we created the shipment and resubmits with the same request key. What should the second call send back?",
+      "paths": ["src/repeat/create-shipment.js"],
+      "expectedRuleIds": ["PM-0000000000001003"],
+      "mustNotReturnIds": ["PM-0000000000002002", "PM-0000000000002021"],
+      "category": "right",
+      "tags": ["repeat", "task-context"]
+    },
+    {
+      "id": "Q-HARD-005",
+      "query": "I'm writing the outbound request for order history. Where does this client tell the shop server which contract revision it wants, and which revision do we send?",
+      "paths": ["src/versions/order-history.js"],
+      "expectedRuleIds": ["PM-0000000000001008"],
+      "mustNotReturnIds": ["PM-0000000000002010"],
+      "category": "right",
+      "tags": ["versions", "paraphrase"]
+    },
+    {
+      "id": "Q-HARD-006",
+      "query": "I'm renaming a column in the next schema change. Does the migration runner expect me to include the reverse operation in the same file?",
+      "paths": ["src/db/migrations/0043_rename_reference.js"],
+      "expectedRuleIds": ["PM-0000000000002013"],
+      "mustNotReturnIds": ["PM-0000000000002012"],
+      "category": "right",
+      "tags": ["migrations", "task-context"]
+    },
+    {
+      "id": "Q-HARD-007",
+      "query": "For the receipt attachment form, what's the approved way to tell whether the file is a PDF when the name and browser metadata say it is?",
+      "paths": ["src/uploads/receipts.js"],
+      "expectedRuleIds": ["PM-0000000000002015"],
+      "mustNotReturnIds": ["PM-0000000000002203"],
+      "category": "right",
+      "tags": ["uploads", "paraphrase"]
+    },
+    {
+      "id": "Q-HARD-008",
+      "query": "I'm adding password reset for local accounts. Which derivation algorithm and per-account salt settings should I use to store the new credential?",
+      "paths": ["src/auth/passwords.js"],
+      "expectedRuleIds": ["PM-0000000000002008"],
+      "mustNotReturnIds": ["PM-0000000000002007", "PM-0000000000002009"],
+      "category": "right",
+      "tags": ["auth", "paraphrase"]
+    },
+    {
+      "id": "Q-HARD-009",
+      "query": "I need the boundary case for the refund handler. When the requested amount is bigger than what's still available on the charge, what HTTP response should I assert?",
+      "paths": ["src/payments/refunds.js"],
+      "expectedRuleIds": ["PM-0000000000002005"],
+      "mustNotReturnIds": ["PM-0000000000002304"],
+      "category": "right",
+      "tags": ["refunds", "exact-file"]
+    },
+    {
+      "id": "Q-HARD-010",
+      "query": "I'm turning the customer search box into an optional WHERE condition. How should the value from the request get into the SQL statement?",
+      "paths": ["src/db/customer-search.js"],
+      "expectedRuleIds": ["PM-0000000000002012"],
+      "mustNotReturnIds": ["PM-0000000000002302"],
+      "category": "right",
+      "tags": ["database", "task-context"]
+    },
+    {
+      "id": "Q-HARD-011",
+      "query": "The archive worker loads a shared helper. Which Node module system should I use for that dependency and for exposing the worker entry point?",
+      "paths": ["src/workers/archive.js"],
+      "expectedRuleIds": ["PM-0000000000002018"],
+      "mustNotReturnIds": ["PM-0000000000002016"],
+      "category": "right",
+      "tags": ["modules", "paraphrase"]
+    },
+    {
+      "id": "Q-HARD-012",
+      "query": "Two invoice lines each land exactly halfway between minor units after tax. Do I resolve the ties on each line or only round the combined tax, and how should a tie break?",
+      "paths": ["src/invoices/recompute.js"],
+      "expectedRuleIds": ["PM-0000000000002025"],
+      "mustNotReturnIds": ["PM-0000000000002001", "PM-0000000000002017"],
+      "category": "right",
+      "tags": ["invoices", "task-context"]
+    },
+    {
+      "id": "Q-HARD-013",
+      "query": "The v2 vendor directory is getting a list endpoint. Is there a paging contract for this API package, including a maximum page length?",
+      "paths": ["src/api-v2/vendors.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002010", "PM-0000000000002104"],
+      "category": "near-miss",
+      "tags": ["pagination", "path-prefix-trap"]
+    },
+    {
+      "id": "Q-HARD-014",
+      "query": "I'm updating the payout preview's hint about currency. Should the hint use uppercase or lowercase abbreviations before the user submits anything?",
+      "paths": ["src/payments/settlement-preview/currency-hint.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002004", "PM-0000000000002017"],
+      "category": "near-miss",
+      "tags": ["settlement", "path-prefix-trap"]
+    },
+    {
+      "id": "Q-HARD-015",
+      "query": "The refund quote can display a warning for an estimate above the available balance. Is there a required HTTP status for this read-only quote route?",
+      "paths": ["src/payments/refunds/estimate.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002005", "PM-0000000000002002"],
+      "category": "near-miss",
+      "tags": ["refunds", "exact-file", "scope"]
+    },
+    {
+      "id": "Q-HARD-016",
+      "query": "A carrier message can move the order out of fulfillment hold. What should I check and preserve before saving the new order state?",
+      "paths": ["src/orders/carrier-update.js"],
+      "expectedRuleIds": ["PM-0000000000002020"],
+      "mustNotReturnIds": ["PM-0000000000002021"],
+      "category": "near-miss",
+      "tags": ["orders", "shipping", "scope"]
+    },
+    {
+      "id": "Q-HARD-017",
+      "query": "I'm exposing the stored invoice total in the shop endpoint. What JSON body do I send if the invoice was deleted?",
+      "paths": ["showcase/src/api/invoices.js"],
+      "expectedRuleIds": ["PM-573ada7cc5c867e5"],
+      "mustNotReturnIds": ["PM-0000000000002025", "PM-0000000000001001", "PM-2dec9253d1406fa5"],
+      "category": "near-miss",
+      "tags": ["shop", "invoices", "scope"]
+    },
+    {
+      "id": "Q-HARD-018",
+      "query": "I'm showing a refund amount on the confirmation screen. How do we get the grouping and currency symbol right for the viewer's language?",
+      "paths": ["src/ui/money/refund-badge.js"],
+      "expectedRuleIds": ["PM-0000000000002017"],
+      "mustNotReturnIds": ["PM-0000000000002001", "PM-0000000000002004", "PM-0000000000002005"],
+      "category": "near-miss",
+      "tags": ["ui", "payments", "scope"]
+    },
+    {
+      "id": "Q-HARD-019",
+      "query": "Finance wants to import the outstanding supplier balances into its ERP. What format and encoding should the new aging report download use?",
+      "paths": ["src/ap/aging-export.js"],
+      "expectedRuleIds": ["PM-0000000000002011"],
+      "mustNotReturnIds": ["PM-0000000000002019", "PM-0000000000002402"],
+      "category": "near-miss",
+      "tags": ["accounts-payable", "exports", "scope"]
+    },
+    {
+      "id": "Q-HARD-020",
+      "query": "I'm adding a payroll audit download in the payroll admin package. Is there an escaping convention for a department name like 'Research, North' in this CSV?",
+      "paths": ["src/payroll/admin/audit-download.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002019", "PM-0000000000002402"],
+      "category": "near-miss",
+      "tags": ["payroll", "path-prefix-trap"]
+    },
+    {
+      "id": "Q-HARD-021",
+      "query": "A fixture expects the bearer credential to last half an hour, and an older client comment says an hour. What lifetime and identity fields should the issuer use now?",
+      "paths": ["src/auth/tokens/issue-service-access.js"],
+      "expectedRuleIds": ["PM-0000000000002009"],
+      "mustNotReturnIds": ["PM-0000000000002102", "PM-0000000000002103"],
+      "category": "stale-or-wrong",
+      "tags": ["auth", "superseded"]
+    },
+    {
+      "id": "Q-HARD-022",
+      "query": "The capture fixture stores an amount like '42.50'. I'm changing the capture record. How should the amount field be named and represented now?",
+      "paths": ["src/payments/capture-record.js"],
+      "expectedRuleIds": ["PM-0000000000002001"],
+      "mustNotReturnIds": ["PM-0000000000002101", "PM-0000000000002304"],
+      "category": "stale-or-wrong",
+      "tags": ["payments", "superseded"]
+    },
+    {
+      "id": "Q-HARD-023",
+      "query": "The old coupons screen jumps to page 3 by number. I'm rebuilding its listing route. What should clients send to continue after the first set of results?",
+      "paths": ["src/api/coupons.js"],
+      "expectedRuleIds": ["PM-0000000000002010"],
+      "mustNotReturnIds": ["PM-0000000000002104", "PM-0000000000002301"],
+      "category": "stale-or-wrong",
+      "tags": ["pagination", "superseded"]
+    },
+    {
+      "id": "Q-HARD-024",
+      "query": "The old quote cache started each key with the format revision. I'm making it work for multiple storefront owners. What pieces go first in the new key?",
+      "paths": ["src/cache/quotes.js"],
+      "expectedRuleIds": ["PM-0000000000002014"],
+      "mustNotReturnIds": ["PM-0000000000002105", "PM-0000000000002401"],
+      "category": "stale-or-wrong",
+      "tags": ["cache", "superseded"]
+    },
+    {
+      "id": "Q-HARD-025",
+      "query": "The old worker pauses one second between tries. I'm handling a job that crashes on every delivery. How should the retry spacing and final disposition work now?",
+      "paths": ["src/queue/reprice-worker.js"],
+      "expectedRuleIds": ["PM-0000000000002016"],
+      "mustNotReturnIds": ["PM-0000000000002106", "PM-0000000000001006", "PM-0000000000001104"],
+      "category": "stale-or-wrong",
+      "tags": ["queue", "superseded"]
+    },
+    {
+      "id": "Q-HARD-026",
+      "query": "The old checkout event example ends its timestamp with Z. What type and units should the new producer put on the wire for the event time?",
+      "paths": ["src/times/checkout-event.js"],
+      "expectedRuleIds": ["PM-0000000000001004"],
+      "mustNotReturnIds": ["PM-0000000000001102"],
+      "category": "stale-or-wrong",
+      "tags": ["timestamps", "revoked"]
+    },
+    {
+      "id": "Q-HARD-027",
+      "query": "A draft uses ENABLE_SAVED_FILTERS for the rollout. I'm registering the real switch in the flags catalog. What naming scheme should I follow?",
+      "paths": ["src/flags/saved-filters.js"],
+      "expectedRuleIds": ["PM-0000000000001007"],
+      "mustNotReturnIds": ["PM-0000000000001105"],
+      "category": "stale-or-wrong",
+      "tags": ["flags", "rejected"]
+    },
+    {
+      "id": "Q-HARD-028",
+      "query": "The old order flow reads from the follower immediately after creating a row, but sometimes it can't see the order. Do we still have a rule about which node handles that read?",
+      "paths": ["src/db/orders.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002202", "PM-0000000000002012"],
+      "category": "stale-or-wrong",
+      "tags": ["database", "revoked"]
+    },
+    {
+      "id": "Q-HARD-029",
+      "query": "I'm removing the staging exception from the payment provider callback. What check needs to run on the request before I decode its JSON?",
+      "paths": ["src/payments/webhooks/provider-callback.js"],
+      "expectedRuleIds": ["PM-0000000000002006"],
+      "mustNotReturnIds": ["PM-0000000000002204", "PM-0000000000002022"],
+      "category": "stale-or-wrong",
+      "tags": ["webhooks", "revoked"]
+    },
+    {
+      "id": "Q-HARD-030",
+      "query": "I'm reworking the text message scheduler for customers overseas. Do we hold overnight sends until morning in the recipient's time zone, and what hours should I use?",
+      "paths": ["src/notifications/sms-scheduler.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002024"],
+      "expectedNotTrueHereIds": ["PM-0000000000002024"],
+      "category": "stale-or-wrong",
+      "tags": ["notifications", "replay-fail", "not-true-here"]
+    },
+    {
+      "id": "Q-HARD-031",
+      "query": "A whole batch of hot entries expires at once. Do we have a standard for how much to stagger the expiration times?",
+      "paths": ["src/cache/expiry.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002401", "PM-0000000000002014"],
+      "category": "no-answer",
+      "tags": ["cache", "unshared-verified"]
+    },
+    {
+      "id": "Q-HARD-032",
+      "query": "Search results differ for regional spellings. Which locale is supposed to govern how we split and normalize words during indexing?",
+      "paths": ["src/search/build-index.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002023"],
+      "expectedCouldNotCheckIds": ["PM-0000000000002023"],
+      "category": "no-answer",
+      "tags": ["search", "replay-error", "could-not-check"]
+    },
+    {
+      "id": "Q-HARD-033",
+      "query": "If one row in a bulk customer import is invalid, should the API commit the good rows or roll the whole import back?",
+      "paths": ["src/api/customer-import.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002010", "PM-0000000000002013"],
+      "category": "no-answer",
+      "tags": ["api", "scope"]
+    },
+    {
+      "id": "Q-HARD-034",
+      "query": "When someone retries a partially sent attachment, should the progress bar start over or show how much the server already has?",
+      "paths": ["src/ui/uploads/progress.tsx"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002015"],
+      "category": "no-answer",
+      "tags": ["uploads", "ui"]
+    },
+    {
+      "id": "Q-HARD-035",
+      "query": "The report process now runs in four workers. Is there a per-process connection pool limit I should set before enabling it?",
+      "paths": ["src/db/pool.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002012", "PM-0000000000002202"],
+      "category": "no-answer",
+      "tags": ["database", "scope"]
+    },
+    {
+      "id": "Q-HARD-036",
+      "query": "The carrier rating request includes box dimensions. Do we standardize on centimeters or inches at the adapter boundary?",
+      "paths": ["src/shipping/rates.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002021"],
+      "category": "no-answer",
+      "tags": ["shipping", "scope"]
+    },
+    {
+      "id": "Q-HARD-037",
+      "query": "I'm fixing the return deadline shown on orders delivered on Friday. Do weekends count toward the return window?",
+      "paths": ["src/orders/return-window.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002020", "PM-0000000000001004"],
+      "category": "no-answer",
+      "tags": ["orders", "scope"]
+    },
+    {
+      "id": "Q-HARD-038",
+      "query": "While the quote is loading, should the price cell reserve space with a skeleton or stay empty until the amount arrives?",
+      "paths": ["src/ui/money/quote-cell.tsx"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002017"],
+      "category": "no-answer",
+      "tags": ["ui", "scope"]
+    },
+    {
+      "id": "Q-HARD-039",
+      "query": "The warehouse rollup now has daily exports. Should old snapshots be overwritten when we backfill or kept under dated names?",
+      "paths": ["src/analytics/warehouse-export.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002402", "PM-0000000000002011"],
+      "category": "no-answer",
+      "tags": ["analytics", "exports"]
+    },
+    {
+      "id": "Q-HARD-040",
+      "query": "I'm adding an alert for a dip in successful checkouts. Which team gets paged, and over what time window should we measure the drop?",
+      "paths": ["infra/alerts/checkout.yaml"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": [],
+      "category": "no-answer",
+      "tags": ["alerts", "checkout"]
+    }
+  ]
+}

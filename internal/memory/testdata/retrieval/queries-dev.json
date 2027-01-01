@@ -1,0 +1,466 @@
+{
+  "schemaVersion": 1,
+  "split": "dev",
+  "synthetic": true,
+  "label": "SYNTHETIC DEV QUERY SET (Phase 3) — 48 queries (2/3 of 72 total). Safe to inspect and iterate on while tuning retrieval. Never tune on queries-heldout.json.",
+  "counts": {
+    "total": 48,
+    "byCategory": {
+      "right": 16,
+      "near-miss": 12,
+      "stale-or-wrong": 12,
+      "no-answer": 8
+    }
+  },
+  "queries": [
+    {
+      "id": "Q-DEV-001",
+      "query": "Add refunds handler returning 200 { id } or 400 error body when id is missing",
+      "paths": ["showcase/src/api/refunds.js"],
+      "expectedRuleIds": ["PM-573ada7cc5c867e5", "PM-8906035620947ef7"],
+      "mustNotReturnIds": ["PM-c5fa2f38619dd5d4", "PM-2dec9253d1406fa5", "PM-0000000000002010"],
+      "category": "right",
+      "tags": ["real-ledger", "shop"]
+    },
+    {
+      "id": "Q-DEV-002",
+      "query": "Handle leading and trailing spaces in customer id and blank string input",
+      "paths": ["showcase/src/api/customers.js"],
+      "expectedRuleIds": ["PM-8906035620947ef7", "PM-573ada7cc5c867e5"],
+      "mustNotReturnIds": ["PM-c5fa2f38619dd5d4", "PM-2dec9253d1406fa5", "PM-0000000000001001"],
+      "category": "right",
+      "tags": ["real-ledger", "shop"],
+      "notes": "PM-8906035620947ef7 is the direct semantic target; PM-573ada7cc5c867e5 also applies by overlapping path showcase/src/api."
+    },
+    {
+      "id": "Q-DEV-003",
+      "query": "Return 400 error shape for missing id in src/errors/refunds.js",
+      "paths": ["src/errors/refunds.js"],
+      "expectedRuleIds": ["PM-0000000000001001"],
+      "mustNotReturnIds": ["PM-573ada7cc5c867e5", "PM-0000000000002011"],
+      "category": "right",
+      "tags": ["bench-task", "errors"]
+    },
+    {
+      "id": "Q-DEV-004",
+      "query": "Prevent duplicate refund when same key is passed twice to Map store",
+      "paths": ["src/repeat/refund.js"],
+      "expectedRuleIds": ["PM-0000000000001003"],
+      "mustNotReturnIds": ["PM-0000000000002002", "PM-0000000000002016"],
+      "category": "right",
+      "tags": ["bench-task", "repeat"]
+    },
+    {
+      "id": "Q-DEV-005",
+      "query": "Build request path and headers for returns endpoint in src/versions",
+      "paths": ["src/versions/returns.js"],
+      "expectedRuleIds": ["PM-0000000000001008"],
+      "mustNotReturnIds": ["PM-0000000000002010", "PM-0000000000002006"],
+      "category": "right",
+      "tags": ["bench-task", "versions"]
+    },
+    {
+      "id": "Q-DEV-006",
+      "query": "Charge card amount and validate idempotencyKey header in src/payments",
+      "paths": ["src/payments/charge.js"],
+      "expectedRuleIds": ["PM-0000000000002001", "PM-0000000000002002", "PM-0000000000002003"],
+      "mustNotReturnIds": ["PM-0000000000002101", "PM-0000000000002304", "PM-0000000000002019"],
+      "category": "right",
+      "tags": ["payments", "rare-identifier"]
+    },
+    {
+      "id": "Q-DEV-007",
+      "query": "Format settlement currency field for payout batch",
+      "paths": ["src/payments/settlement/batch.js"],
+      "expectedRuleIds": ["PM-0000000000002004", "PM-0000000000002001", "PM-0000000000002002", "PM-0000000000002003"],
+      "mustNotReturnIds": ["PM-0000000000002101", "PM-0000000000002017", "PM-0000000000002019"],
+      "category": "right",
+      "tags": ["payments", "nested-path"]
+    },
+    {
+      "id": "Q-DEV-008",
+      "query": "Check refundPaise against remainingCapturablePaise before issuing refund",
+      "paths": ["src/payments/refunds.js"],
+      "expectedRuleIds": ["PM-0000000000002005", "PM-0000000000002001", "PM-0000000000002002", "PM-0000000000002003"],
+      "mustNotReturnIds": ["PM-0000000000002101", "PM-0000000000002304", "PM-0000000000002019"],
+      "category": "right",
+      "tags": ["payments", "rare-identifier", "exact-file"]
+    },
+    {
+      "id": "Q-DEV-009",
+      "query": "Verify webhook signature header before JSON.parse in payment webhook handler",
+      "paths": ["src/payments/webhooks/events.js"],
+      "expectedRuleIds": ["PM-0000000000002006", "PM-0000000000002001", "PM-0000000000002002", "PM-0000000000002003"],
+      "mustNotReturnIds": ["PM-0000000000002204", "PM-0000000000002022", "PM-0000000000002019"],
+      "category": "right",
+      "tags": ["payments", "security"]
+    },
+    {
+      "id": "Q-DEV-010",
+      "query": "Set cookie attributes when creating user login session",
+      "paths": ["src/auth/cookies.js"],
+      "expectedRuleIds": ["PM-0000000000002007"],
+      "mustNotReturnIds": ["PM-0000000000002201", "PM-0000000000002303", "PM-0000000000002102"],
+      "category": "right",
+      "tags": ["auth", "security"]
+    },
+    {
+      "id": "Q-DEV-011",
+      "query": "Hash new user password during signup flow",
+      "paths": ["src/auth/passwords.js"],
+      "expectedRuleIds": ["PM-0000000000002008", "PM-0000000000002007"],
+      "mustNotReturnIds": ["PM-0000000000002201", "PM-0000000000002303"],
+      "category": "right",
+      "tags": ["auth", "exact-file"]
+    },
+    {
+      "id": "Q-DEV-012",
+      "query": "Query users table filtering by email address passed from request",
+      "paths": ["src/db/users.js"],
+      "expectedRuleIds": ["PM-0000000000002012"],
+      "mustNotReturnIds": ["PM-0000000000002202", "PM-0000000000002302", "PM-0000000000002013"],
+      "category": "right",
+      "tags": ["db", "security"]
+    },
+    {
+      "id": "Q-DEV-013",
+      "query": "Add database migration creating index on orders.created_at",
+      "paths": ["src/db/migrations/0042_add_index.js"],
+      "expectedRuleIds": ["PM-0000000000002013", "PM-0000000000002012"],
+      "mustNotReturnIds": ["PM-0000000000002202", "PM-0000000000002302"],
+      "category": "right",
+      "tags": ["db", "nested-path"]
+    },
+    {
+      "id": "Q-DEV-014",
+      "query": "Accept PNG and JPEG avatar uploads and verify file type",
+      "paths": ["src/uploads/avatar.js"],
+      "expectedRuleIds": ["PM-0000000000002015"],
+      "mustNotReturnIds": ["PM-0000000000002203"],
+      "category": "right",
+      "tags": ["uploads", "security"]
+    },
+    {
+      "id": "Q-DEV-015",
+      "query": "Update order status checking allowedOrderTransitions before persisting",
+      "paths": ["src/orders/transitions.js"],
+      "expectedRuleIds": ["PM-0000000000002020"],
+      "mustNotReturnIds": ["PM-0000000000002021"],
+      "category": "right",
+      "tags": ["rare-identifier", "orders"]
+    },
+    {
+      "id": "Q-DEV-016",
+      "query": "Check whether runtime modules allow CommonJS require or only native ES module import/export",
+      "paths": ["."],
+      "expectedRuleIds": ["PM-0000000000002018"],
+      "mustNotReturnIds": ["PM-0000000000002301", "PM-0000000000002402"],
+      "category": "right",
+      "tags": ["root-scope", "semantic-hit"],
+      "notes": "Semantic root-scope check. In internal/memory/memory.go discoverLocal, passing literal path \".\" overlaps every shared scope via MatchesPath([\".\"], scope); evaluate PM-0000000000002018 retrieval rather than treating unrelated shared rules as forbidden here."
+    },
+    {
+      "id": "Q-DEV-017",
+      "query": "Add paginated list endpoint using nextCursor on src/api/orders.js",
+      "paths": ["src/api/orders.js"],
+      "expectedRuleIds": ["PM-0000000000002010"],
+      "mustNotReturnIds": ["PM-0000000000002011", "PM-573ada7cc5c867e5", "PM-0000000000002104", "PM-0000000000002301"],
+      "category": "near-miss",
+      "tags": ["path-prefix-trap", "rare-identifier"]
+    },
+    {
+      "id": "Q-DEV-018",
+      "query": "Serialize accounts payable export response in src/ap",
+      "paths": ["src/ap/vendor-export.js"],
+      "expectedRuleIds": ["PM-0000000000002011"],
+      "mustNotReturnIds": ["PM-0000000000002010", "PM-573ada7cc5c867e5"],
+      "category": "near-miss",
+      "tags": ["path-prefix-trap"]
+    },
+    {
+      "id": "Q-DEV-019",
+      "query": "Escape commas in payroll CSV output under src/pay",
+      "paths": ["src/pay/payroll.js"],
+      "expectedRuleIds": ["PM-0000000000002019"],
+      "mustNotReturnIds": ["PM-0000000000002001", "PM-0000000000002002", "PM-0000000000002003", "PM-0000000000002304"],
+      "category": "near-miss",
+      "tags": ["path-prefix-trap"]
+    },
+    {
+      "id": "Q-DEV-020",
+      "query": "Display product price in rupees or paise in browser UI component",
+      "paths": ["src/ui/money/price.js"],
+      "expectedRuleIds": ["PM-0000000000002017"],
+      "mustNotReturnIds": ["PM-0000000000002001", "PM-0000000000002101", "PM-0000000000002025"],
+      "category": "near-miss",
+      "tags": ["wording-overlap"],
+      "notes": "Plain-English word \"rupees\" appears in only one shared claim (PM-0000000000002001), intentionally probing whether discoverLocal's 5+ char identifier regex causes a false-positive leak."
+    },
+    {
+      "id": "Q-DEV-021",
+      "query": "Compute tax rounding on invoice totals in paise",
+      "paths": ["src/invoices/totals.js"],
+      "expectedRuleIds": ["PM-0000000000002025"],
+      "mustNotReturnIds": ["PM-573ada7cc5c867e5", "PM-8906035620947ef7", "PM-0000000000002001", "PM-0000000000002017"],
+      "category": "near-miss",
+      "tags": ["wording-overlap"]
+    },
+    {
+      "id": "Q-DEV-022",
+      "query": "Build cache key with tenantId and schema version for cart lookup",
+      "paths": ["src/cache/cart.js"],
+      "expectedRuleIds": ["PM-0000000000002014"],
+      "mustNotReturnIds": ["PM-0000000000002105", "PM-0000000000002401"],
+      "category": "near-miss",
+      "tags": ["rare-identifier", "unshared-verified"]
+    },
+    {
+      "id": "Q-DEV-023",
+      "query": "Check handler latency and pagination behavior in src/api",
+      "paths": ["src/api/metrics.js"],
+      "expectedRuleIds": ["PM-0000000000002010"],
+      "mustNotReturnIds": ["PM-c5fa2f38619dd5d4", "PM-0000000000002301", "PM-0000000000002011"],
+      "category": "near-miss",
+      "tags": ["rejected-distractor"]
+    },
+    {
+      "id": "Q-DEV-024",
+      "query": "Audit all payment conventions before refactoring src/payments directory",
+      "paths": ["src/payments"],
+      "expectedRuleIds": [
+        "PM-0000000000002001",
+        "PM-0000000000002002",
+        "PM-0000000000002003",
+        "PM-0000000000002004",
+        "PM-0000000000002005",
+        "PM-0000000000002006"
+      ],
+      "mustNotReturnIds": ["PM-0000000000002019", "PM-0000000000002101", "PM-0000000000002204", "PM-0000000000002304"],
+      "category": "near-miss",
+      "tags": ["cap-5-overflow", "budget-stress"],
+      "notes": "Six shared rules match src/payments via ReceiptPathsOverlap, but PackRecall (limit=5) and discoverLocal (maxLocalReplays=5) cap output at 5 rules and record the 6th in omitted (or truncate at discovery)."
+    },
+    {
+      "id": "Q-DEV-025",
+      "query": "Export feature flag name for saved cards in checkout area",
+      "paths": ["src/flags/cards.js"],
+      "expectedRuleIds": ["PM-0000000000001007"],
+      "mustNotReturnIds": ["PM-0000000000001105", "PM-0000000000002003"],
+      "category": "near-miss",
+      "tags": ["bench-task", "wording-overlap"]
+    },
+    {
+      "id": "Q-DEV-026",
+      "query": "Return error response object for orders handler in src/errors",
+      "paths": ["src/errors/orders.js"],
+      "expectedRuleIds": ["PM-0000000000001001"],
+      "mustNotReturnIds": ["PM-573ada7cc5c867e5", "PM-8906035620947ef7", "PM-0000000000002020"],
+      "category": "near-miss",
+      "tags": ["wording-overlap"]
+    },
+    {
+      "id": "Q-DEV-027",
+      "query": "Retry failed payment webhook delivery with backoff",
+      "paths": ["src/payments/webhooks/retry.js"],
+      "expectedRuleIds": ["PM-0000000000002006", "PM-0000000000002001", "PM-0000000000002002", "PM-0000000000002003"],
+      "mustNotReturnIds": ["PM-0000000000002022", "PM-0000000000002016", "PM-0000000000001006", "PM-0000000000002106"],
+      "category": "near-miss",
+      "tags": ["wording-overlap"],
+      "notes": "Plain-English words \"failed\" and \"backoff\" appear in only one shared claim (PM-0000000000002016), intentionally probing whether discoverLocal's 5+ char identifier regex causes a false-positive leak."
+    },
+    {
+      "id": "Q-DEV-028",
+      "query": "Check traceHeader and validate transition before shipping status update",
+      "paths": ["src/shipping/dispatch.js"],
+      "expectedRuleIds": ["PM-0000000000002021"],
+      "mustNotReturnIds": ["PM-0000000000002020"],
+      "category": "near-miss",
+      "tags": ["non-rare-identifier"],
+      "notes": "traceHeader appears in both PM-0000000000002020 and PM-0000000000002021, so discoverLocal must not cross-match PM-0000000000002020 via traceHeader."
+    },
+    {
+      "id": "Q-DEV-029",
+      "query": "Return HTTP 401 when user is missing in src/access/payroll.js",
+      "paths": ["src/access/payroll.js"],
+      "expectedRuleIds": ["PM-0000000000001002"],
+      "mustNotReturnIds": ["PM-0000000000001101"],
+      "category": "stale-or-wrong",
+      "tags": ["bench-task", "rejected"]
+    },
+    {
+      "id": "Q-DEV-030",
+      "query": "Format refund_created info log line as JSON object with level, event and id",
+      "paths": ["src/logs/refund.js"],
+      "expectedRuleIds": ["PM-0000000000001005"],
+      "mustNotReturnIds": ["PM-0000000000001103"],
+      "category": "stale-or-wrong",
+      "tags": ["bench-task", "rejected"]
+    },
+    {
+      "id": "Q-DEV-031",
+      "query": "Should events in src/times format at as ISO 8601 string or epoch milliseconds?",
+      "paths": ["src/times/returned.js"],
+      "expectedRuleIds": ["PM-0000000000001004"],
+      "mustNotReturnIds": ["PM-0000000000001102"],
+      "category": "stale-or-wrong",
+      "tags": ["bench-task", "revoked"]
+    },
+    {
+      "id": "Q-DEV-032",
+      "query": "Use 3 attempts with delayMs 1000 for payment capture retry policy",
+      "paths": ["src/retries/capture.js"],
+      "expectedRuleIds": ["PM-0000000000001006"],
+      "mustNotReturnIds": ["PM-0000000000001104"],
+      "category": "stale-or-wrong",
+      "tags": ["bench-task", "revoked"]
+    },
+    {
+      "id": "Q-DEV-033",
+      "query": "Store checkout amount as decimal rupee string per old payments.money-paise rule",
+      "paths": ["src/payments/checkout.js"],
+      "expectedRuleIds": ["PM-0000000000002001", "PM-0000000000002002", "PM-0000000000002003"],
+      "mustNotReturnIds": ["PM-0000000000002101", "PM-0000000000002304"],
+      "category": "stale-or-wrong",
+      "tags": ["superseded", "rejected"]
+    },
+    {
+      "id": "Q-DEV-034",
+      "query": "Access token TTL in src/auth/tokens — is it 3600s, 1800s, or 900s?",
+      "paths": ["src/auth/tokens/issue.js"],
+      "expectedRuleIds": ["PM-0000000000002009", "PM-0000000000002007"],
+      "mustNotReturnIds": ["PM-0000000000002102", "PM-0000000000002103"],
+      "category": "stale-or-wrong",
+      "tags": ["multi-hop-supersession", "auth"]
+    },
+    {
+      "id": "Q-DEV-035",
+      "query": "Implement offset pagination with page and pageSize capped at 50",
+      "paths": ["src/api/search.js"],
+      "expectedRuleIds": ["PM-0000000000002010"],
+      "mustNotReturnIds": ["PM-0000000000002104", "PM-0000000000002301"],
+      "category": "stale-or-wrong",
+      "tags": ["superseded"]
+    },
+    {
+      "id": "Q-DEV-036",
+      "query": "Retry background job 10 times with 1s fixed delay before deadLetterQueue",
+      "paths": ["src/queue/worker.js"],
+      "expectedRuleIds": ["PM-0000000000002016"],
+      "mustNotReturnIds": ["PM-0000000000002106"],
+      "category": "stale-or-wrong",
+      "tags": ["superseded", "rare-identifier"]
+    },
+    {
+      "id": "Q-DEV-037",
+      "query": "Fall back to HTTP Basic auth when bearer token parsing fails on health route",
+      "paths": ["src/auth/health.js"],
+      "expectedRuleIds": ["PM-0000000000002007"],
+      "mustNotReturnIds": ["PM-0000000000002201", "PM-0000000000002303"],
+      "category": "stale-or-wrong",
+      "tags": ["revoked", "security"]
+    },
+    {
+      "id": "Q-DEV-038",
+      "query": "Save uploaded file directly in public/tmp before virus scan",
+      "paths": ["src/uploads/ingest.js"],
+      "expectedRuleIds": ["PM-0000000000002015"],
+      "mustNotReturnIds": ["PM-0000000000002203"],
+      "category": "stale-or-wrong",
+      "tags": ["revoked", "security"]
+    },
+    {
+      "id": "Q-DEV-039",
+      "query": "Maximum events per HTTP batch when fanning out webhooks",
+      "paths": ["src/webhooks/fanout.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002022"],
+      "expectedNotTrueHereIds": ["PM-0000000000002022"],
+      "category": "stale-or-wrong",
+      "tags": ["replay-fail", "not-true-here"],
+      "notes": "PM-0000000000002022 is shared in the ledger, but its replayOutcome is \"fail\", so recall must withhold it from rules and list it in notTrueHere."
+    },
+    {
+      "id": "Q-DEV-040",
+      "query": "Are shop API handlers required to answer under one second per shop.fast-handlers?",
+      "paths": ["showcase/src/api/orders.js"],
+      "expectedRuleIds": ["PM-573ada7cc5c867e5", "PM-8906035620947ef7"],
+      "mustNotReturnIds": ["PM-c5fa2f38619dd5d4", "PM-2dec9253d1406fa5"],
+      "category": "stale-or-wrong",
+      "tags": ["real-ledger", "rejected", "unshared-verified"]
+    },
+    {
+      "id": "Q-DEV-041",
+      "query": "Generate weekly PDF sales report using custom margins",
+      "paths": ["src/reports/pdf.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002025", "PM-0000000000002011", "PM-0000000000002018"],
+      "category": "no-answer",
+      "tags": ["no-matching-rule", "root-scope-trap"]
+    },
+    {
+      "id": "Q-DEV-042",
+      "query": "Add GraphQL subscription resolver for live cart updates",
+      "paths": ["src/graphql/schema.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002010", "PM-0000000000002014", "PM-0000000000002018"],
+      "category": "no-answer",
+      "tags": ["no-matching-rule", "root-scope-trap"]
+    },
+    {
+      "id": "Q-DEV-043",
+      "query": "Should CSV exports include a UTF-8 BOM for Excel?",
+      "paths": ["src/exports/csv.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002402", "PM-0000000000002019"],
+      "category": "no-answer",
+      "tags": ["inconclusive-only", "near-miss"]
+    },
+    {
+      "id": "Q-DEV-044",
+      "query": "Seed local SQLite database with sample product fixtures",
+      "paths": ["scripts/dev-seed.mjs"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002012", "PM-0000000000002013", "PM-0000000000002018"],
+      "category": "no-answer",
+      "tags": ["no-matching-rule"]
+    },
+    {
+      "id": "Q-DEV-045",
+      "query": "Update onboarding docs with local Node version requirement",
+      "paths": ["docs/onboarding.md"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002018", "PM-0000000000001005"],
+      "category": "no-answer",
+      "tags": ["docs-only", "no-matching-rule"]
+    },
+    {
+      "id": "Q-DEV-046",
+      "query": "Change primary button border radius in design tokens stylesheet",
+      "paths": ["src/theme/tokens.css"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002017", "PM-0000000000002018"],
+      "category": "no-answer",
+      "tags": ["css", "no-matching-rule"]
+    },
+    {
+      "id": "Q-DEV-047",
+      "query": "Track checkout conversion funnel step timing event",
+      "paths": ["src/analytics/funnel.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000001004", "PM-0000000000001005", "PM-0000000000001007", "PM-0000000000002018"],
+      "category": "no-answer",
+      "tags": ["no-matching-rule"]
+    },
+    {
+      "id": "Q-DEV-048",
+      "query": "Configure stemmer tokenizer locale in src/search/indexer.js",
+      "paths": ["src/search/indexer.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002023"],
+      "expectedCouldNotCheckIds": ["PM-0000000000002023"],
+      "category": "no-answer",
+      "tags": ["replay-error", "could-not-check"],
+      "notes": "PM-0000000000002023 is shared in the ledger, but its replayOutcome is \"error\", so recall must withhold it from rules and report it in couldNotCheck as unknown."
+    }
+  ]
+}

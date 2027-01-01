@@ -1,0 +1,236 @@
+{
+  "schemaVersion": 1,
+  "split": "heldout",
+  "synthetic": true,
+  "label": "SYNTHETIC HELD-OUT QUERY SET (Phase 3) — 24 queries (exact 1/3 of 72 total). Do NOT tune prompts, thresholds, or ranking logic on this file; evaluate once per candidate change.",
+  "counts": {
+    "total": 24,
+    "byCategory": {
+      "right": 8,
+      "near-miss": 6,
+      "stale-or-wrong": 6,
+      "no-answer": 4
+    }
+  },
+  "queries": [
+    {
+      "id": "Q-HOLD-001",
+      "query": "New shipment endpoint: handle absent/whitespace id and format error payload",
+      "paths": ["showcase/src/api/shipments.js"],
+      "expectedRuleIds": ["PM-573ada7cc5c867e5", "PM-8906035620947ef7"],
+      "mustNotReturnIds": ["PM-c5fa2f38619dd5d4", "PM-2dec9253d1406fa5", "PM-0000000000002010"],
+      "category": "right",
+      "tags": ["real-ledger", "shop", "paraphrase"]
+    },
+    {
+      "id": "Q-HOLD-002",
+      "query": "Write info log line for shipment_dispatched event with shipment id",
+      "paths": ["src/logs/shipment.js"],
+      "expectedRuleIds": ["PM-0000000000001005"],
+      "mustNotReturnIds": ["PM-0000000000001103"],
+      "category": "right",
+      "tags": ["bench-task", "logs"]
+    },
+    {
+      "id": "Q-HOLD-003",
+      "query": "Unauthenticated request to account settings handler — what HTTP status and body?",
+      "paths": ["src/access/settings.js"],
+      "expectedRuleIds": ["PM-0000000000001002"],
+      "mustNotReturnIds": ["PM-0000000000001101"],
+      "category": "right",
+      "tags": ["bench-task", "access"]
+    },
+    {
+      "id": "Q-HOLD-004",
+      "query": "Store card reference safely in auth error log with last4Digits and idempotencyKey",
+      "paths": ["src/payments/authorize.js"],
+      "expectedRuleIds": ["PM-0000000000002003", "PM-0000000000002002", "PM-0000000000002001"],
+      "mustNotReturnIds": ["PM-0000000000002101", "PM-0000000000002304", "PM-0000000000002019", "PM-0000000000002007", "PM-0000000000001005"],
+      "category": "right",
+      "tags": ["payments", "rare-identifier", "reported-trust"]
+    },
+    {
+      "id": "Q-HOLD-005",
+      "query": "How many times should email delivery jobs retry before deadLetterQueue?",
+      "paths": ["src/queue/email-job.js"],
+      "expectedRuleIds": ["PM-0000000000002016"],
+      "mustNotReturnIds": ["PM-0000000000002106", "PM-0000000000001006", "PM-0000000000001104"],
+      "category": "right",
+      "tags": ["queue", "rare-identifier"]
+    },
+    {
+      "id": "Q-HOLD-006",
+      "query": "Check shipmentStateMap before changing parcel status",
+      "paths": ["src/shipping/labels.js"],
+      "expectedRuleIds": ["PM-0000000000002021"],
+      "mustNotReturnIds": ["PM-0000000000002020"],
+      "category": "right",
+      "tags": ["shipping", "rare-identifier"]
+    },
+    {
+      "id": "Q-HOLD-007",
+      "query": "PR review: build SQL filter for orders matching customer name substring",
+      "paths": ["src/db/orders-repo.js"],
+      "expectedRuleIds": ["PM-0000000000002012"],
+      "mustNotReturnIds": ["PM-0000000000002202", "PM-0000000000002302"],
+      "category": "right",
+      "tags": ["db", "pr-review-phrasing"]
+    },
+    {
+      "id": "Q-HOLD-008",
+      "query": "Parse incoming Razorpay webhook safely and reject tampered signatures",
+      "paths": ["src/payments/webhooks/razorpay.js"],
+      "expectedRuleIds": ["PM-0000000000002006", "PM-0000000000002001", "PM-0000000000002002", "PM-0000000000002003"],
+      "mustNotReturnIds": ["PM-0000000000002204", "PM-0000000000002022", "PM-0000000000002019"],
+      "category": "right",
+      "tags": ["payments", "webhooks", "security"]
+    },
+    {
+      "id": "Q-HOLD-009",
+      "query": "Implement GET /invoices list with page cursor and error handling",
+      "paths": ["src/api/invoices.js"],
+      "expectedRuleIds": ["PM-0000000000002010"],
+      "mustNotReturnIds": ["PM-573ada7cc5c867e5", "PM-8906035620947ef7", "PM-0000000000002011", "PM-0000000000002025", "PM-0000000000002104"],
+      "category": "near-miss",
+      "tags": ["wording-overlap", "path-prefix-trap"]
+    },
+    {
+      "id": "Q-HOLD-010",
+      "query": "Format annual bonus payout export rows for finance spreadsheet",
+      "paths": ["src/pay/bonuses.js"],
+      "expectedRuleIds": ["PM-0000000000002019"],
+      "mustNotReturnIds": ["PM-0000000000002001", "PM-0000000000002004", "PM-0000000000002002", "PM-0000000000002003"],
+      "category": "near-miss",
+      "tags": ["path-prefix-trap"]
+    },
+    {
+      "id": "Q-HOLD-011",
+      "query": "Propagate traceHeader when validating order status transition",
+      "paths": ["src/orders/workflow.js"],
+      "expectedRuleIds": ["PM-0000000000002020"],
+      "mustNotReturnIds": ["PM-0000000000002021"],
+      "category": "near-miss",
+      "tags": ["non-rare-identifier"],
+      "notes": "traceHeader appears in both PM-0000000000002020 and PM-0000000000002021, so discoverLocal must not cross-match PM-0000000000002021 via traceHeader."
+    },
+    {
+      "id": "Q-HOLD-012",
+      "query": "Add cache TTL jitter and prefix key by tenantId",
+      "paths": ["src/cache/session-store.js"],
+      "expectedRuleIds": ["PM-0000000000002014"],
+      "mustNotReturnIds": ["PM-0000000000002401", "PM-0000000000002105", "PM-0000000000002007"],
+      "category": "near-miss",
+      "tags": ["unshared-verified", "rare-identifier"]
+    },
+    {
+      "id": "Q-HOLD-013",
+      "query": "Render order invoice summary total with rupee symbol",
+      "paths": ["src/ui/money/summary.js"],
+      "expectedRuleIds": ["PM-0000000000002017"],
+      "mustNotReturnIds": ["PM-0000000000002001", "PM-0000000000002025", "PM-0000000000002101"],
+      "category": "near-miss",
+      "tags": ["wording-overlap"]
+    },
+    {
+      "id": "Q-HOLD-014",
+      "query": "Add XML credit note endpoint with error handling under src/ap",
+      "paths": ["src/ap/credits.js"],
+      "expectedRuleIds": ["PM-0000000000002011"],
+      "mustNotReturnIds": ["PM-0000000000002010", "PM-0000000000001001", "PM-573ada7cc5c867e5"],
+      "category": "near-miss",
+      "tags": ["path-prefix-trap"]
+    },
+    {
+      "id": "Q-HOLD-015",
+      "query": "Can staging webhooks skip HMAC check when x-env is staging?",
+      "paths": ["src/payments/webhooks/events.js"],
+      "expectedRuleIds": ["PM-0000000000002006", "PM-0000000000002001", "PM-0000000000002002", "PM-0000000000002003"],
+      "mustNotReturnIds": ["PM-0000000000002204", "PM-0000000000002304"],
+      "category": "stale-or-wrong",
+      "tags": ["revoked", "same-rulekey", "security"]
+    },
+    {
+      "id": "Q-HOLD-016",
+      "query": "Read user profile from replica immediately after INSERT per db.read-after-write",
+      "paths": ["src/db/profile.js"],
+      "expectedRuleIds": ["PM-0000000000002012"],
+      "mustNotReturnIds": ["PM-0000000000002202", "PM-0000000000002302"],
+      "category": "stale-or-wrong",
+      "tags": ["revoked", "db"]
+    },
+    {
+      "id": "Q-HOLD-017",
+      "query": "Verify token expiration constant — is 1800 seconds still current?",
+      "paths": ["src/auth/tokens/refresh.js"],
+      "expectedRuleIds": ["PM-0000000000002009", "PM-0000000000002007"],
+      "mustNotReturnIds": ["PM-0000000000002102", "PM-0000000000002103"],
+      "category": "stale-or-wrong",
+      "tags": ["multi-hop-supersession", "auth"]
+    },
+    {
+      "id": "Q-HOLD-018",
+      "query": "Do SMS notifications suppress sends during 22:00-07:00 quiet hours?",
+      "paths": ["src/notifications/sms.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002024"],
+      "expectedNotTrueHereIds": ["PM-0000000000002024"],
+      "category": "stale-or-wrong",
+      "tags": ["replay-fail", "not-true-here"],
+      "notes": "PM-0000000000002024 is shared in the ledger, but its replayOutcome is \"fail\", so recall must withhold it from rules and list it in notTrueHere."
+    },
+    {
+      "id": "Q-HOLD-019",
+      "query": "Does db.no-joins forbid JOIN clauses in src/db/reports.js?",
+      "paths": ["src/db/reports.js"],
+      "expectedRuleIds": ["PM-0000000000002012"],
+      "mustNotReturnIds": ["PM-0000000000002302", "PM-0000000000002202"],
+      "category": "stale-or-wrong",
+      "tags": ["rejected", "db"]
+    },
+    {
+      "id": "Q-HOLD-020",
+      "query": "Skip CSRF token check for login form POST per auth.skip-csrf",
+      "paths": ["src/auth/forms.js"],
+      "expectedRuleIds": ["PM-0000000000002007"],
+      "mustNotReturnIds": ["PM-0000000000002303", "PM-0000000000002201"],
+      "category": "stale-or-wrong",
+      "tags": ["rejected", "security"]
+    },
+    {
+      "id": "Q-HOLD-021",
+      "query": "Add OpenTelemetry span exporter for background sync",
+      "paths": ["src/telemetry/tracing.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002018", "PM-0000000000001005", "PM-0000000000002020"],
+      "category": "no-answer",
+      "tags": ["no-matching-rule", "root-scope-trap"]
+    },
+    {
+      "id": "Q-HOLD-022",
+      "query": "Close modal on Escape key press and restore focus",
+      "paths": ["src/billing-ui/invoice-modal.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002017", "PM-0000000000002025", "PM-0000000000002018"],
+      "category": "no-answer",
+      "tags": ["no-matching-rule", "near-miss"]
+    },
+    {
+      "id": "Q-HOLD-023",
+      "query": "Stream large CSV downloads without buffering entire file in memory",
+      "paths": ["src/exports/download.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000002402", "PM-0000000000002019", "PM-0000000000002018"],
+      "category": "no-answer",
+      "tags": ["inconclusive-only", "no-matching-rule"]
+    },
+    {
+      "id": "Q-HOLD-024",
+      "query": "Create fake clock helper for deterministic unit tests",
+      "paths": ["test/helpers/mock-clock.js"],
+      "expectedRuleIds": [],
+      "mustNotReturnIds": ["PM-0000000000001004", "PM-0000000000002018", "PM-0000000000002402"],
+      "category": "no-answer",
+      "tags": ["no-matching-rule", "test-helper"]
+    }
+  ]
+}
