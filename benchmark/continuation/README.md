@@ -1,11 +1,12 @@
 # Cross-agent continuation benchmark
 
 Read [the fixed protocol](PROTOCOL.md) before execution. Run commands at
-the repository root with Node 22.18 or later and Git. No npm dependencies.
+the repository root with Go 1.27+ (`proofmemory-bench` or `go run ./cmd/proofmemory-bench`),
+Git, and Node 22.18 or later (for proof grading). No third-party dependencies.
 
 ```sh
-node benchmark/continuation/run.ts --dry-run
-npm test
+proofmemory-bench continuation --dry-run
+go test ./...
 ```
 
 The rehearsal runs all 48 slots in temporary storage. Its stand-in reads the
@@ -19,7 +20,7 @@ Only the following command spends provider usage. Run it again after an
 interruption to fill the unreserved slots.
 
 ```sh
-node benchmark/continuation/run.ts --execute
+proofmemory-bench continuation --execute
 ```
 
 Use an unprivileged account on Linux with user, mount and PID namespaces
@@ -47,10 +48,10 @@ stderr can contain sensitive data.
 ## Results
 
 ```sh
-node benchmark/continuation/run.ts --report
+proofmemory-bench continuation --report
 ```
 
-This command needs only Node and the saved data. It regenerates
+This command needs only Go 1.27+ (or the installed `proofmemory-bench` binary) and the saved data. It regenerates
 `results/benchmark/continuation/summary.md` without replaying code or
 launching agents. Each directory next to `plan.json` reserves one launch.
 It contains the request and starting module, raw process result including

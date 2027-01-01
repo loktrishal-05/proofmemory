@@ -1,0 +1,50 @@
+{
+  "cli-doctor-corrupt-ledger": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"node\": \"<NODE>\",\n  \"repository\": \"ok\",\n  \"ledger\": \"failed at line 1: Invalid ledger JSON at line 1\",\n  \"testLimits\": \"ok\",\n  \"meko\": \"failed: Set MEKO_API_KEY and MEKO_DATAPACK_ID in the environment or .env\"\n}\n",
+    "stderr": ""
+  },
+  "cli-doctor-no-creds": {
+    "exit": 4,
+    "files": {},
+    "stdout": "{\n  \"node\": \"<NODE>\",\n  \"repository\": \"ok\",\n  \"ledger\": \"ok, 0 records\",\n  \"testLimits\": \"ok\",\n  \"meko\": \"failed: Set MEKO_API_KEY and MEKO_DATAPACK_ID in the environment or .env\"\n}\n",
+    "stderr": ""
+  },
+  "cli-doctor-rules-bad-ref": {
+    "exit": 1,
+    "files": {},
+    "stdout": "",
+    "stderr": "Command failed: git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.autocrlf=false rev-parse --verify --end-of-options absent^{commit}\nfatal: Needed a single revision\n\n"
+  },
+  "cli-doctor-rules-broken-and-error": {
+    "exit": 3,
+    "files": {},
+    "stdout": "{\n  \"ref\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"holds\": [],\n  \"broken\": [\n    {\n      \"id\": \"PM-adcc362b4ebf5e7a\",\n      \"ruleKey\": \"api.error-envelope\",\n      \"claim\": \"API handlers return errors as { error: { code, message } }, never as a plain string.\",\n      \"why\": \"orders.js must return { error: { code, message } } + actual - expected + 'undefined' - 'string'\",\n      \"nextSteps\": [\n        \"proofmemory revoke PM-adcc362b4ebf5e7a --reason \\\"Rule no longer holds\\\"\",\n        \"For a replacement, run proofmemory submit --file decision.json with the same ruleKey (api.error-envelope).\"\n      ]\n    }\n  ],\n  \"couldNotCheck\": [\n    {\n      \"id\": \"PM-0123456789abcdef\",\n      \"ruleKey\": \"shop.config\",\n      \"claim\": \"The configuration loads\",\n      \"why\": \"'Missing configuration'\"\n    }\n  ]\n}\n",
+    "stderr": ""
+  },
+  "cli-doctor-rules-corrupt-ledger": {
+    "exit": 1,
+    "files": {},
+    "stdout": "",
+    "stderr": "The ledger was changed at line 1: Invalid ledger JSON at line 1. Run \"proofmemory audit\"\n"
+  },
+  "cli-doctor-rules-empty": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"ref\": \"HEAD\",\n  \"holds\": [],\n  \"broken\": [],\n  \"couldNotCheck\": []\n}\n",
+    "stderr": ""
+  },
+  "cli-doctor-rules-mixed-error": {
+    "exit": 5,
+    "files": {},
+    "stdout": "{\n  \"ref\": \"HEAD\",\n  \"holds\": [\n    {\n      \"id\": \"PM-adcc362b4ebf5e7a\",\n      \"ruleKey\": \"api.error-envelope\",\n      \"claim\": \"API handlers return errors as { error: { code, message } }, never as a plain string.\",\n      \"why\": \"Proof test passed\"\n    }\n  ],\n  \"broken\": [],\n  \"couldNotCheck\": [\n    {\n      \"id\": \"PM-0123456789abcdef\",\n      \"ruleKey\": \"shop.config\",\n      \"claim\": \"The configuration loads\",\n      \"why\": \"'Missing configuration'\"\n    }\n  ]\n}\n",
+    "stderr": ""
+  },
+  "cli-doctor-rules-pass": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"ref\": \"HEAD\",\n  \"holds\": [\n    {\n      \"id\": \"PM-adcc362b4ebf5e7a\",\n      \"ruleKey\": \"api.error-envelope\",\n      \"claim\": \"API handlers return errors as { error: { code, message } }, never as a plain string.\",\n      \"why\": \"Proof test passed\"\n    }\n  ],\n  \"broken\": [],\n  \"couldNotCheck\": []\n}\n",
+    "stderr": ""
+  }
+}

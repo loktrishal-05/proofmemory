@@ -2,21 +2,19 @@ package parity
 
 import (
 	"bytes"
-	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"net/http/httptest"
+
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/loktrishal-05/proofmemory/internal/brief"
 	contextfit "github.com/loktrishal-05/proofmemory/internal/context"
@@ -32,26 +30,6 @@ import (
 func s3IntPtr(v int) *int       { return &v }
 func s3StrPtr(v string) *string { return &v }
 func s3BoolPtr(v bool) *bool    { return &v }
-
-func s3Bridge(t *testing.T, command, repo string, fields ...any) *jsjson.Object {
-	t.Helper()
-	request := jsjson.New(fields...)
-	request.Set("command", command)
-	request.Set("repo", repo)
-	file := filepath.Join(t.TempDir(), "request.json")
-	check(t, os.WriteFile(file, []byte(jsjson.Stringify(request, 0)), 0600))
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "node", "slice3_bridge.mjs", file)
-	cmd.Env = append(os.Environ(), "NODE_OPTIONS=")
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("TypeScript %s: %v\n%s", command, err, stderr.String())
-	}
-	return parse(t, string(out)).(*jsjson.Object)
-}
 
 func s3ErrorKind(err error) string {
 	var invalid *gate.InvalidInput
@@ -72,10 +50,10 @@ func s3ErrorKind(err error) string {
 func s3CompareErr(t *testing.T, goErr error, ts *jsjson.Object) {
 	t.Helper()
 	if goErr == nil {
-		t.Fatalf("expected Go error matching TS %s", jsjson.Stringify(ts, 0))
+		t.Fatalf("expected Go error matching recording %s", jsjson.Stringify(ts, 0))
 	}
 	if ts.Get("kind") == jsjson.Undefined {
-		t.Fatalf("expected TS error matching Go %s: %s, got %s", s3ErrorKind(goErr), goErr.Error(), jsjson.Stringify(ts, 0))
+		t.Fatalf("expected recorded error matching Go %s: %s, got %s", s3ErrorKind(goErr), goErr.Error(), jsjson.Stringify(ts, 0))
 	}
 	compareJSON(t, jsjson.New("kind", s3ErrorKind(goErr), "message", goErr.Error()), ts)
 }
@@ -83,35 +61,36 @@ func s3CompareErr(t *testing.T, goErr error, ts *jsjson.Object) {
 func s3MustResult(t *testing.T, ts *jsjson.Object) any {
 	t.Helper()
 	if ts.Get("kind") != jsjson.Undefined {
-		t.Fatalf("unexpected TypeScript error: %s", jsjson.Stringify(ts, 0))
+		t.Fatalf("unexpected error in recording: %s", jsjson.Stringify(ts, 0))
 	}
 	return ts.Get("result")
 }
 
-func s3LastTimestamp(t *testing.T, path, field string) string {
+func verifyPublication(t *testing.T, publication, receipt *jsjson.Object) {
 	t.Helper()
-	lines, err := ledger.LoadLines(path)
-	check(t, err)
-	if len(lines.Records) == 0 {
-		t.Fatalf("no records in %s", path)
+	canonicalReceipt := jsjson.CanonicalJSON(receipt)
+	compareRecordedText(t, jsjson.CanonicalJSON(publication.Get("receipt")), canonicalReceipt)
+	artifact := publication.Get("artifact").(*jsjson.Object)
+	metadata := publication.Get("metadata").(*jsjson.Object)
+	wantArtifactHash := ledger.SHA256(canonicalReceipt)
+	if got := metadata.String("receiptHash"); got != receipt.String("hash") {
+		t.Errorf("publication receiptHash = %q, want %q", got, receipt.String("hash"))
 	}
-	return lines.Records[len(lines.Records)-1].(*jsjson.Object).String(field)
-}
-
-func s3CompareFiles(t *testing.T, goPath, tsPath string) {
-	t.Helper()
-	a, err := os.ReadFile(goPath)
-	check(t, err)
-	b, err := os.ReadFile(tsPath)
-	check(t, err)
-	if !bytes.Equal(a, b) {
-		t.Fatalf("files differ:\nGo (%s):\n%s\nTS (%s):\n%s", goPath, string(a), tsPath, string(b))
+	if got := metadata.String("artifactHash"); got != wantArtifactHash {
+		t.Errorf("publication artifactHash = %q, want %q", got, wantArtifactHash)
+	}
+	if got := artifact.String("hash"); got != wantArtifactHash {
+		t.Errorf("publication artifact.hash = %q, want %q", got, wantArtifactHash)
+	}
+	wantDigest := ledger.SHA256(jsjson.CanonicalJSON(publication.Without("digest")))
+	if got := publication.String("digest"); got != wantDigest {
+		t.Errorf("publication digest = %q, want %q", got, wantDigest)
 	}
 }
 
 func s3CopyRepo(t *testing.T, src, base string) string {
 	t.Helper()
-	dst := filepath.Join(t.TempDir(), "typescript checkout")
+	dst := filepath.Join(t.TempDir(), "isolated checkout")
 	gitFixture(t, src, "worktree", "add", "--detach", "--quiet", dst, base)
 	t.Cleanup(func() {
 		gitFixture(t, src, "worktree", "remove", "--force", dst)
@@ -127,13 +106,25 @@ func s3CopyLedger(t *testing.T, fromRepo, toRepo string) {
 	check(t, os.WriteFile(store.LedgerPath(toRepo), data, 0600))
 }
 
-func s3RecordBoth(t *testing.T, goRepo, tsRepo string, entry *jsjson.Object) {
+func recordAndCompare(t *testing.T, repo string, entry *jsjson.Object) {
 	t.Helper()
-	got, err := store.Record(goRepo, entry, nil)
+	got, err := store.Record(repo, entry, nil)
 	check(t, err)
-	want := tsGate(t, "record", tsRepo, "entry", entry)
-	compareJSON(t, got, want.Get("result"))
-	s3CompareFiles(t, store.LedgerPath(goRepo), store.LedgerPath(tsRepo))
+	verifyReceiptHash(t, "Go", got)
+	compareJSON(t, got, nextRecordedObject(t, "gate-record").Get("result"))
+	compareRecordedLines(t, store.LedgerPath(repo), "file-ledger.jsonl", false)
+}
+
+func assertCanonicalLedger(t *testing.T, repo string, records []any) {
+	t.Helper()
+	var want strings.Builder
+	for _, entry := range records {
+		want.WriteString(jsjson.CanonicalJSON(entry))
+		want.WriteByte('\n')
+	}
+	got, err := os.ReadFile(store.LedgerPath(repo))
+	check(t, err)
+	compareRecordedText(t, string(got), want.String())
 }
 
 func s3StripElapsed(t *testing.T, report *jsjson.Object) *jsjson.Object {
@@ -179,7 +170,7 @@ var s3DefaultSchemas = []s3Schema{
 
 type s3FakeMeko struct {
 	mu          sync.Mutex
-	server      *httptest.Server
+	url         string
 	private     []*jsjson.Object
 	promoted    []*jsjson.Object
 	files       []string
@@ -197,13 +188,12 @@ func s3StartFakeMeko(t *testing.T) *s3FakeMeko {
 		requests: []any{},
 		schemas:  append([]s3Schema(nil), s3DefaultSchemas...),
 	}
-	f.server = httptest.NewServer(http.HandlerFunc(f.handle))
-	t.Cleanup(f.server.Close)
+	f.url = fixtureHTTP(t, "meko", http.HandlerFunc(f.handle))
 	return f
 }
 
 func (f *s3FakeMeko) connect(key string) *meko.Client {
-	return meko.New(key, "d1", f.server.URL+"/mcp")
+	return meko.New(key, "d1", f.url+"/mcp")
 }
 
 func (f *s3FakeMeko) snapshot() *jsjson.Object {
@@ -255,7 +245,7 @@ func (f *s3FakeMeko) runToolLocked(name string, args *jsjson.Object) *jsjson.Obj
 	case "artifact_put":
 		return jsjson.New("content_hash", "h")
 	case "memory_add":
-		row := jsjson.New("id", fmt.Sprintf("m%d", len(f.private)+1), "data", args.Get("text"))
+		row := jsjson.New("id", fmt.Sprintf("m%d", len(f.private)+len(f.promoted)+1), "data", args.Get("text"))
 		f.private = append(f.private, row)
 		return jsjson.New("results", []any{})
 	case "memory_get_all":
@@ -309,7 +299,7 @@ func (f *s3FakeMeko) runToolLocked(name string, args *jsjson.Object) *jsjson.Obj
 		if known {
 			return jsjson.New("already_uploaded", true, "url", "")
 		}
-		return jsjson.New("url", f.server.URL+"/upload", "fields", jsjson.New("policy", "p"), "key", "k1")
+		return jsjson.New("url", f.url+"/upload", "fields", jsjson.New("policy", "p"), "key", "k1")
 	case "knowledgebase_document_status":
 		return jsjson.New("state", "completed")
 	default:
@@ -423,13 +413,7 @@ func (f *s3FakeMeko) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		result = jsjson.New("content", []any{jsjson.New("type", "text", "text", jsjson.Stringify(value, 0))})
 		if lose {
-			if hj, ok := w.(http.Hijacker); ok {
-				if conn, _, err := hj.Hijack(); err == nil {
-					conn.Close()
-					return
-				}
-			}
-			w.WriteHeader(500)
+			w.(*fixtureResponse).dropped = true
 			return
 		}
 	}
@@ -437,24 +421,6 @@ func (f *s3FakeMeko) handle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Mcp-Session-Id", "s1")
 	payload := jsjson.Stringify(jsjson.New("jsonrpc", "2.0", "id", message.Get("id"), "result", result), 0)
 	_, _ = fmt.Fprintf(w, "event: message\ndata: %s\n\n", payload)
-}
-
-func s3CloneFakeObj(f *s3FakeMeko) *jsjson.Object {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	priv := make([]any, len(f.private))
-	for i, r := range f.private {
-		priv[i] = r
-	}
-	prom := make([]any, len(f.promoted))
-	for i, r := range f.promoted {
-		prom[i] = r
-	}
-	files := make([]any, len(f.files))
-	for i, s := range f.files {
-		files[i] = s
-	}
-	return jsjson.New("private", priv, "promoted", prom, "files", files)
 }
 
 func TestMekoParity(t *testing.T) {
@@ -481,7 +447,7 @@ func TestMekoParity(t *testing.T) {
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
 				err := meko.CheckMekoError("knowledgebase_search", tc.value, tc.isError, tc.text)
-				ts := s3Bridge(t, "check-meko-error", "", "name", "knowledgebase_search", "value", tc.value, "isError", tc.isError, "text", tc.text)
+				ts := nextRecordedObject(t, "slice-check-meko-error")
 				if err == nil {
 					if s3MustResult(t, ts) != nil {
 						t.Fatalf("expected nil TS result, got %s", jsjson.Stringify(ts, 0))
@@ -497,7 +463,7 @@ func TestMekoParity(t *testing.T) {
 		t.Setenv("MEKO_API_KEY", "")
 		t.Setenv("MEKO_DATAPACK_ID", "")
 		_, err := meko.FromEnvironment()
-		ts := s3Bridge(t, "meko-from-env", "", "env", jsjson.New("MEKO_API_KEY", nil, "MEKO_DATAPACK_ID", nil))
+		ts := nextRecordedObject(t, "slice-meko-from-env")
 		s3CompareErr(t, err, ts)
 	})
 
@@ -505,11 +471,11 @@ func TestMekoParity(t *testing.T) {
 		fake := s3StartFakeMeko(t)
 		problems, err := fake.connect("test-key").CheckTools()
 		check(t, err)
-		ts := s3MustResult(t, s3Bridge(t, "meko-check-tools", "")).(*jsjson.Object)
+		ts := s3MustResult(t, nextRecordedObject(t, "slice-meko-check-tools")).(*jsjson.Object)
 		compareJSON(t, jsjson.New("problems", problems, "state", fake.snapshot()), ts)
 
 		_, authErr := fake.connect("wrong").Search("q", 5)
-		tsAuth := s3Bridge(t, "meko-check-tools", "", "key", "wrong")
+		tsAuth := nextRecordedObject(t, "slice-meko-check-tools")
 		// Wait: CheckTools fails at initialize with 401 too, compare directly.
 		_, authErr2 := fake.connect("wrong").CheckTools()
 		s3CompareErr(t, authErr2, tsAuth)
@@ -518,20 +484,14 @@ func TestMekoParity(t *testing.T) {
 		}
 
 		fake2 := s3StartFakeMeko(t)
-		schemaMap := jsjson.New()
 		for i := range fake2.schemas {
 			if fake2.schemas[i].name == "memory_promote" {
 				fake2.schemas[i].keys = []string{"conversation_id"}
 			}
-			keys := make([]any, len(fake2.schemas[i].keys))
-			for j, k := range fake2.schemas[i].keys {
-				keys[j] = k
-			}
-			schemaMap.Set(fake2.schemas[i].name, keys)
 		}
 		problems2, err := fake2.connect("test-key").CheckTools()
 		check(t, err)
-		ts2 := s3MustResult(t, s3Bridge(t, "meko-check-tools", "", "fake", jsjson.New("schemas", schemaMap))).(*jsjson.Object)
+		ts2 := s3MustResult(t, nextRecordedObject(t, "slice-meko-check-tools")).(*jsjson.Object)
 		compareJSON(t, jsjson.New("problems", problems2, "state", fake2.snapshot()), ts2)
 	})
 
@@ -545,15 +505,13 @@ func TestMekoParity(t *testing.T) {
 			jsjson.New("id", "bad", "data", "Reworded without id", "metadata", jsjson.Stringify(jsjson.New("receiptHash", hash), 0)),
 			jsjson.New("id", "good", "data", "Reworded ["+id+"]", "metadata", jsjson.Stringify(jsjson.New("receiptHash", hash), 0)),
 		}
-		fakeObj := s3CloneFakeObj(fake)
 		found, err := fake.connect("test-key").FindMemory(text, id, hash, false, nil)
 		check(t, err)
 		var goFound any
 		if found != nil {
 			goFound = found
 		}
-		ts := s3MustResult(t, s3Bridge(t, "meko-find-memory", "",
-			"fake", fakeObj, "text", text, "receiptId", id, "receiptHash", hash, "promoted", false)).(*jsjson.Object)
+		ts := s3MustResult(t, nextRecordedObject(t, "slice-meko-find-memory")).(*jsjson.Object)
 		compareJSON(t, jsjson.New("found", goFound, "state", fake.snapshot()), ts)
 	})
 
@@ -567,8 +525,7 @@ func TestMekoParity(t *testing.T) {
 		check(t, err)
 		searchRes, err := client.Search("style", 20)
 		check(t, err)
-		ts := s3MustResult(t, s3Bridge(t, "meko-upload-and-search", "",
-			"filename", "style.md", "content", content, "query", "style", "limit", 20)).(*jsjson.Object)
+		ts := s3MustResult(t, nextRecordedObject(t, "slice-meko-upload-and-search")).(*jsjson.Object)
 		compareJSON(t, jsjson.New("first", first, "second", second, "search", searchRes, "state", fake.snapshot()), ts)
 	})
 
@@ -586,14 +543,13 @@ func TestMekoParity(t *testing.T) {
 		}
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
-				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				url := fixtureHTTP(t, "reply", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					w.Header().Set("Content-Type", tc.ctype)
 					w.WriteHeader(tc.status)
 					_, _ = w.Write([]byte(tc.body))
 				}))
-				defer srv.Close()
-				_, err := meko.New("test-key", "d1", srv.URL).Search("q", 5)
-				ts := s3Bridge(t, "meko-url-search", "", "url", srv.URL, "query", "q", "limit", 5)
+				_, err := meko.New("test-key", "d1", url).Search("q", 5)
+				ts := nextRecordedObject(t, "slice-meko-url-search")
 				s3CompareErr(t, err, ts)
 			})
 		}
@@ -611,34 +567,6 @@ func TestContextPackParity(t *testing.T) {
 		NextSteps:             []string{"Synchronise the trusted ledger for this project and retry recall."},
 		IgnoredWithoutReceipt: 2,
 	}
-	diagToObj := func(d contextfit.Diagnostics) *jsjson.Object {
-		nt := make([]any, len(d.NotTrueHere))
-		for i, w := range d.NotTrueHere {
-			nt[i] = jsjson.New("id", w.ID, "ruleKey", w.RuleKey, "why", w.Why)
-		}
-		cn := make([]any, len(d.CouldNotCheck))
-		for i, w := range d.CouldNotCheck {
-			cn[i] = jsjson.New("id", w.ID, "ruleKey", w.RuleKey, "why", w.Why)
-		}
-		o := jsjson.New("ref", d.Ref)
-		if d.Commit != "" {
-			o.Set("commit", d.Commit)
-		}
-		if d.Events != nil {
-			evs := make([]any, len(d.Events))
-			for i, e := range d.Events {
-				evs[i] = jsjson.New("id", e.ID, "status", e.Status)
-			}
-			o.Set("events", evs)
-		}
-		o.Set("source", d.Source)
-		o.Set("notTrueHere", nt)
-		o.Set("couldNotCheck", cn)
-		o.Set("missingReceiptIds", d.MissingReceiptIds)
-		o.Set("nextSteps", d.NextSteps)
-		o.Set("ignoredWithoutReceipt", d.IgnoredWithoutReceipt)
-		return o
-	}
 	rule := contextfit.Rule{
 		ID:          "PM-0000000000000001",
 		RuleKey:     "shop.names",
@@ -648,36 +576,10 @@ func TestContextPackParity(t *testing.T) {
 		ProvenBy:    "codex",
 		ConfirmedBy: "reported",
 	}
-	ruleToObj := func(r contextfit.Rule) *jsjson.Object {
-		return jsjson.New("id", r.ID, "ruleKey", r.RuleKey, "claim", r.Claim, "reason", r.Reason,
-			"paths", r.Paths, "provenBy", r.ProvenBy, "confirmedBy", r.ConfirmedBy)
-	}
 	runCase := func(t *testing.T, d contextfit.Diagnostics, rules []contextfit.Rule, standards []string, opts contextfit.Options) {
 		t.Helper()
-		tsRules := make([]any, len(rules))
-		for i, r := range rules {
-			tsRules[i] = ruleToObj(r)
-		}
-		tsOpts := jsjson.New("brief", opts.Brief,
-			"hasExplain", opts.Explain != nil,
-			"hasMaxBytes", opts.MaxBytes != nil,
-			"hasMaxResponseBytes", opts.MaxResponseBytes != nil,
-			"hasLimit", opts.Limit != nil,
-		)
-		if opts.Explain != nil {
-			tsOpts.Set("explain", *opts.Explain)
-		}
-		if opts.MaxBytes != nil {
-			tsOpts.Set("maxBytes", *opts.MaxBytes)
-		}
-		if opts.MaxResponseBytes != nil {
-			tsOpts.Set("maxResponseBytes", *opts.MaxResponseBytes)
-		}
-		if opts.Limit != nil {
-			tsOpts.Set("limit", *opts.Limit)
-		}
 		goRes, err := contextfit.PackRecall(d, rules, standards, nil, opts)
-		ts := s3Bridge(t, "pack-recall", "", "diagnostics", diagToObj(d), "eligible", tsRules, "standards", standards, "withheld", []any{}, "options", tsOpts)
+		ts := nextRecordedObject(t, "slice-pack-recall")
 		if err != nil {
 			s3CompareErr(t, err, ts)
 			return
@@ -739,7 +641,6 @@ func (s s3PromoteSpoof) Promote(memoryID string) error {
 func TestMemoryShareRecallReviewParity(t *testing.T) {
 	clearEnvironmentSecrets(t)
 	repo, base := newFixture(t)
-	tsRepo := s3CopyRepo(t, repo, base)
 
 	fixedSource := "import './dep/index.mjs';\nexport const value = 2;\n"
 	proof := testHeader + valueImport + "test('value', () => assert.equal(value, 2, 'requires the fix'));\n"
@@ -747,46 +648,48 @@ func TestMemoryShareRecallReviewParity(t *testing.T) {
 	goodPatch := makePatch(t, repo, base, fixedFiles)
 	badPatch := makePatch(t, repo, base, map[string]string{"src/value.mjs": fixedSource})
 
-	submitBoth := func(key, patch, claim string) *jsjson.Object {
+	submit := func(key, patch, claim string) *jsjson.Object {
 		t.Helper()
 		input := jsjson.New("ruleKey", key, "claim", claim, "reason", "A focused proof",
 			"paths", []any{"src"}, "baseSha", base, "patch", patch, "agent", "codex")
 		actual, err := gate.Submit(repo, input)
 		check(t, err)
-		ts := s3MustResult(t, s3Bridge(t, "submit", tsRepo, "decision", input, "at", actual.String("at"))).(*jsjson.Object)
-		compareJSON(t, actual, ts)
+		ts := s3MustResult(t, nextRecordedObject(t, "slice-submit")).(*jsjson.Object)
+		compareReceiptJSON(t, actual, ts)
 		return actual
 	}
 
-	verified := submitBoth("value.rule", goodPatch, "Use the proven value")
+	verified := submit("value.rule", goodPatch, "Use the proven value")
 	id := verified.String("id")
-	rejected := submitBoth("value.bad", badPatch, "No test here")
+	rejected := submit("value.bad", badPatch, "No test here")
 	badID := rejected.String("id")
 
 	t.Run("memoryText and publication", func(t *testing.T) {
-		compareJSON(t, memory.MemoryText(verified), s3MustResult(t, s3Bridge(t, "memory-text", repo, "receipt", verified)))
+		compareJSON(t, memory.MemoryText(verified), s3MustResult(t, nextRecordedObject(t, "slice-memory-text")))
 
 		pub, err := memory.Publication(repo, id, s3StrPtr("d1"), nil)
 		check(t, err)
-		tsPub := s3MustResult(t, s3Bridge(t, "publication", tsRepo, "id", id, "hasDatapackId", true, "datapackId", "d1", "hasMemoryId", false))
+		verifyPublication(t, pub, verified)
+		tsPub := s3MustResult(t, nextRecordedObject(t, "slice-publication"))
 		compareJSON(t, pub, tsPub)
 
 		pubRep, err := memory.Publication(repo, id, s3StrPtr("d1"), s3StrPtr("m9"))
 		check(t, err)
-		tsPubRep := s3MustResult(t, s3Bridge(t, "publication", tsRepo, "id", id, "hasDatapackId", true, "datapackId", "d1", "hasMemoryId", true, "memoryId", "m9"))
+		verifyPublication(t, pubRep, verified)
+		tsPubRep := s3MustResult(t, nextRecordedObject(t, "slice-publication"))
 		compareJSON(t, pubRep, tsPubRep)
 
 		_, errBad := memory.Publication(repo, badID, s3StrPtr("d1"), nil)
-		s3CompareErr(t, errBad, s3Bridge(t, "publication", tsRepo, "id", badID, "hasDatapackId", true, "datapackId", "d1", "hasMemoryId", false))
+		s3CompareErr(t, errBad, nextRecordedObject(t, "slice-publication"))
 
 		_, errMissing := memory.Publication(repo, "PM-0000000000000000", s3StrPtr("d1"), nil)
-		s3CompareErr(t, errMissing, s3Bridge(t, "publication", tsRepo, "id", "PM-0000000000000000", "hasDatapackId", true, "datapackId", "d1", "hasMemoryId", false))
+		s3CompareErr(t, errMissing, nextRecordedObject(t, "slice-publication"))
 
 		_, errEmpty := memory.Publication(repo, id, s3StrPtr("d1"), s3StrPtr("  "))
-		s3CompareErr(t, errEmpty, s3Bridge(t, "publication", tsRepo, "id", id, "hasDatapackId", true, "datapackId", "d1", "hasMemoryId", true, "memoryId", "  "))
+		s3CompareErr(t, errEmpty, nextRecordedObject(t, "slice-publication"))
 
 		_, errSecret := memory.Publication(repo, id, s3StrPtr("ghp_example123456"), nil)
-		s3CompareErr(t, errSecret, s3Bridge(t, "publication", tsRepo, "id", id, "hasDatapackId", true, "datapackId", "ghp_example123456", "hasMemoryId", false))
+		s3CompareErr(t, errSecret, nextRecordedObject(t, "slice-publication"))
 	})
 
 	t.Run("share cancel, spoof, lost reply, revoke hook, full promote", func(t *testing.T) {
@@ -794,7 +697,7 @@ func TestMemoryShareRecallReviewParity(t *testing.T) {
 		_, cancelErr := memory.Share(repo, id, fake.connect("test-key"), func(*jsjson.Object) (string, bool, error) {
 			return "", false, nil
 		})
-		tsCancel := s3MustResult(t, s3Bridge(t, "share", tsRepo, "id", id, "confirm", "undefined")).(*jsjson.Object)
+		tsCancel := s3MustResult(t, nextRecordedObject(t, "slice-share")).(*jsjson.Object)
 		s3CompareErr(t, cancelErr, tsCancel.Get("error").(*jsjson.Object))
 		compareJSON(t, fake.snapshot(), tsCancel.Get("state"))
 
@@ -811,7 +714,7 @@ func TestMemoryShareRecallReviewParity(t *testing.T) {
 		_, spoofErr := memory.Share(repo, id, spoofClient, func(plan *jsjson.Object) (string, bool, error) {
 			return id + " " + plan.String("digest"), true, nil
 		})
-		tsSpoof := s3MustResult(t, s3Bridge(t, "share", tsRepo, "id", id, "confirm", "match", "spoofPromote", true)).(*jsjson.Object)
+		tsSpoof := s3MustResult(t, nextRecordedObject(t, "slice-share")).(*jsjson.Object)
 		s3CompareErr(t, spoofErr, tsSpoof.Get("error").(*jsjson.Object))
 		compareJSON(t, spoofFake.snapshot(), tsSpoof.Get("state"))
 
@@ -822,20 +725,17 @@ func TestMemoryShareRecallReviewParity(t *testing.T) {
 				_, lErr := memory.Share(repo, id, lf.connect("test-key"), func(plan *jsjson.Object) (string, bool, error) {
 					return id + " " + plan.String("digest"), true, nil
 				})
-				tsLost := s3MustResult(t, s3Bridge(t, "share", tsRepo, "id", id, "confirm", "match",
-					"fake", jsjson.New("loseReplyOf", tool))).(*jsjson.Object)
+				tsLost := s3MustResult(t, nextRecordedObject(t, "slice-share")).(*jsjson.Object)
 				s3CompareErr(t, lErr, tsLost.Get("error").(*jsjson.Object))
 				compareJSON(t, lf.snapshot(), tsLost.Get("state"))
 			})
 		}
 
-		// Revoke hook stops subsequent calls on a separate checkout pair.
+		// Revoke hook stops subsequent calls on a separate checkout.
 		for _, step := range []string{"memory_get_all", "memory_add"} {
 			t.Run("revoke-after-"+step, func(t *testing.T) {
 				gr := s3CopyRepo(t, repo, base)
-				tr := s3CopyRepo(t, repo, base)
 				s3CopyLedger(t, repo, gr)
-				s3CopyLedger(t, repo, tr)
 				hf := s3StartFakeMeko(t)
 				hf.afterCall = func(name string) {
 					if name == step {
@@ -845,23 +745,49 @@ func TestMemoryShareRecallReviewParity(t *testing.T) {
 				_, hErr := memory.Share(gr, id, hf.connect("test-key"), func(plan *jsjson.Object) (string, bool, error) {
 					return id + " " + plan.String("digest"), true, nil
 				})
-				tsHook := s3MustResult(t, s3Bridge(t, "share", tr, "id", id, "confirm", "match",
-					"hook", jsjson.New("afterCall", step, "action", "revoke", "reason", "Withdrawn"))).(*jsjson.Object)
+				tsHook := s3MustResult(t, nextRecordedObject(t, "slice-share")).(*jsjson.Object)
 				s3CompareErr(t, hErr, tsHook.Get("error").(*jsjson.Object))
 				compareJSON(t, hf.snapshot(), tsHook.Get("state"))
 			})
 		}
 
-		// Full share succeeds and produces byte-for-byte identical ledger.
+		// Full share succeeds and appends the recorded ledger event.
 		shareFake := s3StartFakeMeko(t)
+		var artifactHash string
 		sharedOut, err := memory.Share(repo, id, shareFake.connect("test-key"), func(plan *jsjson.Object) (string, bool, error) {
+			verifyPublication(t, plan, verified)
+			artifactHash = plan.Get("artifact").(*jsjson.Object).String("hash")
 			return id + " " + plan.String("digest"), true, nil
 		})
 		check(t, err)
-		sharedAt := s3LastTimestamp(t, store.LedgerPath(repo), "at")
-		tsShare := s3MustResult(t, s3Bridge(t, "share", tsRepo, "id", id, "confirm", "match", "at", sharedAt)).(*jsjson.Object)
-		compareJSON(t, jsjson.New("out", sharedOut, "state", shareFake.snapshot()), tsShare)
-		s3CompareFiles(t, store.LedgerPath(repo), store.LedgerPath(tsRepo))
+		state := shareFake.snapshot()
+		var uploads int
+		for _, call := range state.Get("requests").([]any) {
+			tool := call.(*jsjson.Object)
+			args := tool.Get("args").(*jsjson.Object)
+			if tool.String("name") == "memory_add" {
+				metadata := parse(t, args.String("metadata")).(*jsjson.Object)
+				if metadata.String("artifactHash") != artifactHash || metadata.String("receiptHash") != verified.String("hash") {
+					t.Error("memory_add metadata hashes do not match the publication")
+				}
+			}
+			if tool.String("name") != "artifact_put" {
+				continue
+			}
+			uploads++
+			data, err := base64.StdEncoding.DecodeString(args.String("content_base64"))
+			check(t, err)
+			compareRecordedText(t, string(data), jsjson.CanonicalJSON(verified))
+			if got := ledger.SHA256(string(data)); got != artifactHash {
+				t.Errorf("uploaded artifact hash = %q, want %q", got, artifactHash)
+			}
+		}
+		if uploads != 1 {
+			t.Fatalf("got %d artifact uploads, want 1", uploads)
+		}
+		tsShare := s3MustResult(t, nextRecordedObject(t, "slice-share")).(*jsjson.Object)
+		compareJSON(t, jsjson.New("out", sharedOut, "state", state), tsShare)
+		compareRecordedLines(t, store.LedgerPath(repo), "file-ledger.jsonl", false)
 
 		// Repeating share reports Already shared without contacting Meko.
 		againFake := s3StartFakeMeko(t)
@@ -869,27 +795,22 @@ func TestMemoryShareRecallReviewParity(t *testing.T) {
 			return "", false, nil
 		})
 		check(t, err)
-		tsAgain := s3MustResult(t, s3Bridge(t, "share", tsRepo, "id", id, "confirm", "undefined")).(*jsjson.Object)
+		tsAgain := s3MustResult(t, nextRecordedObject(t, "slice-share")).(*jsjson.Object)
 		compareJSON(t, jsjson.New("out", againOut, "state", againFake.snapshot()), tsAgain)
 	})
 
 	t.Run("shareReport", func(t *testing.T) {
 		gr := s3CopyRepo(t, repo, base)
-		tr := s3CopyRepo(t, repo, base)
 		s3CopyLedger(t, repo, gr)
-		s3CopyLedger(t, repo, tr)
-		next := submitBoth("value.rule", goodPatch, "Reported version")
+		next := submit("value.rule", goodPatch, "Reported version")
 		s3CopyLedger(t, repo, gr)
-		s3CopyLedger(t, repo, tr)
 		out, err := memory.ShareReport(gr, next.String("id"), memory.Report{DatapackID: "d1", MemoryID: "m9"}, func(plan *jsjson.Object) (string, bool, error) {
 			return next.String("id") + " " + plan.String("digest"), true, nil
 		})
 		check(t, err)
-		repAt := s3LastTimestamp(t, store.LedgerPath(gr), "at")
-		tsOut := s3MustResult(t, s3Bridge(t, "share-report", tr, "id", next.String("id"),
-			"report", jsjson.New("datapackId", "d1", "memoryId", "m9"), "confirm", "match", "at", repAt))
+		tsOut := s3MustResult(t, nextRecordedObject(t, "slice-share-report"))
 		compareJSON(t, out, tsOut)
-		s3CompareFiles(t, store.LedgerPath(gr), store.LedgerPath(tr))
+		compareRecordedLines(t, store.LedgerPath(gr), "file-ledger.jsonl", false)
 	})
 
 	t.Run("recall, recallDecisions, and recallFrom", func(t *testing.T) {
@@ -902,19 +823,16 @@ func TestMemoryShareRecallReviewParity(t *testing.T) {
 			jsjson.New("error", "denied", "results", []any{}),
 		} {
 			_, err := memory.Recall(repo, badAnswer, "HEAD", memory.RecallOpts{})
-			ts := s3Bridge(t, "recall", tsRepo, "answer", badAnswer, "ref", "HEAD", "paths", []any{}, "brief", false,
-				"hasExplain", false, "hasMaxBytes", false, "hasMaxResponseBytes", false, "hasLimit", false)
+			ts := nextRecordedObject(t, "slice-recall")
 			s3CompareErr(t, err, ts)
 		}
 
 		// Recall validation errors.
 		empty := ""
 		_, errBoth := memory.RecallDecisions(repo, memory.RecallRequest{Query: s3StrPtr("x"), HasMekoAnswer: true, MekoAnswer: jsjson.New("results", []any{})})
-		s3CompareErr(t, errBoth, s3Bridge(t, "recall-decisions", tsRepo, "hasQuery", true, "query", "x", "hasMekoAnswer", true,
-			"mekoAnswer", jsjson.New("results", []any{}), "hasRef", false, "paths", []any{}, "brief", false, "hasExplain", false, "hasMaxBytes", false, "hasMaxResponseBytes", false))
+		s3CompareErr(t, errBoth, nextRecordedObject(t, "slice-recall-decisions"))
 		_, errQ := memory.RecallDecisions(repo, memory.RecallRequest{Query: &empty})
-		s3CompareErr(t, errQ, s3Bridge(t, "recall-decisions", tsRepo, "hasQuery", true, "query", "", "hasMekoAnswer", false,
-			"hasRef", false, "paths", []any{}, "brief", false, "hasExplain", false, "hasMaxBytes", false, "hasMaxResponseBytes", false))
+		s3CompareErr(t, errQ, nextRecordedObject(t, "slice-recall-decisions"))
 
 		// Not true yet at base.
 		searchAnswer := jsjson.New("results", []any{
@@ -924,33 +842,26 @@ func TestMemoryShareRecallReviewParity(t *testing.T) {
 		})
 		early, err := memory.Recall(repo, searchAnswer, "HEAD", memory.RecallOpts{Explain: s3BoolPtr(true)})
 		check(t, err)
-		tsEarly := s3MustResult(t, s3Bridge(t, "recall", tsRepo, "answer", searchAnswer, "ref", "HEAD", "paths", []any{},
-			"brief", false, "hasExplain", true, "explain", true, "hasMaxBytes", false, "hasMaxResponseBytes", false, "hasLimit", false))
+		tsEarly := s3MustResult(t, nextRecordedObject(t, "slice-recall"))
 		compareJSON(t, early, tsEarly)
 
-		// Commit fix on both repos so the rule holds.
-		for _, r := range []string{repo, tsRepo} {
-			for p, c := range fixedFiles {
-				writeFixture(t, r, p, c)
-			}
-			commitFixture(t, r)
+		// Keep the timestamped ledger out of the fixture commit.
+		for path, content := range fixedFiles {
+			writeFixture(t, repo, path, content)
 		}
+		commitFixture(t, repo, "src/value.mjs", proofPath)
 		later, err := memory.Recall(repo, searchAnswer, "HEAD", memory.RecallOpts{Brief: true, MaxResponseBytes: s3IntPtr(1200)})
 		check(t, err)
-		tsLater := s3MustResult(t, s3Bridge(t, "recall", tsRepo, "answer", searchAnswer, "ref", "HEAD", "paths", []any{},
-			"brief", true, "hasExplain", false, "hasMaxBytes", false, "hasMaxResponseBytes", true, "maxResponseBytes", 1200, "hasLimit", false))
+		tsLater := s3MustResult(t, nextRecordedObject(t, "slice-recall"))
 		compareJSON(t, later, tsLater)
 
 		// RecallFrom with source: "meko" against fake server.
 		rfFake := s3StartFakeMeko(t)
 		rfFake.promoted = []*jsjson.Object{jsjson.New("id", "m1", "data", "["+id+"] body")}
 		rfFake.files = []string{"Standard guide"}
-		rfObj := s3CloneFakeObj(rfFake)
 		rfRes, err := memory.RecallFrom(repo, rfFake.connect("test-key"), memory.RecallRequest{Query: s3StrPtr("value"), Explain: s3BoolPtr(true)})
 		check(t, err)
-		tsRF := s3MustResult(t, s3Bridge(t, "recall-decisions", tsRepo, "useFake", true, "fake", rfObj,
-			"hasQuery", true, "query", "value", "hasMekoAnswer", false, "hasRef", false, "paths", []any{},
-			"brief", false, "hasExplain", true, "explain", true, "hasMaxBytes", false, "hasMaxResponseBytes", false)).(*jsjson.Object)
+		tsRF := s3MustResult(t, nextRecordedObject(t, "slice-recall-decisions")).(*jsjson.Object)
 		compareJSON(t, jsjson.New("answer", rfRes, "state", rfFake.snapshot()), tsRF)
 	})
 
@@ -958,7 +869,7 @@ func TestMemoryShareRecallReviewParity(t *testing.T) {
 		head := strings.TrimSpace(gitFixture(t, repo, "rev-parse", "HEAD"))
 		rep, err := memory.Review(repo, base, head, false)
 		check(t, err)
-		tsRep := s3MustResult(t, s3Bridge(t, "review", tsRepo, "base", base, "head", head, "strict", false)).(*jsjson.Object)
+		tsRep := s3MustResult(t, nextRecordedObject(t, "slice-review")).(*jsjson.Object)
 		compareJSON(t, s3StripElapsed(t, rep), s3StripElapsed(t, tsRep))
 
 		// Branch that breaks the rule.
@@ -966,31 +877,29 @@ func TestMemoryShareRecallReviewParity(t *testing.T) {
 		gitFixture(t, repo, "worktree", "add", "-b", "broken", "--quiet", broken, head)
 		t.Cleanup(func() { gitFixture(t, repo, "worktree", "remove", "--force", broken) })
 		writeFixture(t, broken, "src/value.mjs", "export const value = 1;\n")
-		brokenSHA := commitFixture(t, broken)
+		brokenSHA := commitFixture(t, broken, "src/value.mjs")
 
 		badRep, err := memory.Review(repo, head, brokenSHA, false)
 		check(t, err)
-		tsBadRep := s3MustResult(t, s3Bridge(t, "review", tsRepo, "base", head, "head", brokenSHA, "strict", false)).(*jsjson.Object)
+		tsBadRep := s3MustResult(t, nextRecordedObject(t, "slice-review")).(*jsjson.Object)
 		compareJSON(t, s3StripElapsed(t, badRep), s3StripElapsed(t, tsBadRep))
 
 		strictRep, err := memory.Review(repo, head, brokenSHA, true)
 		check(t, err)
-		tsStrict := s3MustResult(t, s3Bridge(t, "review", tsRepo, "base", head, "head", brokenSHA, "strict", true)).(*jsjson.Object)
+		tsStrict := s3MustResult(t, nextRecordedObject(t, "slice-review")).(*jsjson.Object)
 		compareJSON(t, s3StripElapsed(t, strictRep), s3StripElapsed(t, tsStrict))
 
 		rev, err := memory.Revoke(repo, id, "Replaced")
 		check(t, err)
-		revAt := s3LastTimestamp(t, store.LedgerPath(repo), "at")
-		tsRev := s3MustResult(t, s3Bridge(t, "revoke", tsRepo, "id", id, "reason", "Replaced", "at", revAt))
+		tsRev := s3MustResult(t, nextRecordedObject(t, "slice-revoke"))
 		compareJSON(t, rev, tsRev)
-		s3CompareFiles(t, store.LedgerPath(repo), store.LedgerPath(tsRepo))
+		compareRecordedLines(t, store.LedgerPath(repo), "file-ledger.jsonl", false)
 	})
 }
 
 func TestHandoffParity(t *testing.T) {
 	clearEnvironmentSecrets(t)
 	repo, base := newFixture(t)
-	tsRepo := s3CopyRepo(t, repo, base)
 
 	id := "PM-0000000000000001"
 	proofContent := testHeader + valueImport + "test('positive', () => assert.ok(value > 0));\n"
@@ -999,8 +908,8 @@ func TestHandoffParity(t *testing.T) {
 		"reason", "Callers require positive", "paths", []any{"src"}, "verdict", "verified",
 		"tests", []any{jsjson.New("path", "test/pos.test.mjs", "content", proofContent)},
 	)
-	s3RecordBoth(t, repo, tsRepo, receipt)
-	s3RecordBoth(t, repo, tsRepo, jsjson.New("type", "shared", "receiptId", id))
+	recordAndCompare(t, repo, receipt)
+	recordAndCompare(t, repo, jsjson.New("type", "shared", "receiptId", id))
 
 	tasks := []any{
 		jsjson.New("goal", "Add a", "paths", []any{"./src/a.mjs"}, "acceptanceCriteria", []any{"works"}, "receiptIds", []any{id}),
@@ -1008,7 +917,7 @@ func TestHandoffParity(t *testing.T) {
 	}
 	assignments, err := handoff.CreateHandoff(repo, tasks, "HEAD", nil)
 	check(t, err)
-	tsAssign := s3MustResult(t, s3Bridge(t, "handoff-create", tsRepo, "input", tasks, "base", "HEAD", "hasQuery", false))
+	tsAssign := s3MustResult(t, nextRecordedObject(t, "slice-handoff-create"))
 	compareJSON(t, assignments, tsAssign)
 
 	// CreateHandoffWith query against fake Meko.
@@ -1018,11 +927,9 @@ func TestHandoffParity(t *testing.T) {
 	}
 	hf := s3StartFakeMeko(t)
 	hf.promoted = []*jsjson.Object{jsjson.New("id", "m1", "data", id)}
-	hfObj := s3CloneFakeObj(hf)
 	qAssign, err := handoff.CreateHandoffWith(repo, hf.connect("test-key"), plan, "HEAD", s3StrPtr("positive"))
 	check(t, err)
-	tsQ := s3MustResult(t, s3Bridge(t, "handoff-create", tsRepo, "useFake", true, "fake", hfObj,
-		"input", plan, "base", "HEAD", "hasQuery", true, "query", "positive")).(*jsjson.Object)
+	tsQ := s3MustResult(t, nextRecordedObject(t, "slice-handoff-create")).(*jsjson.Object)
 	compareJSON(t, jsjson.New("assignments", qAssign, "state", hf.snapshot()), tsQ)
 
 	// Validation error cases.
@@ -1037,7 +944,7 @@ func TestHandoffParity(t *testing.T) {
 	for i, bad := range badInputs {
 		t.Run(fmt.Sprintf("bad-%d", i), func(t *testing.T) {
 			_, err := handoff.CreateHandoff(repo, bad, "HEAD", nil)
-			ts := s3Bridge(t, "handoff-create", tsRepo, "input", bad, "base", "HEAD", "hasQuery", false)
+			ts := nextRecordedObject(t, "slice-handoff-create")
 			s3CompareErr(t, err, ts)
 		})
 	}
@@ -1062,7 +969,7 @@ func TestHandoffParity(t *testing.T) {
 	}
 	report, err := handoff.CheckHandoff(repo, assignAny, results, heads, base, nil)
 	check(t, err)
-	tsReport := s3MustResult(t, s3Bridge(t, "handoff-check", tsRepo, "input", assignAny, "results", results, "heads", heads, "base", base)).(*jsjson.Object)
+	tsReport := s3MustResult(t, nextRecordedObject(t, "slice-handoff-check")).(*jsjson.Object)
 	compareJSON(t, s3StripCheckElapsed(t, report), s3StripCheckElapsed(t, tsReport))
 
 	// Digest mismatch.
@@ -1070,7 +977,7 @@ func TestHandoffParity(t *testing.T) {
 		"acceptanceCriteria", assignments[0].Get("acceptanceCriteria"), "receiptIds", assignments[0].Get("receiptIds"),
 		"digest", assignments[0].Get("digest"))
 	_, mismatchErr := handoff.CheckHandoff(repo, []any{tampered}, []any{results[0]}, []string{heads[0]}, base, nil)
-	s3CompareErr(t, mismatchErr, s3Bridge(t, "handoff-check", tsRepo, "input", []any{tampered}, "results", []any{results[0]}, "heads", []string{heads[0]}, "base", base))
+	s3CompareErr(t, mismatchErr, nextRecordedObject(t, "slice-handoff-check"))
 }
 
 func TestBriefParity(t *testing.T) {
@@ -1081,82 +988,71 @@ func TestBriefParity(t *testing.T) {
 	gitFixture(t, goRepo, "init", "-q")
 	writeFixture(t, goRepo, "src/value.mjs", "export const value = 1;\n")
 	commitFixture(t, goRepo)
-	tsBriefRepo := t.TempDir()
-	gitFixture(t, tsBriefRepo, "init", "-q")
-	writeFixture(t, tsBriefRepo, "src/value.mjs", "export const value = 1;\n")
-	commitFixture(t, tsBriefRepo)
 
 	goBriefFile := filepath.Join(goRepo, ".git", "proofmemory", "brief.jsonl")
-	tsBriefFile := filepath.Join(tsBriefRepo, ".git", "proofmemory", "brief.jsonl")
 
 	// Empty brief show and add-without-goal error.
 	empty, err := brief.ShowBrief(goRepo, nil)
 	check(t, err)
-	compareJSON(t, empty, s3MustResult(t, s3Bridge(t, "brief-show", tsBriefRepo, "hasMaxBytes", false)))
+	compareJSON(t, empty, s3MustResult(t, nextRecordedObject(t, "slice-brief-show")))
 	_, noGoalErr := brief.AddNote(goRepo, "done", "Too early", "cli")
-	s3CompareErr(t, noGoalErr, s3Bridge(t, "brief-add", tsBriefRepo, "kind", "done", "text", "Too early", "agent", "cli"))
+	s3CompareErr(t, noGoalErr, nextRecordedObject(t, "slice-brief-add"))
 
-	// Goal + notes + close + replace, comparing brief.jsonl byte-for-byte.
+	// Goal + notes + close + replace, checking each saved record and its chain.
 	goalID, err := brief.SetGoal(goRepo, "Fix 🛠", []string{"./src/", "test"}, false)
 	check(t, err)
-	t1 := s3LastTimestamp(t, goBriefFile, "time")
-	compareJSON(t, goalID, s3MustResult(t, s3Bridge(t, "brief-goal", tsBriefRepo, "text", "Fix 🛠", "paths", []any{"./src/", "test"}, "replace", false, "at", t1)))
+	compareBriefReply(t, goBriefFile, goalID, s3MustResult(t, nextRecordedObject(t, "slice-brief-goal")))
 
 	_, dupErr := brief.SetGoal(goRepo, "Second", nil, false)
-	s3CompareErr(t, dupErr, s3Bridge(t, "brief-goal", tsBriefRepo, "text", "Second", "paths", []any{}, "replace", false))
+	s3CompareErr(t, dupErr, nextRecordedObject(t, "slice-brief-goal"))
 
 	cID, err := brief.AddNote(goRepo, "constraint", "Keep \"é\"", "cli")
 	check(t, err)
-	t2 := s3LastTimestamp(t, goBriefFile, "time")
-	compareJSON(t, cID, s3MustResult(t, s3Bridge(t, "brief-add", tsBriefRepo, "kind", "constraint", "text", "Keep \"é\"", "agent", "cli", "at", t2)))
+	compareBriefReply(t, goBriefFile, cID, s3MustResult(t, nextRecordedObject(t, "slice-brief-add")))
 
 	nID, err := brief.AddNote(goRepo, "next", "Inspect it", "agent-a")
 	check(t, err)
-	t3 := s3LastTimestamp(t, goBriefFile, "time")
-	compareJSON(t, nID, s3MustResult(t, s3Bridge(t, "brief-add", tsBriefRepo, "kind", "next", "text", "Inspect it", "agent", "agent-a", "at", t3)))
+	compareBriefReply(t, goBriefFile, nID, s3MustResult(t, nextRecordedObject(t, "slice-brief-add")))
 
 	qID, err := brief.AddNote(goRepo, "question", "Ready?", "cli")
 	check(t, err)
-	t4 := s3LastTimestamp(t, goBriefFile, "time")
-	compareJSON(t, qID, s3MustResult(t, s3Bridge(t, "brief-add", tsBriefRepo, "kind", "question", "text", "Ready?", "agent", "cli", "at", t4)))
+	compareBriefReply(t, goBriefFile, qID, s3MustResult(t, nextRecordedObject(t, "slice-brief-add")))
 
 	dID, err := brief.AddNote(goRepo, "done", "old", "cli")
 	check(t, err)
-	t5 := s3LastTimestamp(t, goBriefFile, "time")
-	compareJSON(t, dID, s3MustResult(t, s3Bridge(t, "brief-add", tsBriefRepo, "kind", "done", "text", "old", "agent", "cli", "at", t5)))
+	compareBriefReply(t, goBriefFile, dID, s3MustResult(t, nextRecordedObject(t, "slice-brief-add")))
 
 	bigID, err := brief.AddNote(goRepo, "decision", strings.Repeat("large", 200), "cli")
 	check(t, err)
-	t6 := s3LastTimestamp(t, goBriefFile, "time")
-	compareJSON(t, bigID, s3MustResult(t, s3Bridge(t, "brief-add", tsBriefRepo, "kind", "decision", "text", strings.Repeat("large", 200), "agent", "cli", "at", t6)))
+	compareBriefReply(t, goBriefFile, bigID, s3MustResult(t, nextRecordedObject(t, "slice-brief-add")))
 
-	s3CompareFiles(t, goBriefFile, tsBriefFile)
+	compareRecordedLines(t, goBriefFile, "file-brief.jsonl", true)
 
 	// ShowBrief byte budgets.
 	full, err := brief.ShowBrief(goRepo, nil)
 	check(t, err)
-	compareJSON(t, full, s3MustResult(t, s3Bridge(t, "brief-show", tsBriefRepo, "hasMaxBytes", false)))
+	compareBriefReply(t, goBriefFile, full, s3MustResult(t, nextRecordedObject(t, "slice-brief-show")))
 	for _, b := range []int{len(full), len(full) - 1, 100, -1} {
 		got, err := brief.ShowBrief(goRepo, s3IntPtr(b))
-		ts := s3Bridge(t, "brief-show", tsBriefRepo, "hasMaxBytes", true, "maxBytes", b)
+		ts := nextRecordedObject(t, "slice-brief-show")
 		if err != nil {
 			s3CompareErr(t, err, ts)
 		} else {
-			compareJSON(t, got, s3MustResult(t, ts))
+			compareBriefReply(t, goBriefFile, got, s3MustResult(t, ts))
 		}
 	}
 
 	// Close validation and close open note.
 	_, closeConstraintErr := brief.CloseNote(goRepo, cID, "cli")
-	s3CompareErr(t, closeConstraintErr, s3Bridge(t, "brief-close", tsBriefRepo, "id", cID, "agent", "cli"))
+	s3CompareErr(t, closeConstraintErr, nextRecordedObject(t, "slice-brief-close"))
 	clID, err := brief.CloseNote(goRepo, qID, "cli")
 	check(t, err)
-	t7 := s3LastTimestamp(t, goBriefFile, "time")
-	compareJSON(t, clID, s3MustResult(t, s3Bridge(t, "brief-close", tsBriefRepo, "id", qID, "agent", "cli", "at", t7)))
-	s3CompareFiles(t, goBriefFile, tsBriefFile)
+	compareBriefReply(t, goBriefFile, clID, s3MustResult(t, nextRecordedObject(t, "slice-brief-close")))
+	compareRecordedLines(t, goBriefFile, "file-brief.jsonl", true)
 
 	// CheckBrief with committed, reverted, and uncommitted changes.
-	for _, r := range []string{goRepo, tsBriefRepo} {
+	{
+		r := goRepo
 		writeFixture(t, r, "src/inside.js", "ok\n")
 		commitFixture(t, r)
 		writeFixture(t, r, "outside.md", "x\n")
@@ -1167,38 +1063,37 @@ func TestBriefParity(t *testing.T) {
 	}
 	goCheck, err := brief.CheckBrief(goRepo)
 	check(t, err)
-	tsCheck := s3MustResult(t, s3Bridge(t, "brief-check", tsBriefRepo)).(*jsjson.Object)
-	compareJSON(t, jsjson.New("output", goCheck.Output, "outside", goCheck.Outside), tsCheck)
+	tsCheck := s3MustResult(t, nextRecordedObject(t, "slice-brief-check")).(*jsjson.Object)
+	compareBriefReply(t, goBriefFile, jsjson.New("output", goCheck.Output, "outside", goCheck.Outside), tsCheck)
 
 	// Invalid kind and unsafe scope path.
 	_, badKindErr := brief.AddNote(goRepo, "goal", "bad", "cli")
-	s3CompareErr(t, badKindErr, s3Bridge(t, "brief-add", tsBriefRepo, "kind", "goal", "text", "bad", "agent", "cli"))
+	s3CompareErr(t, badKindErr, nextRecordedObject(t, "slice-brief-add"))
 	_, badPathErr := brief.SetGoal(goRepo, "Bad", []string{"src/.."}, true)
-	s3CompareErr(t, badPathErr, s3Bridge(t, "brief-goal", tsBriefRepo, "text", "Bad", "paths", []any{"src/.."}, "replace", true))
+	s3CompareErr(t, badPathErr, nextRecordedObject(t, "slice-brief-goal"))
 
 	// Replace goal retires earlier notes.
 	repID, err := brief.SetGoal(goRepo, "Second", nil, true)
 	check(t, err)
-	t8 := s3LastTimestamp(t, goBriefFile, "time")
-	compareJSON(t, repID, s3MustResult(t, s3Bridge(t, "brief-goal", tsBriefRepo, "text", "Second", "paths", []any{}, "replace", true, "at", t8)))
-	s3CompareFiles(t, goBriefFile, tsBriefFile)
+	compareBriefReply(t, goBriefFile, repID, s3MustResult(t, nextRecordedObject(t, "slice-brief-goal")))
+	compareRecordedLines(t, goBriefFile, "file-brief.jsonl", true)
 
 	// Hard-linked brief refusal.
 	goCopy := filepath.Join(goRepo, "copy.jsonl")
-	tsCopy := filepath.Join(tsBriefRepo, "copy.jsonl")
 	check(t, os.Link(goBriefFile, goCopy))
-	check(t, os.Link(tsBriefFile, tsCopy))
+	beforeLinkWrite := cliReadFile(t, goCopy)
 	_, linkErr := brief.AddNote(goRepo, "done", "Private", "cli")
-	s3CompareErr(t, linkErr, s3Bridge(t, "brief-add", tsBriefRepo, "kind", "done", "text", "Private", "agent", "cli"))
+	s3CompareErr(t, linkErr, nextRecordedObject(t, "slice-brief-add"))
+	if got := cliReadFile(t, goCopy); got != beforeLinkWrite {
+		t.Fatal("brief write changed the hard-linked file")
+	}
 	check(t, os.Remove(goCopy))
-	check(t, os.Remove(tsCopy))
 
 	// Damaged history check.
 	raw, err := os.ReadFile(goBriefFile)
 	check(t, err)
 	damaged := bytes.Replace(raw, []byte("Inspect it"), []byte("Changed it"), 1)
 	check(t, os.WriteFile(goBriefFile, damaged, 0600))
-	check(t, os.WriteFile(tsBriefFile, damaged, 0600))
 	_, dmgErr := brief.ShowBrief(goRepo, nil)
-	s3CompareErr(t, dmgErr, s3Bridge(t, "brief-show", tsBriefRepo, "hasMaxBytes", false))
+	s3CompareErr(t, dmgErr, nextRecordedObject(t, "slice-brief-show"))
 }

@@ -2,6 +2,7 @@ package parity
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -9,7 +10,6 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 )
@@ -24,7 +24,7 @@ func evalRoot(t *testing.T) string {
 	return root
 }
 
-// evalEnv allows both runners to locate their tools and temporary directories.
+// evalEnv allows the evaluator to locate its tools and temporary directories.
 func evalEnv() []string {
 	var env []string
 	for _, entry := range os.Environ() {
@@ -44,11 +44,12 @@ type evalOutcome struct {
 	out  []byte
 }
 
-// evalFixture lets each runner write its reports in its own scratch project.
+// evalFixture lets the evaluator write its reports in a scratch project.
 func evalFixture(t *testing.T, root string) string {
 	t.Helper()
 	scratch := t.TempDir()
-	for _, path := range []string{"package.json", "src", "showcase", ".proofmemory/ledger.jsonl", "evaluation/run.ts"} {
+	check(t, os.Mkdir(filepath.Join(scratch, "evaluation"), 0755))
+	for _, path := range []string{"package.json", "showcase", ".proofmemory/ledger.jsonl"} {
 		if err := evalCopyAll(filepath.Join(root, path), filepath.Join(scratch, path)); err != nil {
 			t.Fatal(err)
 		}
@@ -110,14 +111,63 @@ func evalCopyAll(from, to string) error {
 
 var evalTiming = regexp.MustCompile(`(?m)^(      "ms": )[0-9]+,$`)
 var evalCell = regexp.MustCompile(`^(blocked-inconclusive|blocked-by-assertion|pass) \([0-9]+\)$`)
+var evalDetailLine = regexp.MustCompile(`(?m)^      "detail": ".*"$`)
+var evalPathSeparators = strings.NewReplacer(`\\`, "/", `\`, "/")
+var evalWorktreeSuffix = regexp.MustCompile(`^[a-zA-Z0-9]{0,6}$`)
 
-// withoutTimings blanks the measured milliseconds, the only part of the report
-// that legitimately differs between two runs.
-func withoutTimings(name string, data []byte) string {
-	if strings.HasSuffix(name, ".json") {
-		return evalTiming.ReplaceAllString(string(data), `${1}0,`)
+func normalizeEvalImportDiagnostic(line, tempDir string) string {
+	const field = `      "detail": `
+	const missing = `"Cannot find module 'showcase/src/api/missing.js' imported from `
+	const importerPath = "showcase/src/api/customers.js"
+	var detail string
+	if err := json.Unmarshal([]byte(strings.TrimPrefix(line, field)), &detail); err != nil {
+		return line
 	}
-	lines := strings.Split(string(data), "\n")
+	importer, ok := strings.CutPrefix(evalPathSeparators.Replace(detail), missing)
+	if !ok || importer == "" {
+		return line
+	}
+	if path, complete := strings.CutSuffix(importer, `"`); complete {
+		if path != importerPath {
+			return line
+		}
+	} else if !strings.HasPrefix(importerPath, importer) && !truncatedEvalWorktree(importer, tempDir, importerPath) {
+		return line
+	}
+	return fmt.Sprintf("%s%q", field, missing+importerPath+`"`)
+}
+
+func truncatedEvalWorktree(importer, tempDir, importerPath string) bool {
+	prefix := filepath.ToSlash(filepath.Join(tempDir, "proofmemory-"))
+	if filepath.IsAbs(filepath.FromSlash(importer)) && strings.HasPrefix(prefix, importer) {
+		return true
+	}
+	suffix, ok := strings.CutPrefix(importer, prefix)
+	if !ok {
+		return false
+	}
+	random, path, hasPath := strings.Cut(suffix, "/")
+	if !evalWorktreeSuffix.MatchString(random) {
+		return false
+	}
+	return !hasPath || len(random) == 6 && strings.HasPrefix("tree/"+importerPath, path)
+}
+
+// normalizeEvalReport ignores measured milliseconds and uses slashes for
+// fixture paths in JSON diagnostics.
+func normalizeEvalReport(name string, data []byte) string {
+	report := string(data)
+	if strings.HasSuffix(name, ".json") {
+		report = evalTiming.ReplaceAllString(report, `${1}0,`)
+		tempDir := os.TempDir()
+		if real, err := filepath.EvalSymlinks(tempDir); err == nil {
+			tempDir = real
+		}
+		return evalDetailLine.ReplaceAllStringFunc(report, func(line string) string {
+			return normalizeEvalImportDiagnostic(line, tempDir)
+		})
+	}
+	lines := strings.Split(report, "\n")
 	for i, line := range lines {
 		if cells := strings.Split(line, " | "); len(cells) == 6 && strings.HasPrefix(line, "| ") {
 			for col := 1; col <= 3; col++ {
@@ -133,21 +183,23 @@ func TestEvalTimingNormalizationPreservesReportText(t *testing.T) {
 	const row = "| O1 | pass (1) | pass (2) | pass (3) | - | Observed pass (10) |\n"
 	const duration = "| O1 | pass (4) | pass (5) | pass (6) | - | Observed pass (10) |\n"
 	const text = "| O1 | pass (4) | pass (5) | pass (6) | - | Observed pass (11) |\n"
-	first := withoutTimings("results.md", []byte(row))
-	if first != withoutTimings("results.md", []byte(duration)) {
+	first := normalizeEvalReport("results.md", []byte(row))
+	if first != normalizeEvalReport("results.md", []byte(duration)) {
 		t.Error("timing-only changes affect the comparison")
 	}
-	if first == withoutTimings("results.md", []byte(text)) {
+	if first == normalizeEvalReport("results.md", []byte(text)) {
 		t.Error("a change to the comparison text was masked as timing")
+	}
+	crlf := strings.ReplaceAll(row, "\n", "\r\n")
+	if first == normalizeEvalReport("results.md", []byte(crlf)) {
+		t.Error("CRLF report output matched the LF recording")
 	}
 }
 
-// TestEvalReportParity runs node evaluation/run.ts and the Go command side by
-// side in scratch copies of the project and requires identical outcomes,
-// receipt lists, details and report text apart from measured milliseconds.
+// TestEvalReportParity checks the shop evaluation against its recorded reports.
 func TestEvalReportParity(t *testing.T) {
 	if testing.Short() {
-		t.Skip("runs the full shop evaluation twice")
+		t.Skip("runs the full shop evaluation")
 	}
 	root := evalRoot(t)
 	goBin := filepath.Join(t.TempDir(), "proofmemory-eval")
@@ -159,32 +211,23 @@ func TestEvalReportParity(t *testing.T) {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build evaluator: %v: %s", err, out)
 	}
-	nodeRoot, goRoot := evalFixture(t, root), evalFixture(t, root)
-	var node, goRes evalOutcome
-	var wg sync.WaitGroup
-	wg.Go(func() { node = runEval(nodeRoot, "node", "evaluation/run.ts") })
-	wg.Go(func() { goRes = runEval(goRoot, goBin, "--write") })
-	wg.Wait()
-	if node.err != nil {
-		t.Fatalf("node evaluation/run.ts: %v: %s", node.err, node.out)
-	}
+	goRes := runEval(evalFixture(t, root), goBin, "--write")
 	if goRes.err != nil {
 		t.Fatalf("go proofmemory-eval: %v: %s", goRes.err, goRes.out)
 	}
 	for _, name := range []string{"results.json", "results.md"} {
-		want, got := node.json, goRes.json
+		got := goRes.json
 		if strings.HasSuffix(name, ".md") {
-			want, got = node.md, goRes.md
+			got = goRes.md
 		}
-		if len(want) == 0 || len(got) == 0 {
-			t.Fatalf("%s missing: node %d bytes, go %d bytes", name, len(want), len(got))
-		}
-		wantText := withoutTimings(name, want)
-		gotText := withoutTimings(name, got)
+		saved, err := os.ReadFile(filepath.Join(root, "evaluation", name))
+		check(t, err)
+		wantText := normalizeEvalReport(name, saved)
+		gotText := normalizeEvalReport(name, got)
 		if wantText == gotText {
 			continue
 		}
-		t.Errorf("%s differs between TypeScript and Go:%s", name, evalLineDiff(wantText, gotText))
+		t.Errorf("%s differs from the recording:%s", name, evalLineDiff(wantText, gotText))
 	}
 }
 
@@ -201,7 +244,7 @@ func evalLineDiff(want, got string) string {
 			g = gotLines[i]
 		}
 		if w != g {
-			fmt.Fprintf(&b, "\nline %d:\n  node: %s\n  go:   %s", i+1, w, g)
+			fmt.Fprintf(&b, "\nline %d:\n  want: %s\n  go:   %s", i+1, w, g)
 		}
 	}
 	return b.String()

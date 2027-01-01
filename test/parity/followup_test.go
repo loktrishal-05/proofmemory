@@ -17,24 +17,23 @@ import (
 )
 
 func TestQuotedBriefSecrets(t *testing.T) {
-	p := cliNewPair(t)
+	p := cliNewFixture(t)
 	for _, tc := range []struct{ name, quoted, text string }{
 		{"literal escape", `"synthetic\rfield"`, base64.StdEncoding.EncodeToString([]byte(`synthetic\rfield`))},
 		{"multiline", "\"synthetic\r\nline\"", "synthetic\nline"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			for _, repo := range []string{p.tsRepo, p.goRepo} {
-				writeFixture(t, repo, ".env", "FIXTURE_TOKEN="+tc.quoted+"\r\n")
-				res := cliRun(t, p.cfg, repo, repo == p.goRepo, []string{"brief", "goal", tc.text, "--replace"}, "", nil, []string{"FIXTURE_TOKEN"})
-				if res.code != 0 {
-					t.Fatalf("brief goal exited %d", res.code)
-				}
-				lines, err := ledger.LoadLines(cliBriefPath(repo))
-				check(t, err)
-				entry := lines.Records[len(lines.Records)-1].(*jsjson.Object)
-				if entry.String("text") != "[REDACTED]" {
-					t.Errorf("quoted environment value leaked in the brief (Go=%v)", repo == p.goRepo)
-				}
+			repo := p.repo
+			writeFixture(t, repo, ".env", "FIXTURE_TOKEN="+tc.quoted+"\r\n")
+			res := cliRun(t, p.cfg, repo, []string{"brief", "goal", tc.text, "--replace"}, "", nil, []string{"FIXTURE_TOKEN"})
+			if res.code != 0 {
+				t.Fatalf("brief goal exited %d", res.code)
+			}
+			lines, err := ledger.LoadLines(cliBriefPath(repo))
+			check(t, err)
+			entry := lines.Records[len(lines.Records)-1].(*jsjson.Object)
+			if entry.String("text") != "[REDACTED]" {
+				t.Errorf("quoted environment value leaked in the brief ")
 			}
 		})
 	}
@@ -46,7 +45,7 @@ func TestMalformedBriefScope(t *testing.T) {
 	_, err := ledger.AppendLine(path, jsjson.New("kind", "goal", "commit", base, "paths", "src", "text", "Work", "agent", "cli"), nil, nil)
 	check(t, err)
 	writeFixture(t, repo, "outside", "changed")
-	if s3Bridge(t, "brief-check", repo).String("kind") != "TypeError" {
+	if nextRecordedObject(t, "slice-brief-check").String("kind") != "TypeError" {
 		t.Fatal("expected Node to reject malformed scope")
 	}
 	if _, err := brief.CheckBrief(repo); err == nil {
@@ -55,8 +54,7 @@ func TestMalformedBriefScope(t *testing.T) {
 }
 
 func TestInvalidRecallText(t *testing.T) {
-	ts := s3Bridge(t, "pack-recall", "", "diagnostics", jsjson.New("ref", "HEAD", "source", "caller"),
-		"eligible", []any{jsjson.New("claim", 42)}, "standards", []any{}, "withheld", []any{}, "options", jsjson.New())
+	ts := nextRecordedObject(t, "slice-pack-recall")
 	if ts.String("kind") != "TypeError" {
 		t.Fatal("Node did not reject numeric claim")
 	}
@@ -77,7 +75,7 @@ func TestRecallPathRanking(t *testing.T) {
 	}
 	answer := jsjson.New("results", []any{jsjson.New("chunk_text", strings.Join(ids, " "))})
 	paths := []string{"src/file"}
-	if s3Bridge(t, "recall", repo, "answer", answer, "ref", base, "paths", paths).String("kind") != "TypeError" {
+	if nextRecordedObject(t, "slice-recall").String("kind") != "TypeError" {
 		t.Fatal("Node did not reject malformed paths")
 	}
 	if _, err := memory.Recall(repo, answer, base, memory.RecallOpts{Paths: paths}); err == nil {
@@ -87,7 +85,7 @@ func TestRecallPathRanking(t *testing.T) {
 
 func TestGitChildPath(t *testing.T) {
 	dir := t.TempDir()
-	ts := tsGate(t, "git-path", dir)
+	ts := nextRecordedObject(t, "gate-git-path")
 	if ts.String("code") != "ENOENT" {
 		t.Fatalf("unexpected Node result %s", jsjson.Stringify(ts, 0))
 	}
@@ -123,7 +121,7 @@ func TestRelativeBriefStorage(t *testing.T) {
 	rel, err := filepath.Rel(cwd, repo)
 	check(t, err)
 	_, err = brief.ShowBrief(rel, nil)
-	s3CompareErr(t, err, s3Bridge(t, "brief-show", rel))
+	s3CompareErr(t, err, nextRecordedObject(t, "slice-brief-show"))
 }
 
 func TestNullReplayEntry(t *testing.T) {
@@ -133,7 +131,7 @@ func TestNullReplayEntry(t *testing.T) {
 		"verdict", "verified", "tests", []any{proof}, "flaky", true,
 		"evidence", jsjson.New("withChange", []any{nil})), nil)
 	check(t, err)
-	ts := s3Bridge(t, "review", repo, "base", base, "head", base)
+	ts := nextRecordedObject(t, "slice-review")
 	if ts.String("kind") != "TypeError" {
 		t.Fatal("expected TypeScript to reject the null entry")
 	}
@@ -150,7 +148,7 @@ func TestPublicationMissingPaths(t *testing.T) {
 	check(t, err)
 	_, err = store.Record(repo, receipt.Without("paths"), nil)
 	check(t, err)
-	ts := s3Bridge(t, "publication", repo, "id", id, "hasDatapackId", true, "datapackId", "d1")
+	ts := nextRecordedObject(t, "slice-publication")
 	if ts.String("kind") != "TypeError" {
 		t.Fatal("expected TypeScript to reject missing paths")
 	}

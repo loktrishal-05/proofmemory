@@ -1,0 +1,204 @@
+{
+  "destination-changed/file-ledger.jsonl": [
+    {
+      "agent": "agent",
+      "at": "<TIMESTAMP>",
+      "baseSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "claim": "Example",
+      "detail": "",
+      "evidence": {
+        "alreadyFailing": [],
+        "failure": "failed",
+        "suiteFiles": 1,
+        "withChange": [
+          {
+            "outcome": "pass",
+            "seed": 1
+          },
+          {
+            "outcome": "pass",
+            "seed": 2
+          },
+          {
+            "outcome": "pass",
+            "seed": 3
+          }
+        ],
+        "withoutChange": [
+          {
+            "outcome": "fail",
+            "seed": 1
+          },
+          {
+            "outcome": "fail",
+            "seed": 2
+          },
+          {
+            "outcome": "fail",
+            "seed": 3
+          }
+        ]
+      },
+      "hash": "<HASH>",
+      "id": "PM-290b467b2c7423cd",
+      "node": "<NODE>",
+      "patchHash": "a4895eb44afc336fecbba6e520cd67e178dace0276655d102fceffa8e5f70570",
+      "paths": [
+        "src"
+      ],
+      "platform": "linux",
+      "policy": 1,
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "reason": "Reason",
+      "ruleKey": "test.rule",
+      "seq": 1,
+      "tests": [
+        {
+          "content": "test()",
+          "path": "a.test.js"
+        }
+      ],
+      "type": "receipt",
+      "verdict": "verified"
+    }
+  ],
+  "destination-changed/slice-share": {
+    "result": {
+      "error": {
+        "kind": "PolicyError",
+        "message": "Publication changed. Review a fresh preview"
+      },
+      "state": {
+        "calls": [],
+        "requests": [],
+        "private": [],
+        "promoted": [
+          {
+            "id": 42,
+            "data": "[PM-290b467b2c7423cd] Example Reason: Reason Applies to: src. Rule: test.rule. Proven by a test, submitted by agent."
+          }
+        ],
+        "files": []
+      }
+    }
+  },
+  "numeric-id/file-ledger.jsonl": [
+    {
+      "agent": "agent",
+      "at": "<TIMESTAMP>",
+      "baseSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "claim": "Example",
+      "detail": "",
+      "evidence": {
+        "alreadyFailing": [],
+        "failure": "failed",
+        "suiteFiles": 1,
+        "withChange": [
+          {
+            "outcome": "pass",
+            "seed": 1
+          },
+          {
+            "outcome": "pass",
+            "seed": 2
+          },
+          {
+            "outcome": "pass",
+            "seed": 3
+          }
+        ],
+        "withoutChange": [
+          {
+            "outcome": "fail",
+            "seed": 1
+          },
+          {
+            "outcome": "fail",
+            "seed": 2
+          },
+          {
+            "outcome": "fail",
+            "seed": 3
+          }
+        ]
+      },
+      "hash": "<HASH>",
+      "id": "PM-290b467b2c7423cd",
+      "node": "<NODE>",
+      "patchHash": "a4895eb44afc336fecbba6e520cd67e178dace0276655d102fceffa8e5f70570",
+      "paths": [
+        "src"
+      ],
+      "platform": "linux",
+      "policy": 1,
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "reason": "Reason",
+      "ruleKey": "test.rule",
+      "seq": 1,
+      "tests": [
+        {
+          "content": "test()",
+          "path": "a.test.js"
+        }
+      ],
+      "type": "receipt",
+      "verdict": "verified"
+    },
+    {
+      "at": "<TIMESTAMP>",
+      "confirmedBy": "meko",
+      "hash": "<HASH>",
+      "memoryId": 42,
+      "prevHash": "<HASH>",
+      "receiptId": "PM-290b467b2c7423cd",
+      "seq": 2,
+      "type": "shared"
+    }
+  ],
+  "numeric-id/slice-share": {
+    "result": {
+      "out": {
+        "id": "PM-290b467b2c7423cd",
+        "status": "shared",
+        "confirmedBy": "meko",
+        "note": "Confirmed in Meko"
+      },
+      "state": {
+        "calls": [
+          "conversation_create",
+          "memory_get_all"
+        ],
+        "requests": [
+          {
+            "name": "conversation_create",
+            "args": {
+              "session_id": "proofmemory-gate",
+              "title": "ProofMemory gate",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": true,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          }
+        ],
+        "private": [],
+        "promoted": [
+          {
+            "id": 42,
+            "data": "[PM-290b467b2c7423cd] Example Reason: Reason Applies to: src. Rule: test.rule. Proven by a test, submitted by agent."
+          }
+        ],
+        "files": []
+      }
+    }
+  }
+}

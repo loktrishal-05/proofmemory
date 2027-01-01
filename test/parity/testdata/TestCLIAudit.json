@@ -1,0 +1,206 @@
+{
+  "bad-tail-bad-crlf-line/cli-audit-bad-bad-crlf-line": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 2,\n  \"reason\": \"Invalid ledger JSON at line 2\",\n  \"records\": 1,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "bad-tail-bad-obj/cli-audit-bad-bad-obj": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 2,\n  \"reason\": \"Invalid ledger JSON\",\n  \"records\": 1,\n  \"droppedTail\": true\n}\n",
+    "stderr": ""
+  },
+  "bad-tail-garbage/cli-audit-bad-garbage": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 2,\n  \"reason\": \"Invalid ledger JSON\",\n  \"records\": 1,\n  \"droppedTail\": true\n}\n",
+    "stderr": ""
+  },
+  "bad-tail-trailing-junk/cli-audit-bad-trailing-junk": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 2,\n  \"reason\": \"Invalid ledger JSON\",\n  \"records\": 1,\n  \"droppedTail\": true\n}\n",
+    "stderr": ""
+  },
+  "cli-audit-empty": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"ok\": true,\n  \"records\": 0,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "cli-audit-valid-complex": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"ok\": true,\n  \"records\": 3,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "evidence-empty-after/cli-audit-ev-empty-after": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 1,\n  \"reason\": \"Verified receipt lacks passing evidence with the change for every seed\",\n  \"records\": 1,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "evidence-fail-after/cli-audit-ev-fail-after": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 1,\n  \"reason\": \"Verified receipt lacks passing evidence with the change for every seed\",\n  \"records\": 1,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "evidence-flaky-3-runs/cli-audit-ev-flaky-3-runs": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 1,\n  \"reason\": \"Verified receipt lacks valid failure evidence without the change\",\n  \"records\": 1,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "evidence-missing/cli-audit-ev-missing": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 1,\n  \"reason\": \"Verified receipt lacks valid failure evidence without the change\",\n  \"records\": 1,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "evidence-missing-seeds/cli-audit-ev-missing-seeds": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 1,\n  \"reason\": \"Verified receipt lacks valid failure evidence without the change\",\n  \"records\": 1,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "evidence-mixed-steady/cli-audit-ev-mixed-steady": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 1,\n  \"reason\": \"Verified receipt lacks valid failure evidence without the change\",\n  \"records\": 1,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "evidence-no-failure/cli-audit-ev-no-failure": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 1,\n  \"reason\": \"Verified receipt lacks valid failure evidence without the change\",\n  \"records\": 1,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "evidence-repeated-seeds/cli-audit-ev-repeated-seeds": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 1,\n  \"reason\": \"Verified receipt lacks valid failure evidence without the change\",\n  \"records\": 1,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "evidence-reversed-seeds/cli-audit-ev-reversed-seeds": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 1,\n  \"reason\": \"Verified receipt lacks passing evidence with the change for every seed\",\n  \"records\": 1,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "evidence-short-runs/cli-audit-ev-short-runs": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 1,\n  \"reason\": \"Verified receipt lacks valid failure evidence without the change\",\n  \"records\": 1,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "forged-id/cli-audit-forged-id": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 1,\n  \"reason\": \"Receipt ID does not match its content\",\n  \"records\": 1,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "hash-mismatch/cli-audit-hash-mismatch": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 1,\n  \"reason\": \"Hash mismatch\",\n  \"records\": 1,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "missing-newline/cli-audit-missing-newline": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 1,\n  \"reason\": \"Complete ledger record missing its final newline\",\n  \"records\": 0,\n  \"droppedTail\": true\n}\n",
+    "stderr": ""
+  },
+  "torn-key-only/cli-audit-torn-key-only": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"ok\": true,\n  \"records\": 1,\n  \"droppedTail\": true\n}\n",
+    "stderr": ""
+  },
+  "torn-mid-str/cli-audit-torn-mid-str": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"ok\": true,\n  \"records\": 1,\n  \"droppedTail\": true\n}\n",
+    "stderr": ""
+  },
+  "torn-no-close/cli-audit-torn-no-close": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"ok\": true,\n  \"records\": 1,\n  \"droppedTail\": true\n}\n",
+    "stderr": ""
+  },
+  "torn-open-brace/cli-audit-torn-open-brace": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"ok\": true,\n  \"records\": 1,\n  \"droppedTail\": true\n}\n",
+    "stderr": ""
+  },
+  "transition-dup-revoke/cli-audit-dup-revoke": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 3,\n  \"reason\": \"Receipt already revoked\",\n  \"records\": 3,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "transition-dup-share/cli-audit-dup-share": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 3,\n  \"reason\": \"Cannot share a shared receipt\",\n  \"records\": 3,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "transition-invalid-verdict/cli-audit-invalid-verdict": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 1,\n  \"reason\": \"Invalid receipt ID or verdict\",\n  \"records\": 1,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "transition-resubmit-after-rev/cli-audit-resubmit-after-rev": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 3,\n  \"reason\": \"Duplicate receipt after revoked\",\n  \"records\": 3,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "transition-revoke-no-receipt/cli-audit-revoke-no-receipt": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 1,\n  \"reason\": \"Event refers to an unknown receipt\",\n  \"records\": 1,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "transition-share-after-inconcl/cli-audit-share-after-inconcl": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 2,\n  \"reason\": \"Cannot share a inconclusive receipt\",\n  \"records\": 2,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "transition-share-after-reject/cli-audit-share-after-reject": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 2,\n  \"reason\": \"Cannot share a rejected receipt\",\n  \"records\": 2,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "transition-share-after-revoke/cli-audit-share-after-revoke": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 4,\n  \"reason\": \"Cannot share a revoked receipt\",\n  \"records\": 4,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "transition-share-after-supersed/cli-audit-share-after-supersed": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 5,\n  \"reason\": \"Cannot share a superseded receipt\",\n  \"records\": 5,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "transition-share-before-receipt/cli-audit-share-before-receipt": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 1,\n  \"reason\": \"Event refers to an unknown receipt\",\n  \"records\": 1,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  },
+  "transition-unknown-event/cli-audit-unknown-event": {
+    "exit": 1,
+    "files": {},
+    "stdout": "{\n  \"ok\": false,\n  \"firstBadSeq\": 2,\n  \"reason\": \"Unknown receipt event\",\n  \"records\": 2,\n  \"droppedTail\": false\n}\n",
+    "stderr": ""
+  }
+}

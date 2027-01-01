@@ -1,0 +1,34 @@
+{
+  "cli-brief-goal-x": {
+    "exit": 1,
+    "files": {},
+    "stdout": ""
+  },
+  "cli-brief-show-nongit": {
+    "exit": 0,
+    "files": {},
+    "stdout": "",
+    "stderr": ""
+  },
+  "cli-brief-show-nongit-zero": {
+    "exit": 0,
+    "files": {},
+    "stdout": "",
+    "stderr": ""
+  },
+  "cli-list": {
+    "exit": 1,
+    "files": {},
+    "stdout": ""
+  },
+  "cli-mcp": {
+    "exit": 1,
+    "files": {},
+    "stdout": ""
+  },
+  "cli-mcp-config": {
+    "exit": 0,
+    "files": {},
+    "stderr": ""
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "bom/slice-meko-url-search": {
+    "result": {
+      "results": []
+    }
+  },
+  "invalid-content/slice-meko-url-search": {
+    "kind": "TypeError",
+    "message": "result.content?.find is not a function"
+  },
+  "null-part/slice-meko-url-search": {
+    "kind": "TypeError",
+    "message": "Cannot read properties of null (reading 'type')"
+  }
+}

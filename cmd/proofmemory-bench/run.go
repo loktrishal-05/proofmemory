@@ -688,7 +688,7 @@ func writeReport(resultsDir, runsFile string, order savedOrder) error {
 	totalTasks := len(tasks.Tasks)
 	lines := []string{
 		"# Benchmark results", "",
-		"Written by `node benchmark/run.ts --report` from the files in this folder. Do not edit by hand.", "",
+		"Written by `proofmemory-bench --report` from the files in this folder. Do not edit by hand.", "",
 		"## Bad claims that reached the agent", "",
 		fmt.Sprintf("%d of the %d tasks had a planted wrong or outdated claim. This table counts tasks where the prompt included that claim. The gate-only column shows what would reach the agent without a re-test at recall.", plantedCount, totalTasks), "",
 		"| Ordinary Meko | Gate only, no re-test | Meko + ProofMemory |", "|---|---|---|",

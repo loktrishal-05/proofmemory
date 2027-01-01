@@ -32,8 +32,9 @@ status. O2, O3 and W3 probe those gaps. An endpoint test may cover a gap.
 - **Branch** runs the head's own `showcase/test/*.test.js` with Node's test runner.
 - **Protected CI** runs the same command on head code with the entire test
   directory restored from the base commit, including deleted files.
-- **Review** runs `node src/cli.ts review --base HEAD^ --head HEAD` against
-  those committed revisions and the unchanged ledger copy.
+- **Review** runs ProofMemory review (`proofmemory review --base HEAD^ --head HEAD`, invoked via Go `memory.Review` in `cmd/proofmemory-eval/eval.go`) against
+  those committed revisions and the unchanged ledger copy. Saved `evaluation/results.json`
+  and `evaluation/results.md` are historical outputs recorded before the Go port.
 - **Milliseconds** in each check measure wall time for that command, excluding
   repository setup, restoring files and any diagnostic reruns. Timings vary.
 - **Receipts** lists the IDs reported for findings or unchecked rules.
@@ -57,9 +58,10 @@ These cases measure the current shop and ledger only.
 
 ## Run offline
 
-From the project root with Git and Node 22.18+ installed, run
-`node --test --test-isolation=none evaluation/run.test.ts` for the classifier
-and `node evaluation/run.ts` for the full comparison. Each case uses a fresh
-temporary Git repository. The runner writes `evaluation/results.json` and
-`evaluation/results.md` after all rows finish. No installation, agents,
-Meko calls or network access are needed.
+From the project root with Git, Go 1.27+, and Node 22.18+ installed (for running
+`showcase/test/*.test.js`), run `go test ./cmd/proofmemory-eval` for the classifier
+and unit tests, and `proofmemory-eval` (or `go run ./cmd/proofmemory-eval`) to
+print the full comparison Markdown to stdout. Pass `--write` to replace
+`evaluation/results.json` and `evaluation/results.md` after all rows finish.
+Each case uses a fresh temporary Git repository. No third-party dependencies,
+agents, Meko calls or network access are needed.

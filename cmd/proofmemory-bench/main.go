@@ -59,6 +59,8 @@ func main() {
 		} else {
 			err = runContextReplay(repoRoot, os.Stdout)
 		}
+	case len(args) > 0 && args[0] == "timing":
+		err = runTiming(repoRoot, args[1:], os.Stdout)
 	default:
 		err = runBenchmark(repoRoot, args, os.Stdout)
 	}

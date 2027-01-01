@@ -22,8 +22,8 @@ Read `BRIEF.md` first. It is a local file, ignored by git.
 Follow `AGENTS.md`. It holds the memory rules for every coding agent.
 
 ## Checks
-- `npm test` runs all tests. `npm run demo` shows the gate on a temporary repository.
-- `node benchmark/run.ts --report` rewrites the benchmark summary, and `node docs/build.ts` rebuilds the demo page and slides. Neither spends usage.
+- `go test ./...` runs the Go tests, and `node --test "showcase/test/*.test.js"` runs the showcase JavaScript tests (Node.js 22.18+ is still required for `node:test` proofs). `proofmemory-demo gate` (or `go run ./cmd/proofmemory-demo gate`) shows the gate on a temporary repository.
+- `proofmemory-bench --report` (or `go run ./cmd/proofmemory-bench --report`) rewrites the benchmark summaries, and `proofmemory-docs` (or `go run ./cmd/proofmemory-docs`) rebuilds the demo page and slides. Neither spends usage.
 - There is nothing to install. Keep it that way unless the user agrees.
 
 ## Meko
@@ -38,7 +38,7 @@ Follow `AGENTS.md`. It holds the memory rules for every coding agent.
 ## Next step
 The build plan is `notes/PLAN-2.md` (local, ignored by git). Follow it in order.
 
-1. Optional: put `MEKO_API_KEY` and `MEKO_DATAPACK_ID` in `.env` and run `node src/cli.ts doctor`, to test the API-key path on hosted Meko.
+1. Optional: put `MEKO_API_KEY` and `MEKO_DATAPACK_ID` in `.env` and run `proofmemory doctor`, to test the API-key path on hosted Meko.
 2. The repository is public and `docs/site` deploys to https://loktrishal-05.github.io/proofmemory/ on every push to `main`, both since 28 Dec 2026. The user records the video (`docs/video-script.md`), adds its link to `docs/submission.md` and submits. Anything committed is public.
 3. Ask before running the benchmark again: it spends Claude and Codex usage. Round 3 ran on 29 Dec 2026 (`results/benchmark/round3-summary.md`).
 4. Freeze features on 10 Jan 2027.

@@ -1,0 +1,6 @@
+{
+  "slice-brief-check": {
+    "kind": "TypeError",
+    "message": "paths.some is not a function"
+  }
+}

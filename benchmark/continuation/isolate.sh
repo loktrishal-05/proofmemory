@@ -3,6 +3,7 @@
 # Do not make the host checkout, sibling jobs or a persistent home reachable.
 set -eu
 PATH=/usr/local/bin:/usr/bin:/bin
+jail_path=$PATH
 mount --make-rprivate /
 mount -t tmpfs -o nosuid,nodev tmpfs root
 mkdir -p root/usr root/dev root/etc/ssl root/proc root/work root/tmp root/home
@@ -26,6 +27,10 @@ if test -d cli
 then
   mkdir root/cli
   readonly_bind cli root/cli
+fi
+if test -x root/cli/proofmemory
+then
+  jail_path=/cli:$jail_path
 fi
 for name in bin sbin lib lib64
 do
@@ -52,4 +57,4 @@ mount -t proc -o nosuid,nodev,noexec proc root/proc
 mount --bind repo root/work
 mount -o remount,bind,nosuid,nodev root/work
 exec unshare --root root --wd /work setpriv --no-new-privs --bounding-set=-all \
-  --inh-caps=-all --ambient-caps=-all "$@"
+  --inh-caps=-all --ambient-caps=-all /usr/bin/env "PATH=$jail_path" "$@"

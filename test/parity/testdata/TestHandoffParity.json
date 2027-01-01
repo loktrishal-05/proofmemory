@@ -1,0 +1,260 @@
+{
+  "bad-0/slice-handoff-create": {
+    "kind": "InvalidInput",
+    "message": "Expected a non-empty JSON array"
+  },
+  "bad-1/slice-handoff-create": {
+    "kind": "InvalidInput",
+    "message": "Unsafe path: /"
+  },
+  "bad-2/slice-handoff-create": {
+    "kind": "InvalidInput",
+    "message": "Unsafe assignment path: src/.."
+  },
+  "bad-3/slice-handoff-create": {
+    "kind": "PolicyError",
+    "message": "Overlapping assignment paths: src/a.mjs"
+  },
+  "bad-4/slice-handoff-create": {
+    "kind": "InvalidInput",
+    "message": "Unknown field: extra"
+  },
+  "file-ledger.jsonl": [
+    {
+      "claim": "Keep positive",
+      "hash": "<HASH>",
+      "id": "PM-0000000000000001",
+      "paths": [
+        "src"
+      ],
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "reason": "Callers require positive",
+      "ruleKey": "value.pos",
+      "seq": 1,
+      "tests": [
+        {
+          "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('positive', () => assert.ok(value > 0));\n",
+          "path": "test/pos.test.mjs"
+        }
+      ],
+      "type": "receipt",
+      "verdict": "verified"
+    }
+  ],
+  "file-ledger.jsonl/02": [
+    {
+      "claim": "Keep positive",
+      "hash": "<HASH>",
+      "id": "PM-0000000000000001",
+      "paths": [
+        "src"
+      ],
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "reason": "Callers require positive",
+      "ruleKey": "value.pos",
+      "seq": 1,
+      "tests": [
+        {
+          "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('positive', () => assert.ok(value > 0));\n",
+          "path": "test/pos.test.mjs"
+        }
+      ],
+      "type": "receipt",
+      "verdict": "verified"
+    },
+    {
+      "hash": "<HASH>",
+      "prevHash": "<HASH>",
+      "receiptId": "PM-0000000000000001",
+      "seq": 2,
+      "type": "shared"
+    }
+  ],
+  "gate-record": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-0000000000000001",
+      "ruleKey": "value.pos",
+      "claim": "Keep positive",
+      "reason": "Callers require positive",
+      "paths": [
+        "src"
+      ],
+      "verdict": "verified",
+      "tests": [
+        {
+          "path": "test/pos.test.mjs",
+          "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('positive', () => assert.ok(value > 0));\n"
+        }
+      ],
+      "seq": 1,
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "<HASH>"
+    }
+  },
+  "gate-record/02": {
+    "result": {
+      "type": "shared",
+      "receiptId": "PM-0000000000000001",
+      "seq": 2,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "slice-handoff-check": {
+    "result": {
+      "verdict": "verified",
+      "checks": [
+        {
+          "digest": "8845fb263815aae82b048492d621fb4b3ea13e43c956c39190474e2d7c6b4ebb",
+          "candidateSha": "e7397597c9a247c2a0c84ad42397f8ce6d6dca8d",
+          "paths": [
+            "src/a.mjs"
+          ],
+          "receiptIds": [
+            "PM-0000000000000001"
+          ],
+          "verdict": "verified",
+          "review": {
+            "base": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+            "head": "e7397597c9a247c2a0c84ad42397f8ce6d6dca8d",
+            "elapsedMs": 0,
+            "checked": 1,
+            "findings": [],
+            "coverageReduced": [],
+            "notTrueAtBase": [],
+            "couldNotCheck": [],
+            "inconclusive": false
+          }
+        },
+        {
+          "digest": "81a2fc1b70bcbec36371c3c9426c989e87e1f74b271eac95e954808639967eaa",
+          "candidateSha": "8185656b9559cf7468c276353df0be20d5fbc53f",
+          "paths": [
+            "src/b.mjs"
+          ],
+          "receiptIds": [
+            "PM-0000000000000001"
+          ],
+          "verdict": "verified",
+          "review": {
+            "base": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+            "head": "8185656b9559cf7468c276353df0be20d5fbc53f",
+            "elapsedMs": 0,
+            "checked": 1,
+            "findings": [],
+            "coverageReduced": [],
+            "notTrueAtBase": [],
+            "couldNotCheck": [],
+            "inconclusive": false
+          }
+        }
+      ]
+    }
+  },
+  "slice-handoff-check/02": {
+    "kind": "PolicyError",
+    "message": "Assignment digest mismatch"
+  },
+  "slice-handoff-create": {
+    "result": [
+      {
+        "goal": "Add a",
+        "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+        "paths": [
+          "src/a.mjs"
+        ],
+        "acceptanceCriteria": [
+          "works"
+        ],
+        "receiptIds": [
+          "PM-0000000000000001"
+        ],
+        "digest": "8845fb263815aae82b048492d621fb4b3ea13e43c956c39190474e2d7c6b4ebb"
+      },
+      {
+        "goal": "Add b",
+        "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+        "paths": [
+          "src/b.mjs"
+        ],
+        "acceptanceCriteria": [
+          "works"
+        ],
+        "receiptIds": [
+          "PM-0000000000000001"
+        ],
+        "digest": "81a2fc1b70bcbec36371c3c9426c989e87e1f74b271eac95e954808639967eaa"
+      }
+    ]
+  },
+  "slice-handoff-create/02": {
+    "result": {
+      "assignments": [
+        {
+          "goal": "Add a",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "paths": [
+            "src/a.mjs"
+          ],
+          "acceptanceCriteria": [
+            "works"
+          ],
+          "receiptIds": [
+            "PM-0000000000000001"
+          ],
+          "digest": "8845fb263815aae82b048492d621fb4b3ea13e43c956c39190474e2d7c6b4ebb"
+        },
+        {
+          "goal": "Add b",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "paths": [
+            "src/b.mjs"
+          ],
+          "acceptanceCriteria": [
+            "works"
+          ],
+          "receiptIds": [
+            "PM-0000000000000001"
+          ],
+          "digest": "81a2fc1b70bcbec36371c3c9426c989e87e1f74b271eac95e954808639967eaa"
+        }
+      ],
+      "state": {
+        "calls": [
+          "conversation_create",
+          "knowledgebase_search"
+        ],
+        "requests": [
+          {
+            "name": "conversation_create",
+            "args": {
+              "session_id": "proofmemory-gate",
+              "title": "ProofMemory gate",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "knowledgebase_search",
+            "args": {
+              "query": "positive",
+              "conversation_id": "c1",
+              "limit": 20,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          }
+        ],
+        "private": [],
+        "promoted": [
+          {
+            "id": "m1",
+            "data": "PM-0000000000000001"
+          }
+        ],
+        "files": []
+      }
+    }
+  }
+}

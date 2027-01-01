@@ -1,0 +1,2374 @@
+{
+  "memoryText_and_publication/slice-memory-text": {
+    "result": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex."
+  },
+  "memoryText_and_publication/slice-publication": {
+    "result": {
+      "receipt": {
+        "agent": "codex",
+        "at": "<TIMESTAMP>",
+        "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+        "claim": "Use the proven value",
+        "detail": "",
+        "evidence": {
+          "alreadyFailing": [
+            "test/prior.test.mjs"
+          ],
+          "failure": "requires the fix 1 !== 2",
+          "suiteFiles": 2,
+          "withChange": [
+            {
+              "outcome": "pass",
+              "seed": 1
+            },
+            {
+              "outcome": "pass",
+              "seed": 2
+            },
+            {
+              "outcome": "pass",
+              "seed": 3
+            }
+          ],
+          "withoutChange": [
+            {
+              "outcome": "fail",
+              "seed": 1
+            },
+            {
+              "outcome": "fail",
+              "seed": 2
+            },
+            {
+              "outcome": "fail",
+              "seed": 3
+            }
+          ]
+        },
+        "hash": "<HASH>",
+        "id": "PM-04a8ee0ab4a5af19",
+        "node": "<NODE>",
+        "patchHash": "53d9185412092fa13cf41641a6aecdf5324c18abdf894e7683dfd08a85bf1b7e",
+        "paths": [
+          "src"
+        ],
+        "platform": "<PLATFORM>",
+        "policy": 1,
+        "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "reason": "A focused proof",
+        "ruleKey": "value.rule",
+        "seq": 1,
+        "tests": [
+          {
+            "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('value', () => assert.equal(value, 2, 'requires the fix'));\n",
+            "path": "test/proof.test.mjs"
+          }
+        ],
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      "status": "verified",
+      "predecessor": null,
+      "datapackId": "d1",
+      "mode": "promote",
+      "text": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex.",
+      "metadata": {
+        "receiptId": "PM-04a8ee0ab4a5af19",
+        "ruleKey": "value.rule",
+        "receiptHash": "<HASH>",
+        "artifactHash": "<HASH>"
+      },
+      "artifact": {
+        "filename": "PM-04a8ee0ab4a5af19.json",
+        "hash": "<HASH>"
+      },
+      "trace": {
+        "seed": "PM-04a8ee0ab4a5af19",
+        "input": "Share PM-04a8ee0ab4a5af19",
+        "output": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex.",
+        "reasoning": "Without the change its test failed: requires the fix 1 !== 2. With the change it passed."
+      },
+      "digest": "<HASH>"
+    }
+  },
+  "memoryText_and_publication/slice-publication/02": {
+    "result": {
+      "receipt": {
+        "agent": "codex",
+        "at": "<TIMESTAMP>",
+        "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+        "claim": "Use the proven value",
+        "detail": "",
+        "evidence": {
+          "alreadyFailing": [
+            "test/prior.test.mjs"
+          ],
+          "failure": "requires the fix 1 !== 2",
+          "suiteFiles": 2,
+          "withChange": [
+            {
+              "outcome": "pass",
+              "seed": 1
+            },
+            {
+              "outcome": "pass",
+              "seed": 2
+            },
+            {
+              "outcome": "pass",
+              "seed": 3
+            }
+          ],
+          "withoutChange": [
+            {
+              "outcome": "fail",
+              "seed": 1
+            },
+            {
+              "outcome": "fail",
+              "seed": 2
+            },
+            {
+              "outcome": "fail",
+              "seed": 3
+            }
+          ]
+        },
+        "hash": "<HASH>",
+        "id": "PM-04a8ee0ab4a5af19",
+        "node": "<NODE>",
+        "patchHash": "53d9185412092fa13cf41641a6aecdf5324c18abdf894e7683dfd08a85bf1b7e",
+        "paths": [
+          "src"
+        ],
+        "platform": "<PLATFORM>",
+        "policy": 1,
+        "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "reason": "A focused proof",
+        "ruleKey": "value.rule",
+        "seq": 1,
+        "tests": [
+          {
+            "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('value', () => assert.equal(value, 2, 'requires the fix'));\n",
+            "path": "test/proof.test.mjs"
+          }
+        ],
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      "status": "verified",
+      "predecessor": null,
+      "datapackId": "d1",
+      "mode": "unconfirmed report",
+      "memoryId": "m9",
+      "text": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex.",
+      "metadata": {
+        "receiptId": "PM-04a8ee0ab4a5af19",
+        "ruleKey": "value.rule",
+        "receiptHash": "<HASH>",
+        "artifactHash": "<HASH>"
+      },
+      "artifact": {
+        "filename": "PM-04a8ee0ab4a5af19.json",
+        "hash": "<HASH>"
+      },
+      "trace": {
+        "seed": "PM-04a8ee0ab4a5af19",
+        "input": "Share PM-04a8ee0ab4a5af19",
+        "output": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex.",
+        "reasoning": "Without the change its test failed: requires the fix 1 !== 2. With the change it passed."
+      },
+      "digest": "<HASH>"
+    }
+  },
+  "memoryText_and_publication/slice-publication/03": {
+    "kind": "PolicyError",
+    "message": "PM-599c486787d3c661 is rejected, so it cannot be shared"
+  },
+  "memoryText_and_publication/slice-publication/04": {
+    "kind": "PolicyError",
+    "message": "No such receipt in this project"
+  },
+  "memoryText_and_publication/slice-publication/05": {
+    "kind": "InvalidInput",
+    "message": "A Meko memory ID is required"
+  },
+  "memoryText_and_publication/slice-publication/06": {
+    "kind": "PolicyError",
+    "message": "Possible secret in publication. Check the receipt and destination."
+  },
+  "recall__recallDecisions__and_recallFrom/slice-recall": {
+    "kind": "InvalidInput",
+    "message": "Pass the whole knowledgebase_search answer as a JSON object with a results list"
+  },
+  "recall__recallDecisions__and_recallFrom/slice-recall/02": {
+    "kind": "InvalidInput",
+    "message": "The Meko answer has no results list. Pass the whole answer of knowledgebase_search"
+  },
+  "recall__recallDecisions__and_recallFrom/slice-recall/03": {
+    "kind": "InvalidInput",
+    "message": "The Meko answer has no results list. Pass the whole answer of knowledgebase_search"
+  },
+  "recall__recallDecisions__and_recallFrom/slice-recall/04": {
+    "kind": "InvalidInput",
+    "message": "The knowledgebase_search count does not match the results list"
+  },
+  "recall__recallDecisions__and_recallFrom/slice-recall/05": {
+    "kind": "InvalidInput",
+    "message": "Invalid knowledgebase_search result at index 1"
+  },
+  "recall__recallDecisions__and_recallFrom/slice-recall/06": {
+    "kind": "MekoUnavailable",
+    "message": "knowledgebase_search failed: denied"
+  },
+  "recall__recallDecisions__and_recallFrom/slice-recall/07": {
+    "result": {
+      "ref": "HEAD",
+      "commit": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "source": "caller",
+      "rules": [],
+      "notTrueHere": [
+        {
+          "id": "PM-04a8ee0ab4a5af19",
+          "ruleKey": "value.rule",
+          "why": "Assertion failed"
+        }
+      ],
+      "couldNotCheck": [],
+      "missingReceiptIds": [],
+      "nextSteps": [],
+      "events": [
+        {
+          "id": "PM-04a8ee0ab4a5af19",
+          "status": "failed"
+        }
+      ],
+      "omitted": [],
+      "approvedStandards": [],
+      "unverifiedGuidance": [
+        "Guide naming PM-04a8ee0ab4a5af19"
+      ],
+      "omittedStandards": 0,
+      "ignoredWithoutReceipt": 1
+    }
+  },
+  "recall__recallDecisions__and_recallFrom/slice-recall/08": {
+    "result": {
+      "ref": "HEAD",
+      "commit": "124e60686ac72a5f354a07451511ce6e69488752",
+      "source": "caller",
+      "rules": [
+        {
+          "id": "PM-04a8ee0ab4a5af19",
+          "ruleKey": "value.rule",
+          "claim": "Use the proven value",
+          "paths": [
+            "src"
+          ]
+        }
+      ],
+      "notTrueHere": [],
+      "couldNotCheck": [],
+      "missingReceiptIds": [],
+      "nextSteps": [],
+      "omitted": [],
+      "approvedStandards": [],
+      "unverifiedGuidance": [
+        "Guide naming PM-04a8ee0ab4a5af19"
+      ],
+      "omittedStandards": 0,
+      "ignoredWithoutReceipt": 1
+    }
+  },
+  "recall__recallDecisions__and_recallFrom/slice-recall-decisions": {
+    "kind": "InvalidInput",
+    "message": "Supply exactly one of query and mekoAnswer"
+  },
+  "recall__recallDecisions__and_recallFrom/slice-recall-decisions/02": {
+    "kind": "InvalidInput",
+    "message": "query must be non-empty text"
+  },
+  "recall__recallDecisions__and_recallFrom/slice-recall-decisions/03": {
+    "result": {
+      "answer": {
+        "ref": "HEAD",
+        "commit": "124e60686ac72a5f354a07451511ce6e69488752",
+        "source": "meko",
+        "rules": [
+          {
+            "id": "PM-04a8ee0ab4a5af19",
+            "ruleKey": "value.rule",
+            "claim": "Use the proven value",
+            "reason": "A focused proof",
+            "paths": [
+              "src"
+            ],
+            "provenBy": "codex",
+            "confirmedBy": "meko"
+          }
+        ],
+        "notTrueHere": [],
+        "couldNotCheck": [],
+        "missingReceiptIds": [],
+        "nextSteps": [],
+        "events": [
+          {
+            "id": "PM-04a8ee0ab4a5af19",
+            "status": "passed"
+          }
+        ],
+        "omitted": [],
+        "approvedStandards": [
+          "Standard guide"
+        ],
+        "unverifiedGuidance": [],
+        "omittedStandards": 0,
+        "ignoredWithoutReceipt": 0
+      },
+      "state": {
+        "calls": [
+          "conversation_create",
+          "knowledgebase_search"
+        ],
+        "requests": [
+          {
+            "name": "conversation_create",
+            "args": {
+              "session_id": "proofmemory-gate",
+              "title": "ProofMemory gate",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "knowledgebase_search",
+            "args": {
+              "query": "value",
+              "conversation_id": "c1",
+              "limit": 20,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          }
+        ],
+        "private": [],
+        "promoted": [
+          {
+            "id": "m1",
+            "data": "[PM-04a8ee0ab4a5af19] body"
+          }
+        ],
+        "files": [
+          "Standard guide"
+        ]
+      }
+    }
+  },
+  "review_normal__strict__and_revoke/file-ledger.jsonl": [
+    {
+      "agent": "codex",
+      "at": "<TIMESTAMP>",
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "claim": "Use the proven value",
+      "detail": "",
+      "evidence": {
+        "alreadyFailing": [
+          "test/prior.test.mjs"
+        ],
+        "failure": "requires the fix 1 !== 2",
+        "suiteFiles": 2,
+        "withChange": [
+          {
+            "outcome": "pass",
+            "seed": 1
+          },
+          {
+            "outcome": "pass",
+            "seed": 2
+          },
+          {
+            "outcome": "pass",
+            "seed": 3
+          }
+        ],
+        "withoutChange": [
+          {
+            "outcome": "fail",
+            "seed": 1
+          },
+          {
+            "outcome": "fail",
+            "seed": 2
+          },
+          {
+            "outcome": "fail",
+            "seed": 3
+          }
+        ]
+      },
+      "hash": "<HASH>",
+      "id": "PM-04a8ee0ab4a5af19",
+      "node": "<NODE>",
+      "patchHash": "53d9185412092fa13cf41641a6aecdf5324c18abdf894e7683dfd08a85bf1b7e",
+      "paths": [
+        "src"
+      ],
+      "platform": "<PLATFORM>",
+      "policy": 1,
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "reason": "A focused proof",
+      "ruleKey": "value.rule",
+      "seq": 1,
+      "tests": [
+        {
+          "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('value', () => assert.equal(value, 2, 'requires the fix'));\n",
+          "path": "test/proof.test.mjs"
+        }
+      ],
+      "type": "receipt",
+      "verdict": "verified"
+    },
+    {
+      "agent": "codex",
+      "at": "<TIMESTAMP>",
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "claim": "No test here",
+      "detail": "The patch has no test, so nothing proves the decision",
+      "hash": "<HASH>",
+      "id": "PM-599c486787d3c661",
+      "node": "<NODE>",
+      "patchHash": "1baf81c463d3c349a753467a5dfcbe380ff0f68d3beb0e79bd83d558d44c8984",
+      "paths": [
+        "src"
+      ],
+      "platform": "<PLATFORM>",
+      "policy": 1,
+      "prevHash": "<HASH>",
+      "reason": "A focused proof",
+      "ruleKey": "value.bad",
+      "seq": 2,
+      "tests": [],
+      "type": "receipt",
+      "verdict": "rejected"
+    },
+    {
+      "at": "<TIMESTAMP>",
+      "confirmedBy": "meko",
+      "hash": "<HASH>",
+      "memoryId": "m1",
+      "prevHash": "<HASH>",
+      "receiptId": "PM-04a8ee0ab4a5af19",
+      "seq": 3,
+      "type": "shared"
+    },
+    {
+      "agent": "codex",
+      "at": "<TIMESTAMP>",
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "claim": "Reported version",
+      "detail": "",
+      "evidence": {
+        "alreadyFailing": [
+          "test/prior.test.mjs"
+        ],
+        "failure": "requires the fix 1 !== 2",
+        "replacement": {
+          "new": {
+            "base": "fail",
+            "changed": "pass",
+            "id": "PM-17edbb696dec0dcb"
+          },
+          "old": {
+            "base": "fail",
+            "changed": "pass",
+            "id": "PM-04a8ee0ab4a5af19"
+          }
+        },
+        "suiteFiles": 2,
+        "withChange": [
+          {
+            "outcome": "pass",
+            "seed": 1
+          },
+          {
+            "outcome": "pass",
+            "seed": 2
+          },
+          {
+            "outcome": "pass",
+            "seed": 3
+          }
+        ],
+        "withoutChange": [
+          {
+            "outcome": "fail",
+            "seed": 1
+          },
+          {
+            "outcome": "fail",
+            "seed": 2
+          },
+          {
+            "outcome": "fail",
+            "seed": 3
+          }
+        ]
+      },
+      "hash": "<HASH>",
+      "id": "PM-17edbb696dec0dcb",
+      "node": "<NODE>",
+      "patchHash": "53d9185412092fa13cf41641a6aecdf5324c18abdf894e7683dfd08a85bf1b7e",
+      "paths": [
+        "src"
+      ],
+      "platform": "<PLATFORM>",
+      "policy": 1,
+      "prevHash": "<HASH>",
+      "reason": "A focused proof",
+      "ruleKey": "value.rule",
+      "seq": 4,
+      "tests": [
+        {
+          "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('value', () => assert.equal(value, 2, 'requires the fix'));\n",
+          "path": "test/proof.test.mjs"
+        }
+      ],
+      "type": "receipt",
+      "verdict": "verified"
+    },
+    {
+      "at": "<TIMESTAMP>",
+      "hash": "<HASH>",
+      "prevHash": "<HASH>",
+      "reason": "Replaced",
+      "receiptId": "PM-04a8ee0ab4a5af19",
+      "seq": 5,
+      "type": "revoked"
+    }
+  ],
+  "review_normal__strict__and_revoke/slice-review": {
+    "result": {
+      "base": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "head": "124e60686ac72a5f354a07451511ce6e69488752",
+      "elapsedMs": 0,
+      "checked": 0,
+      "findings": [],
+      "coverageReduced": [],
+      "notTrueAtBase": [
+        {
+          "id": "PM-04a8ee0ab4a5af19",
+          "ruleKey": "value.rule",
+          "claim": "Use the proven value",
+          "reason": "A focused proof",
+          "paths": [
+            "src"
+          ],
+          "provenBy": "codex",
+          "why": "requires the fix 1 !== 2"
+        },
+        {
+          "id": "PM-17edbb696dec0dcb",
+          "ruleKey": "value.rule",
+          "claim": "Reported version",
+          "reason": "A focused proof",
+          "paths": [
+            "src"
+          ],
+          "provenBy": "codex",
+          "why": "requires the fix 1 !== 2"
+        }
+      ],
+      "couldNotCheck": [],
+      "inconclusive": false
+    }
+  },
+  "review_normal__strict__and_revoke/slice-review/02": {
+    "result": {
+      "base": "124e60686ac72a5f354a07451511ce6e69488752",
+      "head": "b2597c4ac3a1ce8123739e2397872285502aafff",
+      "elapsedMs": 0,
+      "checked": 2,
+      "findings": [
+        {
+          "id": "PM-04a8ee0ab4a5af19",
+          "ruleKey": "value.rule",
+          "claim": "Use the proven value",
+          "reason": "A focused proof",
+          "paths": [
+            "src"
+          ],
+          "provenBy": "codex",
+          "sharedInMeko": true,
+          "confirmedBy": "meko",
+          "problem": "requires the fix 1 !== 2"
+        },
+        {
+          "id": "PM-17edbb696dec0dcb",
+          "ruleKey": "value.rule",
+          "claim": "Reported version",
+          "reason": "A focused proof",
+          "paths": [
+            "src"
+          ],
+          "provenBy": "codex",
+          "sharedInMeko": false,
+          "problem": "requires the fix 1 !== 2"
+        }
+      ],
+      "coverageReduced": [],
+      "notTrueAtBase": [],
+      "couldNotCheck": [],
+      "inconclusive": false
+    }
+  },
+  "review_normal__strict__and_revoke/slice-review/03": {
+    "result": {
+      "base": "124e60686ac72a5f354a07451511ce6e69488752",
+      "head": "b2597c4ac3a1ce8123739e2397872285502aafff",
+      "elapsedMs": 0,
+      "checked": 2,
+      "totals": {
+        "active": 2,
+        "eligible": 2,
+        "base": {
+          "expected": 6,
+          "attempted": 6,
+          "failedAssertions": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "head": {
+          "expected": 6,
+          "attempted": 6,
+          "failedAssertions": 6,
+          "errors": 0,
+          "skipped": 0
+        }
+      },
+      "incomplete": [],
+      "findings": [
+        {
+          "id": "PM-04a8ee0ab4a5af19",
+          "seed": 1,
+          "confirmedBy": "meko",
+          "problem": "Assertion failed"
+        },
+        {
+          "id": "PM-04a8ee0ab4a5af19",
+          "seed": 2,
+          "confirmedBy": "meko",
+          "problem": "Assertion failed"
+        },
+        {
+          "id": "PM-04a8ee0ab4a5af19",
+          "seed": 3,
+          "confirmedBy": "meko",
+          "problem": "Assertion failed"
+        },
+        {
+          "id": "PM-17edbb696dec0dcb",
+          "seed": 1,
+          "problem": "Assertion failed"
+        },
+        {
+          "id": "PM-17edbb696dec0dcb",
+          "seed": 2,
+          "problem": "Assertion failed"
+        },
+        {
+          "id": "PM-17edbb696dec0dcb",
+          "seed": 3,
+          "problem": "Assertion failed"
+        }
+      ],
+      "coverageReduced": [],
+      "notTrueAtBase": [],
+      "couldNotCheck": [],
+      "inconclusive": false
+    }
+  },
+  "review_normal__strict__and_revoke/slice-revoke": {
+    "result": {
+      "id": "PM-04a8ee0ab4a5af19",
+      "status": "revoked",
+      "note": "Recall no longer returns it. Check for a copy under Collective Memory in the Meko portal and delete it"
+    }
+  },
+  "share_cancel__spoof__lost_reply__revoke_hook__full_promote/file-ledger.jsonl": [
+    {
+      "agent": "codex",
+      "at": "<TIMESTAMP>",
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "claim": "Use the proven value",
+      "detail": "",
+      "evidence": {
+        "alreadyFailing": [
+          "test/prior.test.mjs"
+        ],
+        "failure": "requires the fix 1 !== 2",
+        "suiteFiles": 2,
+        "withChange": [
+          {
+            "outcome": "pass",
+            "seed": 1
+          },
+          {
+            "outcome": "pass",
+            "seed": 2
+          },
+          {
+            "outcome": "pass",
+            "seed": 3
+          }
+        ],
+        "withoutChange": [
+          {
+            "outcome": "fail",
+            "seed": 1
+          },
+          {
+            "outcome": "fail",
+            "seed": 2
+          },
+          {
+            "outcome": "fail",
+            "seed": 3
+          }
+        ]
+      },
+      "hash": "<HASH>",
+      "id": "PM-04a8ee0ab4a5af19",
+      "node": "<NODE>",
+      "patchHash": "53d9185412092fa13cf41641a6aecdf5324c18abdf894e7683dfd08a85bf1b7e",
+      "paths": [
+        "src"
+      ],
+      "platform": "<PLATFORM>",
+      "policy": 1,
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "reason": "A focused proof",
+      "ruleKey": "value.rule",
+      "seq": 1,
+      "tests": [
+        {
+          "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('value', () => assert.equal(value, 2, 'requires the fix'));\n",
+          "path": "test/proof.test.mjs"
+        }
+      ],
+      "type": "receipt",
+      "verdict": "verified"
+    },
+    {
+      "agent": "codex",
+      "at": "<TIMESTAMP>",
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "claim": "No test here",
+      "detail": "The patch has no test, so nothing proves the decision",
+      "hash": "<HASH>",
+      "id": "PM-599c486787d3c661",
+      "node": "<NODE>",
+      "patchHash": "1baf81c463d3c349a753467a5dfcbe380ff0f68d3beb0e79bd83d558d44c8984",
+      "paths": [
+        "src"
+      ],
+      "platform": "<PLATFORM>",
+      "policy": 1,
+      "prevHash": "<HASH>",
+      "reason": "A focused proof",
+      "ruleKey": "value.bad",
+      "seq": 2,
+      "tests": [],
+      "type": "receipt",
+      "verdict": "rejected"
+    },
+    {
+      "at": "<TIMESTAMP>",
+      "confirmedBy": "meko",
+      "hash": "<HASH>",
+      "memoryId": "m1",
+      "prevHash": "<HASH>",
+      "receiptId": "PM-04a8ee0ab4a5af19",
+      "seq": 3,
+      "type": "shared"
+    }
+  ],
+  "share_cancel__spoof__lost_reply__revoke_hook__full_promote/lose-reply-artifact_put/slice-share": {
+    "result": {
+      "error": {
+        "kind": "MekoUnavailable",
+        "message": "Publication interrupted. conversation_create, artifact_put may have occurred. Reconcile Meko and the ledger before retrying."
+      },
+      "state": {
+        "calls": [
+          "conversation_create",
+          "memory_get_all",
+          "memory_get_all",
+          "artifact_put"
+        ],
+        "requests": [
+          {
+            "name": "conversation_create",
+            "args": {
+              "session_id": "proofmemory-gate",
+              "title": "ProofMemory gate",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": true,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": false,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "artifact_put",
+            "args": {
+              "filename": "PM-04a8ee0ab4a5af19.json",
+              "content_base64": {
+                "agent": "codex",
+                "at": "<TIMESTAMP>",
+                "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+                "claim": "Use the proven value",
+                "detail": "",
+                "evidence": {
+                  "alreadyFailing": [
+                    "test/prior.test.mjs"
+                  ],
+                  "failure": "requires the fix 1 !== 2",
+                  "suiteFiles": 2,
+                  "withChange": [
+                    {
+                      "outcome": "pass",
+                      "seed": 1
+                    },
+                    {
+                      "outcome": "pass",
+                      "seed": 2
+                    },
+                    {
+                      "outcome": "pass",
+                      "seed": 3
+                    }
+                  ],
+                  "withoutChange": [
+                    {
+                      "outcome": "fail",
+                      "seed": 1
+                    },
+                    {
+                      "outcome": "fail",
+                      "seed": 2
+                    },
+                    {
+                      "outcome": "fail",
+                      "seed": 3
+                    }
+                  ]
+                },
+                "hash": "<HASH>",
+                "id": "PM-04a8ee0ab4a5af19",
+                "node": "<NODE>",
+                "patchHash": "53d9185412092fa13cf41641a6aecdf5324c18abdf894e7683dfd08a85bf1b7e",
+                "paths": [
+                  "src"
+                ],
+                "platform": "<PLATFORM>",
+                "policy": 1,
+                "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+                "reason": "A focused proof",
+                "ruleKey": "value.rule",
+                "seq": 1,
+                "tests": [
+                  {
+                    "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('value', () => assert.equal(value, 2, 'requires the fix'));\n",
+                    "path": "test/proof.test.mjs"
+                  }
+                ],
+                "type": "receipt",
+                "verdict": "verified"
+              },
+              "content_type": "application/json",
+              "conversation_id": "c1",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          }
+        ],
+        "private": [],
+        "promoted": [],
+        "files": []
+      }
+    }
+  },
+  "share_cancel__spoof__lost_reply__revoke_hook__full_promote/lose-reply-conversation_add_message/slice-share": {
+    "result": {
+      "error": {
+        "kind": "MekoUnavailable",
+        "message": "Publication interrupted. conversation_create, artifact_put, memory_add, conversation_add_message may have occurred. Reconcile Meko and the ledger before retrying."
+      },
+      "state": {
+        "calls": [
+          "conversation_create",
+          "memory_get_all",
+          "memory_get_all",
+          "artifact_put",
+          "memory_add",
+          "memory_get_all",
+          "conversation_add_message"
+        ],
+        "requests": [
+          {
+            "name": "conversation_create",
+            "args": {
+              "session_id": "proofmemory-gate",
+              "title": "ProofMemory gate",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": true,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": false,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "artifact_put",
+            "args": {
+              "filename": "PM-04a8ee0ab4a5af19.json",
+              "content_base64": {
+                "agent": "codex",
+                "at": "<TIMESTAMP>",
+                "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+                "claim": "Use the proven value",
+                "detail": "",
+                "evidence": {
+                  "alreadyFailing": [
+                    "test/prior.test.mjs"
+                  ],
+                  "failure": "requires the fix 1 !== 2",
+                  "suiteFiles": 2,
+                  "withChange": [
+                    {
+                      "outcome": "pass",
+                      "seed": 1
+                    },
+                    {
+                      "outcome": "pass",
+                      "seed": 2
+                    },
+                    {
+                      "outcome": "pass",
+                      "seed": 3
+                    }
+                  ],
+                  "withoutChange": [
+                    {
+                      "outcome": "fail",
+                      "seed": 1
+                    },
+                    {
+                      "outcome": "fail",
+                      "seed": 2
+                    },
+                    {
+                      "outcome": "fail",
+                      "seed": 3
+                    }
+                  ]
+                },
+                "hash": "<HASH>",
+                "id": "PM-04a8ee0ab4a5af19",
+                "node": "<NODE>",
+                "patchHash": "53d9185412092fa13cf41641a6aecdf5324c18abdf894e7683dfd08a85bf1b7e",
+                "paths": [
+                  "src"
+                ],
+                "platform": "<PLATFORM>",
+                "policy": 1,
+                "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+                "reason": "A focused proof",
+                "ruleKey": "value.rule",
+                "seq": 1,
+                "tests": [
+                  {
+                    "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('value', () => assert.equal(value, 2, 'requires the fix'));\n",
+                    "path": "test/proof.test.mjs"
+                  }
+                ],
+                "type": "receipt",
+                "verdict": "verified"
+              },
+              "content_type": "application/json",
+              "conversation_id": "c1",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_add",
+            "args": {
+              "text": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex.",
+              "conversation_id": "c1",
+              "metadata": "{\"receiptId\":\"PM-04a8ee0ab4a5af19\",\"ruleKey\":\"value.rule\",\"receiptHash\":\"<HASH>\",\"artifactHash\":\"<HASH>\"}",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": false,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "conversation_add_message",
+            "args": {
+              "conversation_id": "c1",
+              "input": "Share PM-04a8ee0ab4a5af19",
+              "output": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex.",
+              "reasoning": "Without the change its test failed: requires the fix 1 !== 2. With the change it passed.",
+              "seed": "PM-04a8ee0ab4a5af19",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          }
+        ],
+        "private": [
+          {
+            "id": "m1",
+            "data": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex."
+          }
+        ],
+        "promoted": [],
+        "files": []
+      }
+    }
+  },
+  "share_cancel__spoof__lost_reply__revoke_hook__full_promote/lose-reply-memory_add/slice-share": {
+    "result": {
+      "error": {
+        "kind": "MekoUnavailable",
+        "message": "Publication interrupted. conversation_create, artifact_put, memory_add may have occurred. Reconcile Meko and the ledger before retrying."
+      },
+      "state": {
+        "calls": [
+          "conversation_create",
+          "memory_get_all",
+          "memory_get_all",
+          "artifact_put",
+          "memory_add"
+        ],
+        "requests": [
+          {
+            "name": "conversation_create",
+            "args": {
+              "session_id": "proofmemory-gate",
+              "title": "ProofMemory gate",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": true,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": false,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "artifact_put",
+            "args": {
+              "filename": "PM-04a8ee0ab4a5af19.json",
+              "content_base64": {
+                "agent": "codex",
+                "at": "<TIMESTAMP>",
+                "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+                "claim": "Use the proven value",
+                "detail": "",
+                "evidence": {
+                  "alreadyFailing": [
+                    "test/prior.test.mjs"
+                  ],
+                  "failure": "requires the fix 1 !== 2",
+                  "suiteFiles": 2,
+                  "withChange": [
+                    {
+                      "outcome": "pass",
+                      "seed": 1
+                    },
+                    {
+                      "outcome": "pass",
+                      "seed": 2
+                    },
+                    {
+                      "outcome": "pass",
+                      "seed": 3
+                    }
+                  ],
+                  "withoutChange": [
+                    {
+                      "outcome": "fail",
+                      "seed": 1
+                    },
+                    {
+                      "outcome": "fail",
+                      "seed": 2
+                    },
+                    {
+                      "outcome": "fail",
+                      "seed": 3
+                    }
+                  ]
+                },
+                "hash": "<HASH>",
+                "id": "PM-04a8ee0ab4a5af19",
+                "node": "<NODE>",
+                "patchHash": "53d9185412092fa13cf41641a6aecdf5324c18abdf894e7683dfd08a85bf1b7e",
+                "paths": [
+                  "src"
+                ],
+                "platform": "<PLATFORM>",
+                "policy": 1,
+                "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+                "reason": "A focused proof",
+                "ruleKey": "value.rule",
+                "seq": 1,
+                "tests": [
+                  {
+                    "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('value', () => assert.equal(value, 2, 'requires the fix'));\n",
+                    "path": "test/proof.test.mjs"
+                  }
+                ],
+                "type": "receipt",
+                "verdict": "verified"
+              },
+              "content_type": "application/json",
+              "conversation_id": "c1",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_add",
+            "args": {
+              "text": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex.",
+              "conversation_id": "c1",
+              "metadata": "{\"receiptId\":\"PM-04a8ee0ab4a5af19\",\"ruleKey\":\"value.rule\",\"receiptHash\":\"<HASH>\",\"artifactHash\":\"<HASH>\"}",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          }
+        ],
+        "private": [
+          {
+            "id": "m1",
+            "data": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex."
+          }
+        ],
+        "promoted": [],
+        "files": []
+      }
+    }
+  },
+  "share_cancel__spoof__lost_reply__revoke_hook__full_promote/lose-reply-memory_promote/slice-share": {
+    "result": {
+      "error": {
+        "kind": "MekoUnavailable",
+        "message": "Publication interrupted. conversation_create, artifact_put, memory_add, conversation_add_message, memory_promote may have occurred. Reconcile Meko and the ledger before retrying."
+      },
+      "state": {
+        "calls": [
+          "conversation_create",
+          "memory_get_all",
+          "memory_get_all",
+          "artifact_put",
+          "memory_add",
+          "memory_get_all",
+          "conversation_add_message",
+          "memory_promote"
+        ],
+        "requests": [
+          {
+            "name": "conversation_create",
+            "args": {
+              "session_id": "proofmemory-gate",
+              "title": "ProofMemory gate",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": true,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": false,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "artifact_put",
+            "args": {
+              "filename": "PM-04a8ee0ab4a5af19.json",
+              "content_base64": {
+                "agent": "codex",
+                "at": "<TIMESTAMP>",
+                "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+                "claim": "Use the proven value",
+                "detail": "",
+                "evidence": {
+                  "alreadyFailing": [
+                    "test/prior.test.mjs"
+                  ],
+                  "failure": "requires the fix 1 !== 2",
+                  "suiteFiles": 2,
+                  "withChange": [
+                    {
+                      "outcome": "pass",
+                      "seed": 1
+                    },
+                    {
+                      "outcome": "pass",
+                      "seed": 2
+                    },
+                    {
+                      "outcome": "pass",
+                      "seed": 3
+                    }
+                  ],
+                  "withoutChange": [
+                    {
+                      "outcome": "fail",
+                      "seed": 1
+                    },
+                    {
+                      "outcome": "fail",
+                      "seed": 2
+                    },
+                    {
+                      "outcome": "fail",
+                      "seed": 3
+                    }
+                  ]
+                },
+                "hash": "<HASH>",
+                "id": "PM-04a8ee0ab4a5af19",
+                "node": "<NODE>",
+                "patchHash": "53d9185412092fa13cf41641a6aecdf5324c18abdf894e7683dfd08a85bf1b7e",
+                "paths": [
+                  "src"
+                ],
+                "platform": "<PLATFORM>",
+                "policy": 1,
+                "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+                "reason": "A focused proof",
+                "ruleKey": "value.rule",
+                "seq": 1,
+                "tests": [
+                  {
+                    "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('value', () => assert.equal(value, 2, 'requires the fix'));\n",
+                    "path": "test/proof.test.mjs"
+                  }
+                ],
+                "type": "receipt",
+                "verdict": "verified"
+              },
+              "content_type": "application/json",
+              "conversation_id": "c1",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_add",
+            "args": {
+              "text": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex.",
+              "conversation_id": "c1",
+              "metadata": "{\"receiptId\":\"PM-04a8ee0ab4a5af19\",\"ruleKey\":\"value.rule\",\"receiptHash\":\"<HASH>\",\"artifactHash\":\"<HASH>\"}",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": false,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "conversation_add_message",
+            "args": {
+              "conversation_id": "c1",
+              "input": "Share PM-04a8ee0ab4a5af19",
+              "output": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex.",
+              "reasoning": "Without the change its test failed: requires the fix 1 !== 2. With the change it passed.",
+              "seed": "PM-04a8ee0ab4a5af19",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_promote",
+            "args": {
+              "conversation_id": "c1",
+              "memory_ids": [
+                "m1"
+              ],
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          }
+        ],
+        "private": [],
+        "promoted": [
+          {
+            "id": "m1",
+            "data": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex."
+          }
+        ],
+        "files": []
+      }
+    }
+  },
+  "share_cancel__spoof__lost_reply__revoke_hook__full_promote/revoke-after-memory_add/slice-share": {
+    "result": {
+      "error": {
+        "kind": "PolicyError",
+        "message": "PM-04a8ee0ab4a5af19 is revoked, so it cannot be shared. conversation_create, artifact_put, memory_add may have occurred. Reconcile Meko and the ledger before retrying."
+      },
+      "state": {
+        "calls": [
+          "conversation_create",
+          "memory_get_all",
+          "memory_get_all",
+          "artifact_put",
+          "memory_add",
+          "memory_get_all"
+        ],
+        "requests": [
+          {
+            "name": "conversation_create",
+            "args": {
+              "session_id": "proofmemory-gate",
+              "title": "ProofMemory gate",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": true,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": false,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "artifact_put",
+            "args": {
+              "filename": "PM-04a8ee0ab4a5af19.json",
+              "content_base64": {
+                "agent": "codex",
+                "at": "<TIMESTAMP>",
+                "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+                "claim": "Use the proven value",
+                "detail": "",
+                "evidence": {
+                  "alreadyFailing": [
+                    "test/prior.test.mjs"
+                  ],
+                  "failure": "requires the fix 1 !== 2",
+                  "suiteFiles": 2,
+                  "withChange": [
+                    {
+                      "outcome": "pass",
+                      "seed": 1
+                    },
+                    {
+                      "outcome": "pass",
+                      "seed": 2
+                    },
+                    {
+                      "outcome": "pass",
+                      "seed": 3
+                    }
+                  ],
+                  "withoutChange": [
+                    {
+                      "outcome": "fail",
+                      "seed": 1
+                    },
+                    {
+                      "outcome": "fail",
+                      "seed": 2
+                    },
+                    {
+                      "outcome": "fail",
+                      "seed": 3
+                    }
+                  ]
+                },
+                "hash": "<HASH>",
+                "id": "PM-04a8ee0ab4a5af19",
+                "node": "<NODE>",
+                "patchHash": "53d9185412092fa13cf41641a6aecdf5324c18abdf894e7683dfd08a85bf1b7e",
+                "paths": [
+                  "src"
+                ],
+                "platform": "<PLATFORM>",
+                "policy": 1,
+                "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+                "reason": "A focused proof",
+                "ruleKey": "value.rule",
+                "seq": 1,
+                "tests": [
+                  {
+                    "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('value', () => assert.equal(value, 2, 'requires the fix'));\n",
+                    "path": "test/proof.test.mjs"
+                  }
+                ],
+                "type": "receipt",
+                "verdict": "verified"
+              },
+              "content_type": "application/json",
+              "conversation_id": "c1",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_add",
+            "args": {
+              "text": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex.",
+              "conversation_id": "c1",
+              "metadata": "{\"receiptId\":\"PM-04a8ee0ab4a5af19\",\"ruleKey\":\"value.rule\",\"receiptHash\":\"<HASH>\",\"artifactHash\":\"<HASH>\"}",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": false,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          }
+        ],
+        "private": [
+          {
+            "id": "m1",
+            "data": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex."
+          }
+        ],
+        "promoted": [],
+        "files": []
+      }
+    }
+  },
+  "share_cancel__spoof__lost_reply__revoke_hook__full_promote/revoke-after-memory_get_all/slice-share": {
+    "result": {
+      "error": {
+        "kind": "PolicyError",
+        "message": "PM-04a8ee0ab4a5af19 is revoked, so it cannot be shared. conversation_create may have occurred. Reconcile Meko and the ledger before retrying."
+      },
+      "state": {
+        "calls": [
+          "conversation_create",
+          "memory_get_all",
+          "memory_get_all"
+        ],
+        "requests": [
+          {
+            "name": "conversation_create",
+            "args": {
+              "session_id": "proofmemory-gate",
+              "title": "ProofMemory gate",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": true,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": false,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          }
+        ],
+        "private": [],
+        "promoted": [],
+        "files": []
+      }
+    }
+  },
+  "share_cancel__spoof__lost_reply__revoke_hook__full_promote/slice-share": {
+    "result": {
+      "error": {
+        "kind": "InvalidInput",
+        "message": "Publication cancelled or confirmation mismatched"
+      },
+      "state": {
+        "calls": [],
+        "requests": [],
+        "private": [],
+        "promoted": [],
+        "files": []
+      }
+    }
+  },
+  "share_cancel__spoof__lost_reply__revoke_hook__full_promote/slice-share/02": {
+    "result": {
+      "error": {
+        "kind": "PolicyError",
+        "message": "Meko has not confirmed PM-04a8ee0ab4a5af19 as shared. conversation_create, artifact_put, memory_add, conversation_add_message, memory_promote may have occurred. Reconcile Meko and the ledger before retrying."
+      },
+      "state": {
+        "calls": [
+          "conversation_create",
+          "memory_get_all",
+          "memory_get_all",
+          "artifact_put",
+          "memory_add",
+          "memory_get_all",
+          "conversation_add_message",
+          "memory_get_all"
+        ],
+        "requests": [
+          {
+            "name": "conversation_create",
+            "args": {
+              "session_id": "proofmemory-gate",
+              "title": "ProofMemory gate",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": true,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": false,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "artifact_put",
+            "args": {
+              "filename": "PM-04a8ee0ab4a5af19.json",
+              "content_base64": {
+                "agent": "codex",
+                "at": "<TIMESTAMP>",
+                "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+                "claim": "Use the proven value",
+                "detail": "",
+                "evidence": {
+                  "alreadyFailing": [
+                    "test/prior.test.mjs"
+                  ],
+                  "failure": "requires the fix 1 !== 2",
+                  "suiteFiles": 2,
+                  "withChange": [
+                    {
+                      "outcome": "pass",
+                      "seed": 1
+                    },
+                    {
+                      "outcome": "pass",
+                      "seed": 2
+                    },
+                    {
+                      "outcome": "pass",
+                      "seed": 3
+                    }
+                  ],
+                  "withoutChange": [
+                    {
+                      "outcome": "fail",
+                      "seed": 1
+                    },
+                    {
+                      "outcome": "fail",
+                      "seed": 2
+                    },
+                    {
+                      "outcome": "fail",
+                      "seed": 3
+                    }
+                  ]
+                },
+                "hash": "<HASH>",
+                "id": "PM-04a8ee0ab4a5af19",
+                "node": "<NODE>",
+                "patchHash": "53d9185412092fa13cf41641a6aecdf5324c18abdf894e7683dfd08a85bf1b7e",
+                "paths": [
+                  "src"
+                ],
+                "platform": "<PLATFORM>",
+                "policy": 1,
+                "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+                "reason": "A focused proof",
+                "ruleKey": "value.rule",
+                "seq": 1,
+                "tests": [
+                  {
+                    "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('value', () => assert.equal(value, 2, 'requires the fix'));\n",
+                    "path": "test/proof.test.mjs"
+                  }
+                ],
+                "type": "receipt",
+                "verdict": "verified"
+              },
+              "content_type": "application/json",
+              "conversation_id": "c1",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_add",
+            "args": {
+              "text": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex.",
+              "conversation_id": "c1",
+              "metadata": "{\"receiptId\":\"PM-04a8ee0ab4a5af19\",\"ruleKey\":\"value.rule\",\"receiptHash\":\"<HASH>\",\"artifactHash\":\"<HASH>\"}",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": false,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "conversation_add_message",
+            "args": {
+              "conversation_id": "c1",
+              "input": "Share PM-04a8ee0ab4a5af19",
+              "output": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex.",
+              "reasoning": "Without the change its test failed: requires the fix 1 !== 2. With the change it passed.",
+              "seed": "PM-04a8ee0ab4a5af19",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": true,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          }
+        ],
+        "private": [
+          {
+            "id": "m1",
+            "data": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex."
+          }
+        ],
+        "promoted": [
+          {
+            "id": "other",
+            "data": "Mentioned [PM-04a8ee0ab4a5af19]"
+          }
+        ],
+        "files": []
+      }
+    }
+  },
+  "share_cancel__spoof__lost_reply__revoke_hook__full_promote/slice-share/03": {
+    "result": {
+      "out": {
+        "id": "PM-04a8ee0ab4a5af19",
+        "status": "shared",
+        "confirmedBy": "meko",
+        "note": "Confirmed in Meko"
+      },
+      "state": {
+        "calls": [
+          "conversation_create",
+          "memory_get_all",
+          "memory_get_all",
+          "artifact_put",
+          "memory_add",
+          "memory_get_all",
+          "conversation_add_message",
+          "memory_promote",
+          "memory_get_all"
+        ],
+        "requests": [
+          {
+            "name": "conversation_create",
+            "args": {
+              "session_id": "proofmemory-gate",
+              "title": "ProofMemory gate",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": true,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": false,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "artifact_put",
+            "args": {
+              "filename": "PM-04a8ee0ab4a5af19.json",
+              "content_base64": {
+                "agent": "codex",
+                "at": "<TIMESTAMP>",
+                "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+                "claim": "Use the proven value",
+                "detail": "",
+                "evidence": {
+                  "alreadyFailing": [
+                    "test/prior.test.mjs"
+                  ],
+                  "failure": "requires the fix 1 !== 2",
+                  "suiteFiles": 2,
+                  "withChange": [
+                    {
+                      "outcome": "pass",
+                      "seed": 1
+                    },
+                    {
+                      "outcome": "pass",
+                      "seed": 2
+                    },
+                    {
+                      "outcome": "pass",
+                      "seed": 3
+                    }
+                  ],
+                  "withoutChange": [
+                    {
+                      "outcome": "fail",
+                      "seed": 1
+                    },
+                    {
+                      "outcome": "fail",
+                      "seed": 2
+                    },
+                    {
+                      "outcome": "fail",
+                      "seed": 3
+                    }
+                  ]
+                },
+                "hash": "<HASH>",
+                "id": "PM-04a8ee0ab4a5af19",
+                "node": "<NODE>",
+                "patchHash": "53d9185412092fa13cf41641a6aecdf5324c18abdf894e7683dfd08a85bf1b7e",
+                "paths": [
+                  "src"
+                ],
+                "platform": "<PLATFORM>",
+                "policy": 1,
+                "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+                "reason": "A focused proof",
+                "ruleKey": "value.rule",
+                "seq": 1,
+                "tests": [
+                  {
+                    "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('value', () => assert.equal(value, 2, 'requires the fix'));\n",
+                    "path": "test/proof.test.mjs"
+                  }
+                ],
+                "type": "receipt",
+                "verdict": "verified"
+              },
+              "content_type": "application/json",
+              "conversation_id": "c1",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_add",
+            "args": {
+              "text": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex.",
+              "conversation_id": "c1",
+              "metadata": "{\"receiptId\":\"PM-04a8ee0ab4a5af19\",\"ruleKey\":\"value.rule\",\"receiptHash\":\"<HASH>\",\"artifactHash\":\"<HASH>\"}",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": false,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "conversation_add_message",
+            "args": {
+              "conversation_id": "c1",
+              "input": "Share PM-04a8ee0ab4a5af19",
+              "output": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex.",
+              "reasoning": "Without the change its test failed: requires the fix 1 !== 2. With the change it passed.",
+              "seed": "PM-04a8ee0ab4a5af19",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_promote",
+            "args": {
+              "conversation_id": "c1",
+              "memory_ids": [
+                "m1"
+              ],
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": true,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          }
+        ],
+        "private": [],
+        "promoted": [
+          {
+            "id": "m1",
+            "data": "[PM-04a8ee0ab4a5af19] Use the proven value Reason: A focused proof Applies to: src. Rule: value.rule. Proven by a test, submitted by codex."
+          }
+        ],
+        "files": []
+      }
+    }
+  },
+  "share_cancel__spoof__lost_reply__revoke_hook__full_promote/slice-share/04": {
+    "result": {
+      "out": {
+        "id": "PM-04a8ee0ab4a5af19",
+        "status": "shared",
+        "confirmedBy": "meko",
+        "note": "Already shared"
+      },
+      "state": {
+        "calls": [],
+        "requests": [],
+        "private": [],
+        "promoted": [],
+        "files": []
+      }
+    }
+  },
+  "shareReport/file-ledger.jsonl": [
+    {
+      "agent": "codex",
+      "at": "<TIMESTAMP>",
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "claim": "Use the proven value",
+      "detail": "",
+      "evidence": {
+        "alreadyFailing": [
+          "test/prior.test.mjs"
+        ],
+        "failure": "requires the fix 1 !== 2",
+        "suiteFiles": 2,
+        "withChange": [
+          {
+            "outcome": "pass",
+            "seed": 1
+          },
+          {
+            "outcome": "pass",
+            "seed": 2
+          },
+          {
+            "outcome": "pass",
+            "seed": 3
+          }
+        ],
+        "withoutChange": [
+          {
+            "outcome": "fail",
+            "seed": 1
+          },
+          {
+            "outcome": "fail",
+            "seed": 2
+          },
+          {
+            "outcome": "fail",
+            "seed": 3
+          }
+        ]
+      },
+      "hash": "<HASH>",
+      "id": "PM-04a8ee0ab4a5af19",
+      "node": "<NODE>",
+      "patchHash": "53d9185412092fa13cf41641a6aecdf5324c18abdf894e7683dfd08a85bf1b7e",
+      "paths": [
+        "src"
+      ],
+      "platform": "<PLATFORM>",
+      "policy": 1,
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "reason": "A focused proof",
+      "ruleKey": "value.rule",
+      "seq": 1,
+      "tests": [
+        {
+          "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('value', () => assert.equal(value, 2, 'requires the fix'));\n",
+          "path": "test/proof.test.mjs"
+        }
+      ],
+      "type": "receipt",
+      "verdict": "verified"
+    },
+    {
+      "agent": "codex",
+      "at": "<TIMESTAMP>",
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "claim": "No test here",
+      "detail": "The patch has no test, so nothing proves the decision",
+      "hash": "<HASH>",
+      "id": "PM-599c486787d3c661",
+      "node": "<NODE>",
+      "patchHash": "1baf81c463d3c349a753467a5dfcbe380ff0f68d3beb0e79bd83d558d44c8984",
+      "paths": [
+        "src"
+      ],
+      "platform": "<PLATFORM>",
+      "policy": 1,
+      "prevHash": "<HASH>",
+      "reason": "A focused proof",
+      "ruleKey": "value.bad",
+      "seq": 2,
+      "tests": [],
+      "type": "receipt",
+      "verdict": "rejected"
+    },
+    {
+      "at": "<TIMESTAMP>",
+      "confirmedBy": "meko",
+      "hash": "<HASH>",
+      "memoryId": "m1",
+      "prevHash": "<HASH>",
+      "receiptId": "PM-04a8ee0ab4a5af19",
+      "seq": 3,
+      "type": "shared"
+    },
+    {
+      "agent": "codex",
+      "at": "<TIMESTAMP>",
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "claim": "Reported version",
+      "detail": "",
+      "evidence": {
+        "alreadyFailing": [
+          "test/prior.test.mjs"
+        ],
+        "failure": "requires the fix 1 !== 2",
+        "replacement": {
+          "new": {
+            "base": "fail",
+            "changed": "pass",
+            "id": "PM-17edbb696dec0dcb"
+          },
+          "old": {
+            "base": "fail",
+            "changed": "pass",
+            "id": "PM-04a8ee0ab4a5af19"
+          }
+        },
+        "suiteFiles": 2,
+        "withChange": [
+          {
+            "outcome": "pass",
+            "seed": 1
+          },
+          {
+            "outcome": "pass",
+            "seed": 2
+          },
+          {
+            "outcome": "pass",
+            "seed": 3
+          }
+        ],
+        "withoutChange": [
+          {
+            "outcome": "fail",
+            "seed": 1
+          },
+          {
+            "outcome": "fail",
+            "seed": 2
+          },
+          {
+            "outcome": "fail",
+            "seed": 3
+          }
+        ]
+      },
+      "hash": "<HASH>",
+      "id": "PM-17edbb696dec0dcb",
+      "node": "<NODE>",
+      "patchHash": "53d9185412092fa13cf41641a6aecdf5324c18abdf894e7683dfd08a85bf1b7e",
+      "paths": [
+        "src"
+      ],
+      "platform": "<PLATFORM>",
+      "policy": 1,
+      "prevHash": "<HASH>",
+      "reason": "A focused proof",
+      "ruleKey": "value.rule",
+      "seq": 4,
+      "tests": [
+        {
+          "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('value', () => assert.equal(value, 2, 'requires the fix'));\n",
+          "path": "test/proof.test.mjs"
+        }
+      ],
+      "type": "receipt",
+      "verdict": "verified"
+    },
+    {
+      "at": "<TIMESTAMP>",
+      "confirmedBy": "reported",
+      "hash": "<HASH>",
+      "memoryId": "m9",
+      "prevHash": "<HASH>",
+      "receiptId": "PM-17edbb696dec0dcb",
+      "seq": 5,
+      "type": "shared"
+    }
+  ],
+  "shareReport/slice-share-report": {
+    "result": {
+      "id": "PM-17edbb696dec0dcb",
+      "status": "shared",
+      "confirmedBy": "reported",
+      "note": "Recorded as reported. ProofMemory did not check Meko"
+    }
+  },
+  "slice-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-04a8ee0ab4a5af19",
+      "ruleKey": "value.rule",
+      "claim": "Use the proven value",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "53d9185412092fa13cf41641a6aecdf5324c18abdf894e7683dfd08a85bf1b7e",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "verified",
+      "detail": "",
+      "tests": [
+        {
+          "path": "test/proof.test.mjs",
+          "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('value', () => assert.equal(value, 2, 'requires the fix'));\n"
+        }
+      ],
+      "evidence": {
+        "withoutChange": [
+          {
+            "seed": 1,
+            "outcome": "fail"
+          },
+          {
+            "seed": 2,
+            "outcome": "fail"
+          },
+          {
+            "seed": 3,
+            "outcome": "fail"
+          }
+        ],
+        "withChange": [
+          {
+            "seed": 1,
+            "outcome": "pass"
+          },
+          {
+            "seed": 2,
+            "outcome": "pass"
+          },
+          {
+            "seed": 3,
+            "outcome": "pass"
+          }
+        ],
+        "failure": "requires the fix 1 !== 2",
+        "suiteFiles": 2,
+        "alreadyFailing": [
+          "test/prior.test.mjs"
+        ]
+      },
+      "seq": 1,
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "<HASH>"
+    }
+  },
+  "slice-submit/02": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-599c486787d3c661",
+      "ruleKey": "value.bad",
+      "claim": "No test here",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "1baf81c463d3c349a753467a5dfcbe380ff0f68d3beb0e79bd83d558d44c8984",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "rejected",
+      "detail": "The patch has no test, so nothing proves the decision",
+      "tests": [],
+      "seq": 2,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "slice-submit/03": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-17edbb696dec0dcb",
+      "ruleKey": "value.rule",
+      "claim": "Reported version",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "53d9185412092fa13cf41641a6aecdf5324c18abdf894e7683dfd08a85bf1b7e",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "verified",
+      "detail": "",
+      "tests": [
+        {
+          "path": "test/proof.test.mjs",
+          "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('value', () => assert.equal(value, 2, 'requires the fix'));\n"
+        }
+      ],
+      "evidence": {
+        "replacement": {
+          "old": {
+            "id": "PM-04a8ee0ab4a5af19",
+            "base": "fail",
+            "changed": "pass"
+          },
+          "new": {
+            "id": "PM-17edbb696dec0dcb",
+            "base": "fail",
+            "changed": "pass"
+          }
+        },
+        "withoutChange": [
+          {
+            "seed": 1,
+            "outcome": "fail"
+          },
+          {
+            "seed": 2,
+            "outcome": "fail"
+          },
+          {
+            "seed": 3,
+            "outcome": "fail"
+          }
+        ],
+        "withChange": [
+          {
+            "seed": 1,
+            "outcome": "pass"
+          },
+          {
+            "seed": 2,
+            "outcome": "pass"
+          },
+          {
+            "seed": 3,
+            "outcome": "pass"
+          }
+        ],
+        "failure": "requires the fix 1 !== 2",
+        "suiteFiles": 2,
+        "alreadyFailing": [
+          "test/prior.test.mjs"
+        ]
+      },
+      "seq": 4,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  }
+}

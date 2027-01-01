@@ -1,0 +1,6 @@
+{
+  "slice-meko-url-search": {
+    "kind": "MekoUnavailable",
+    "message": "Meko answered HTTP 307"
+  }
+}

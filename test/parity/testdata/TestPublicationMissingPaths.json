@@ -1,0 +1,6 @@
+{
+  "slice-publication": {
+    "kind": "TypeError",
+    "message": "Cannot read properties of undefined (reading 'join')"
+  }
+}

@@ -1,0 +1,562 @@
+{
+  "slice-pack-recall": {
+    "result": {
+      "answer": {
+        "ref": "HEAD",
+        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source": "caller",
+        "rules": [
+          {
+            "id": "PM-0000000000000001",
+            "ruleKey": "shop.names",
+            "claim": "Use \"é\" and 🧭.\nKeep \\ and \t verbatim.",
+            "reason": "Old clients expect this.",
+            "paths": [
+              "src/日本語",
+              "test/names.js"
+            ],
+            "provenBy": "codex",
+            "confirmedBy": "reported"
+          }
+        ],
+        "notTrueHere": [
+          {
+            "id": "PM-0000000000000003",
+            "ruleKey": "stale",
+            "why": "Assertion failed"
+          }
+        ],
+        "couldNotCheck": [
+          {
+            "id": "PM-0000000000000004",
+            "ruleKey": "unknown",
+            "why": "Proof test error"
+          }
+        ],
+        "missingReceiptIds": [
+          "PM-0000000000000005"
+        ],
+        "nextSteps": [
+          "Synchronise the trusted ledger for this project and retry recall."
+        ],
+        "omitted": [],
+        "approvedStandards": [],
+        "unverifiedGuidance": [
+          "📚 \"a\"\n\\📚 \"a\"\n\\📚 \"a\"\n\\📚 \"a\"\n\\📚 \"a\"\n\\📚 \"a\"\n\\📚 \"a\"\n\\📚 \"a\"\n\\📚 \"a\"\n\\📚 \"a\"\n\\📚 \"a\"\n\\📚 \"a\"\n\\"
+        ],
+        "omittedStandards": 0,
+        "ignoredWithoutReceipt": 2
+      },
+      "serialized": "{\"ref\":\"HEAD\",\"commit\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"source\":\"caller\",\"rules\":[{\"id\":\"PM-0000000000000001\",\"ruleKey\":\"shop.names\",\"claim\":\"Use \\\"é\\\" and 🧭.\\nKeep \\\\ and \\t verbatim.\",\"reason\":\"Old clients expect this.\",\"paths\":[\"src/日本語\",\"test/names.js\"],\"provenBy\":\"codex\",\"confirmedBy\":\"reported\"}],\"notTrueHere\":[{\"id\":\"PM-0000000000000003\",\"ruleKey\":\"stale\",\"why\":\"Assertion failed\"}],\"couldNotCheck\":[{\"id\":\"PM-0000000000000004\",\"ruleKey\":\"unknown\",\"why\":\"Proof test error\"}],\"missingReceiptIds\":[\"PM-0000000000000005\"],\"nextSteps\":[\"Synchronise the trusted ledger for this project and retry recall.\"],\"omitted\":[],\"approvedStandards\":[],\"unverifiedGuidance\":[\"📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\\"],\"omittedStandards\":0,\"ignoredWithoutReceipt\":2}"
+    }
+  },
+  "slice-pack-recall/02": {
+    "result": {
+      "answer": {
+        "ref": "HEAD",
+        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source": "caller",
+        "rules": [
+          {
+            "id": "PM-0000000000000001",
+            "ruleKey": "shop.names",
+            "claim": "Use \"é\" and 🧭.\nKeep \\ and \t verbatim.",
+            "reason": "Old clients expect this.",
+            "paths": [
+              "src/日本語",
+              "test/names.js"
+            ],
+            "provenBy": "codex",
+            "confirmedBy": "reported"
+          }
+        ],
+        "notTrueHere": [
+          {
+            "id": "PM-0000000000000003",
+            "ruleKey": "stale",
+            "why": "Assertion failed"
+          }
+        ],
+        "couldNotCheck": [
+          {
+            "id": "PM-0000000000000004",
+            "ruleKey": "unknown",
+            "why": "Proof test error"
+          }
+        ],
+        "missingReceiptIds": [
+          "PM-0000000000000005"
+        ],
+        "nextSteps": [
+          "Synchronise the trusted ledger for this project and retry recall."
+        ],
+        "omitted": [
+          {
+            "standard": 0,
+            "why": "over the response byte budget"
+          }
+        ],
+        "approvedStandards": [],
+        "unverifiedGuidance": [],
+        "omittedStandards": 1,
+        "ignoredWithoutReceipt": 2
+      },
+      "serialized": "{\"ref\":\"HEAD\",\"commit\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"source\":\"caller\",\"rules\":[{\"id\":\"PM-0000000000000001\",\"ruleKey\":\"shop.names\",\"claim\":\"Use \\\"é\\\" and 🧭.\\nKeep \\\\ and \\t verbatim.\",\"reason\":\"Old clients expect this.\",\"paths\":[\"src/日本語\",\"test/names.js\"],\"provenBy\":\"codex\",\"confirmedBy\":\"reported\"}],\"notTrueHere\":[{\"id\":\"PM-0000000000000003\",\"ruleKey\":\"stale\",\"why\":\"Assertion failed\"}],\"couldNotCheck\":[{\"id\":\"PM-0000000000000004\",\"ruleKey\":\"unknown\",\"why\":\"Proof test error\"}],\"missingReceiptIds\":[\"PM-0000000000000005\"],\"nextSteps\":[\"Synchronise the trusted ledger for this project and retry recall.\"],\"omitted\":[{\"standard\":0,\"why\":\"over the response byte budget\"}],\"approvedStandards\":[],\"unverifiedGuidance\":[],\"omittedStandards\":1,\"ignoredWithoutReceipt\":2}"
+    }
+  },
+  "slice-pack-recall/03": {
+    "result": {
+      "answer": {
+        "ref": "HEAD",
+        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source": "caller",
+        "rules": [
+          {
+            "id": "PM-0000000000000001",
+            "ruleKey": "shop.names",
+            "claim": "Use \"é\" and 🧭.\nKeep \\ and \t verbatim.",
+            "paths": [
+              "src/日本語",
+              "test/names.js"
+            ]
+          }
+        ],
+        "notTrueHere": [
+          {
+            "id": "PM-0000000000000003",
+            "ruleKey": "stale",
+            "why": "Assertion failed"
+          }
+        ],
+        "couldNotCheck": [
+          {
+            "id": "PM-0000000000000004",
+            "ruleKey": "unknown",
+            "why": "Proof test error"
+          }
+        ],
+        "missingReceiptIds": [
+          "PM-0000000000000005"
+        ],
+        "nextSteps": [
+          "Synchronise the trusted ledger for this project and retry recall."
+        ],
+        "omitted": [],
+        "approvedStandards": [],
+        "unverifiedGuidance": [
+          "📚 \"a\"\n\\📚 \"a\"\n\\📚 \"a\"\n\\📚 \"a\"\n\\📚 \"a\"\n\\📚 \"a\"\n\\📚 \"a\"\n\\📚 \"a\"\n\\📚 \"a\"\n\\📚 \"a\"\n\\📚 \"a\"\n\\📚 \"a\"\n\\"
+        ],
+        "omittedStandards": 0,
+        "ignoredWithoutReceipt": 2
+      },
+      "serialized": "{\"ref\":\"HEAD\",\"commit\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"source\":\"caller\",\"rules\":[{\"id\":\"PM-0000000000000001\",\"ruleKey\":\"shop.names\",\"claim\":\"Use \\\"é\\\" and 🧭.\\nKeep \\\\ and \\t verbatim.\",\"paths\":[\"src/日本語\",\"test/names.js\"]}],\"notTrueHere\":[{\"id\":\"PM-0000000000000003\",\"ruleKey\":\"stale\",\"why\":\"Assertion failed\"}],\"couldNotCheck\":[{\"id\":\"PM-0000000000000004\",\"ruleKey\":\"unknown\",\"why\":\"Proof test error\"}],\"missingReceiptIds\":[\"PM-0000000000000005\"],\"nextSteps\":[\"Synchronise the trusted ledger for this project and retry recall.\"],\"omitted\":[],\"approvedStandards\":[],\"unverifiedGuidance\":[\"📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\📚 \\\"a\\\"\\n\\\\\"],\"omittedStandards\":0,\"ignoredWithoutReceipt\":2}"
+    }
+  },
+  "slice-pack-recall/04": {
+    "result": {
+      "answer": {
+        "ref": "HEAD",
+        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source": "caller",
+        "rules": [
+          {
+            "id": "PM-0000000000000001",
+            "ruleKey": "shop.names",
+            "claim": "Use \"é\" and 🧭.\nKeep \\ and \t verbatim.",
+            "paths": [
+              "src/日本語",
+              "test/names.js"
+            ]
+          }
+        ],
+        "notTrueHere": [
+          {
+            "id": "PM-0000000000000003",
+            "ruleKey": "stale",
+            "why": "Assertion failed"
+          }
+        ],
+        "couldNotCheck": [
+          {
+            "id": "PM-0000000000000004",
+            "ruleKey": "unknown",
+            "why": "Proof test error"
+          }
+        ],
+        "missingReceiptIds": [
+          "PM-0000000000000005"
+        ],
+        "nextSteps": [
+          "Synchronise the trusted ledger for this project and retry recall."
+        ],
+        "omitted": [
+          {
+            "standard": 0,
+            "why": "over the response byte budget"
+          }
+        ],
+        "approvedStandards": [],
+        "unverifiedGuidance": [],
+        "omittedStandards": 1,
+        "ignoredWithoutReceipt": 2
+      },
+      "serialized": "{\"ref\":\"HEAD\",\"commit\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"source\":\"caller\",\"rules\":[{\"id\":\"PM-0000000000000001\",\"ruleKey\":\"shop.names\",\"claim\":\"Use \\\"é\\\" and 🧭.\\nKeep \\\\ and \\t verbatim.\",\"paths\":[\"src/日本語\",\"test/names.js\"]}],\"notTrueHere\":[{\"id\":\"PM-0000000000000003\",\"ruleKey\":\"stale\",\"why\":\"Assertion failed\"}],\"couldNotCheck\":[{\"id\":\"PM-0000000000000004\",\"ruleKey\":\"unknown\",\"why\":\"Proof test error\"}],\"missingReceiptIds\":[\"PM-0000000000000005\"],\"nextSteps\":[\"Synchronise the trusted ledger for this project and retry recall.\"],\"omitted\":[{\"standard\":0,\"why\":\"over the response byte budget\"}],\"approvedStandards\":[],\"unverifiedGuidance\":[],\"omittedStandards\":1,\"ignoredWithoutReceipt\":2}"
+    }
+  },
+  "slice-pack-recall/05": {
+    "result": {
+      "answer": {
+        "ref": "HEAD",
+        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source": "caller",
+        "rules": [
+          {
+            "id": "PM-0000000000000001",
+            "ruleKey": "shop.names",
+            "claim": "Use \"é\" and 🧭.\nKeep \\ and \t verbatim.",
+            "reason": "Old clients expect this.",
+            "paths": [
+              "src/日本語",
+              "test/names.js"
+            ],
+            "provenBy": "codex",
+            "confirmedBy": "reported"
+          }
+        ],
+        "notTrueHere": [
+          {
+            "id": "PM-0000000000000003",
+            "ruleKey": "stale",
+            "why": "Assertion failed"
+          }
+        ],
+        "couldNotCheck": [
+          {
+            "id": "PM-0000000000000004",
+            "ruleKey": "unknown",
+            "why": "Proof test error"
+          }
+        ],
+        "missingReceiptIds": [
+          "PM-0000000000000005"
+        ],
+        "nextSteps": [
+          "Synchronise the trusted ledger for this project and retry recall."
+        ],
+        "events": [
+          {
+            "id": "PM-0000000000000001",
+            "status": "passed"
+          }
+        ],
+        "omitted": [],
+        "approvedStandards": [],
+        "unverifiedGuidance": [
+          "Use \"é\" and 🧭.\nKeep \\ and \t verbatim."
+        ],
+        "omittedStandards": 0,
+        "ignoredWithoutReceipt": 2
+      },
+      "serialized": "{\"ref\":\"HEAD\",\"commit\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"source\":\"caller\",\"rules\":[{\"id\":\"PM-0000000000000001\",\"ruleKey\":\"shop.names\",\"claim\":\"Use \\\"é\\\" and 🧭.\\nKeep \\\\ and \\t verbatim.\",\"reason\":\"Old clients expect this.\",\"paths\":[\"src/日本語\",\"test/names.js\"],\"provenBy\":\"codex\",\"confirmedBy\":\"reported\"}],\"notTrueHere\":[{\"id\":\"PM-0000000000000003\",\"ruleKey\":\"stale\",\"why\":\"Assertion failed\"}],\"couldNotCheck\":[{\"id\":\"PM-0000000000000004\",\"ruleKey\":\"unknown\",\"why\":\"Proof test error\"}],\"missingReceiptIds\":[\"PM-0000000000000005\"],\"nextSteps\":[\"Synchronise the trusted ledger for this project and retry recall.\"],\"events\":[{\"id\":\"PM-0000000000000001\",\"status\":\"passed\"}],\"omitted\":[],\"approvedStandards\":[],\"unverifiedGuidance\":[\"Use \\\"é\\\" and 🧭.\\nKeep \\\\ and \\t verbatim.\"],\"omittedStandards\":0,\"ignoredWithoutReceipt\":2}"
+    }
+  },
+  "slice-pack-recall/06": {
+    "result": {
+      "answer": {
+        "ref": "HEAD",
+        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source": "caller",
+        "rules": [],
+        "notTrueHere": [
+          {
+            "id": "PM-0000000000000003",
+            "ruleKey": "stale",
+            "why": "Assertion failed"
+          }
+        ],
+        "couldNotCheck": [
+          {
+            "id": "PM-0000000000000004",
+            "ruleKey": "unknown",
+            "why": "Proof test error"
+          }
+        ],
+        "missingReceiptIds": [
+          "PM-0000000000000005"
+        ],
+        "nextSteps": [
+          "Synchronise the trusted ledger for this project and retry recall."
+        ],
+        "events": [
+          {
+            "id": "PM-0000000000000001",
+            "status": "omitted"
+          }
+        ],
+        "omitted": [
+          {
+            "id": "PM-0000000000000001",
+            "why": "over the response byte budget"
+          },
+          {
+            "standard": 0,
+            "why": "quotes a withheld rule"
+          }
+        ],
+        "approvedStandards": [],
+        "unverifiedGuidance": [],
+        "omittedStandards": 1,
+        "ignoredWithoutReceipt": 2
+      },
+      "serialized": "{\"ref\":\"HEAD\",\"commit\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"source\":\"caller\",\"rules\":[],\"notTrueHere\":[{\"id\":\"PM-0000000000000003\",\"ruleKey\":\"stale\",\"why\":\"Assertion failed\"}],\"couldNotCheck\":[{\"id\":\"PM-0000000000000004\",\"ruleKey\":\"unknown\",\"why\":\"Proof test error\"}],\"missingReceiptIds\":[\"PM-0000000000000005\"],\"nextSteps\":[\"Synchronise the trusted ledger for this project and retry recall.\"],\"events\":[{\"id\":\"PM-0000000000000001\",\"status\":\"omitted\"}],\"omitted\":[{\"id\":\"PM-0000000000000001\",\"why\":\"over the response byte budget\"},{\"standard\":0,\"why\":\"quotes a withheld rule\"}],\"approvedStandards\":[],\"unverifiedGuidance\":[],\"omittedStandards\":1,\"ignoredWithoutReceipt\":2}"
+    }
+  },
+  "slice-pack-recall/07": {
+    "kind": "InvalidInput",
+    "message": "maxResponseBytes is too small for mandatory recall warnings and omissions"
+  },
+  "slice-pack-recall/08": {
+    "result": {
+      "answer": {
+        "ref": "HEAD",
+        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source": "caller",
+        "rules": [
+          {
+            "id": "PM-0000000000000002",
+            "ruleKey": "shop.names",
+            "claim": "Keep me",
+            "paths": [
+              "src/日本語",
+              "test/names.js"
+            ]
+          }
+        ],
+        "notTrueHere": [
+          {
+            "id": "PM-0000000000000003",
+            "ruleKey": "stale",
+            "why": "Assertion failed"
+          }
+        ],
+        "couldNotCheck": [
+          {
+            "id": "PM-0000000000000004",
+            "ruleKey": "unknown",
+            "why": "Proof test error"
+          }
+        ],
+        "missingReceiptIds": [
+          "PM-0000000000000005"
+        ],
+        "nextSteps": [
+          "Synchronise the trusted ledger for this project and retry recall."
+        ],
+        "omitted": [
+          {
+            "id": "PM-0000000000000001",
+            "why": "over the response byte budget"
+          },
+          {
+            "standard": 0,
+            "why": "quotes a withheld rule"
+          },
+          {
+            "standard": 1,
+            "why": "quotes a withheld rule"
+          }
+        ],
+        "approvedStandards": [],
+        "unverifiedGuidance": [
+          "guide"
+        ],
+        "omittedStandards": 2,
+        "ignoredWithoutReceipt": 2
+      },
+      "serialized": "{\"ref\":\"HEAD\",\"commit\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"source\":\"caller\",\"rules\":[{\"id\":\"PM-0000000000000002\",\"ruleKey\":\"shop.names\",\"claim\":\"Keep me\",\"paths\":[\"src/日本語\",\"test/names.js\"]}],\"notTrueHere\":[{\"id\":\"PM-0000000000000003\",\"ruleKey\":\"stale\",\"why\":\"Assertion failed\"}],\"couldNotCheck\":[{\"id\":\"PM-0000000000000004\",\"ruleKey\":\"unknown\",\"why\":\"Proof test error\"}],\"missingReceiptIds\":[\"PM-0000000000000005\"],\"nextSteps\":[\"Synchronise the trusted ledger for this project and retry recall.\"],\"omitted\":[{\"id\":\"PM-0000000000000001\",\"why\":\"over the response byte budget\"},{\"standard\":0,\"why\":\"quotes a withheld rule\"},{\"standard\":1,\"why\":\"quotes a withheld rule\"}],\"approvedStandards\":[],\"unverifiedGuidance\":[\"guide\"],\"omittedStandards\":2,\"ignoredWithoutReceipt\":2}"
+    }
+  },
+  "slice-pack-recall/09": {
+    "result": {
+      "answer": {
+        "ref": "HEAD",
+        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source": "caller",
+        "rules": [
+          {
+            "id": "PM-0000000000000001",
+            "ruleKey": "shop.names",
+            "claim": "Use \"é\" and 🧭.\nKeep \\ and \t verbatim.",
+            "paths": [
+              "src/日本語",
+              "test/names.js"
+            ]
+          }
+        ],
+        "notTrueHere": [
+          {
+            "id": "PM-0000000000000003",
+            "ruleKey": "stale",
+            "why": "Assertion failed"
+          }
+        ],
+        "couldNotCheck": [
+          {
+            "id": "PM-0000000000000004",
+            "ruleKey": "unknown",
+            "why": "Proof test error"
+          }
+        ],
+        "missingReceiptIds": [
+          "PM-0000000000000005"
+        ],
+        "nextSteps": [
+          "Synchronise the trusted ledger for this project and retry recall."
+        ],
+        "omitted": [],
+        "approvedStandards": [],
+        "unverifiedGuidance": [],
+        "omittedStandards": 0,
+        "ignoredWithoutReceipt": 2
+      },
+      "serialized": "{\"ref\":\"HEAD\",\"commit\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"source\":\"caller\",\"rules\":[{\"id\":\"PM-0000000000000001\",\"ruleKey\":\"shop.names\",\"claim\":\"Use \\\"é\\\" and 🧭.\\nKeep \\\\ and \\t verbatim.\",\"paths\":[\"src/日本語\",\"test/names.js\"]}],\"notTrueHere\":[{\"id\":\"PM-0000000000000003\",\"ruleKey\":\"stale\",\"why\":\"Assertion failed\"}],\"couldNotCheck\":[{\"id\":\"PM-0000000000000004\",\"ruleKey\":\"unknown\",\"why\":\"Proof test error\"}],\"missingReceiptIds\":[\"PM-0000000000000005\"],\"nextSteps\":[\"Synchronise the trusted ledger for this project and retry recall.\"],\"omitted\":[],\"approvedStandards\":[],\"unverifiedGuidance\":[],\"omittedStandards\":0,\"ignoredWithoutReceipt\":2}"
+    }
+  },
+  "slice-pack-recall/10": {
+    "result": {
+      "answer": {
+        "ref": "HEAD",
+        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source": "caller",
+        "rules": [],
+        "notTrueHere": [
+          {
+            "id": "PM-0000000000000003",
+            "ruleKey": "stale",
+            "why": "Assertion failed"
+          }
+        ],
+        "couldNotCheck": [
+          {
+            "id": "PM-0000000000000004",
+            "ruleKey": "unknown",
+            "why": "Proof test error"
+          }
+        ],
+        "missingReceiptIds": [
+          "PM-0000000000000005"
+        ],
+        "nextSteps": [
+          "Synchronise the trusted ledger for this project and retry recall."
+        ],
+        "omitted": [
+          {
+            "id": "PM-0000000000000001",
+            "why": "over the byte budget"
+          }
+        ],
+        "approvedStandards": [],
+        "unverifiedGuidance": [],
+        "omittedStandards": 0,
+        "ignoredWithoutReceipt": 2
+      },
+      "serialized": "{\"ref\":\"HEAD\",\"commit\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"source\":\"caller\",\"rules\":[],\"notTrueHere\":[{\"id\":\"PM-0000000000000003\",\"ruleKey\":\"stale\",\"why\":\"Assertion failed\"}],\"couldNotCheck\":[{\"id\":\"PM-0000000000000004\",\"ruleKey\":\"unknown\",\"why\":\"Proof test error\"}],\"missingReceiptIds\":[\"PM-0000000000000005\"],\"nextSteps\":[\"Synchronise the trusted ledger for this project and retry recall.\"],\"omitted\":[{\"id\":\"PM-0000000000000001\",\"why\":\"over the byte budget\"}],\"approvedStandards\":[],\"unverifiedGuidance\":[],\"omittedStandards\":0,\"ignoredWithoutReceipt\":2}"
+    }
+  },
+  "slice-pack-recall/11": {
+    "result": {
+      "answer": {
+        "ref": "HEAD",
+        "source": "meko",
+        "rules": [
+          {
+            "id": "PM-0000000000000001",
+            "ruleKey": "shop.names",
+            "claim": "Use \"é\" and 🧭.\nKeep \\ and \t verbatim.",
+            "reason": "Old clients expect this.",
+            "paths": [
+              "src/日本語",
+              "test/names.js"
+            ],
+            "provenBy": "codex",
+            "confirmedBy": "reported"
+          }
+        ],
+        "notTrueHere": [
+          {
+            "id": "PM-0000000000000003",
+            "ruleKey": "stale",
+            "why": "Assertion failed"
+          }
+        ],
+        "couldNotCheck": [
+          {
+            "id": "PM-0000000000000004",
+            "ruleKey": "unknown",
+            "why": "Proof test error"
+          }
+        ],
+        "missingReceiptIds": [
+          "PM-0000000000000005"
+        ],
+        "nextSteps": [
+          "Synchronise the trusted ledger for this project and retry recall."
+        ],
+        "omitted": [],
+        "approvedStandards": [
+          "standard"
+        ],
+        "unverifiedGuidance": [],
+        "omittedStandards": 0,
+        "ignoredWithoutReceipt": 2
+      },
+      "serialized": "{\n  \"ref\": \"HEAD\",\n  \"source\": \"meko\",\n  \"rules\": [\n    {\n      \"id\": \"PM-0000000000000001\",\n      \"ruleKey\": \"shop.names\",\n      \"claim\": \"Use \\\"é\\\" and 🧭.\\nKeep \\\\ and \\t verbatim.\",\n      \"reason\": \"Old clients expect this.\",\n      \"paths\": [\n        \"src/日本語\",\n        \"test/names.js\"\n      ],\n      \"provenBy\": \"codex\",\n      \"confirmedBy\": \"reported\"\n    }\n  ],\n  \"notTrueHere\": [\n    {\n      \"id\": \"PM-0000000000000003\",\n      \"ruleKey\": \"stale\",\n      \"why\": \"Assertion failed\"\n    }\n  ],\n  \"couldNotCheck\": [\n    {\n      \"id\": \"PM-0000000000000004\",\n      \"ruleKey\": \"unknown\",\n      \"why\": \"Proof test error\"\n    }\n  ],\n  \"missingReceiptIds\": [\n    \"PM-0000000000000005\"\n  ],\n  \"nextSteps\": [\n    \"Synchronise the trusted ledger for this project and retry recall.\"\n  ],\n  \"omitted\": [],\n  \"approvedStandards\": [\n    \"standard\"\n  ],\n  \"unverifiedGuidance\": [],\n  \"omittedStandards\": 0,\n  \"ignoredWithoutReceipt\": 2\n}"
+    }
+  },
+  "slice-pack-recall/12": {
+    "result": {
+      "answer": {
+        "ref": "HEAD",
+        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source": "caller",
+        "rules": [
+          {
+            "id": "PM-0000000000000001",
+            "ruleKey": "shop.names",
+            "claim": "Use \"é\" and 🧭.\nKeep \\ and \t verbatim.",
+            "reason": null,
+            "paths": null,
+            "provenBy": "codex",
+            "confirmedBy": "reported"
+          }
+        ],
+        "notTrueHere": [
+          {
+            "id": "PM-0000000000000003",
+            "ruleKey": "stale",
+            "why": "Assertion failed"
+          }
+        ],
+        "couldNotCheck": [
+          {
+            "id": "PM-0000000000000004",
+            "ruleKey": "unknown",
+            "why": "Proof test error"
+          }
+        ],
+        "missingReceiptIds": [
+          "PM-0000000000000005"
+        ],
+        "nextSteps": [
+          "Synchronise the trusted ledger for this project and retry recall."
+        ],
+        "omitted": [],
+        "approvedStandards": [],
+        "unverifiedGuidance": [],
+        "omittedStandards": 0,
+        "ignoredWithoutReceipt": 2
+      },
+      "serialized": "{\"ref\":\"HEAD\",\"commit\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"source\":\"caller\",\"rules\":[{\"id\":\"PM-0000000000000001\",\"ruleKey\":\"shop.names\",\"claim\":\"Use \\\"é\\\" and 🧭.\\nKeep \\\\ and \\t verbatim.\",\"reason\":null,\"paths\":null,\"provenBy\":\"codex\",\"confirmedBy\":\"reported\"}],\"notTrueHere\":[{\"id\":\"PM-0000000000000003\",\"ruleKey\":\"stale\",\"why\":\"Assertion failed\"}],\"couldNotCheck\":[{\"id\":\"PM-0000000000000004\",\"ruleKey\":\"unknown\",\"why\":\"Proof test error\"}],\"missingReceiptIds\":[\"PM-0000000000000005\"],\"nextSteps\":[\"Synchronise the trusted ledger for this project and retry recall.\"],\"omitted\":[],\"approvedStandards\":[],\"unverifiedGuidance\":[],\"omittedStandards\":0,\"ignoredWithoutReceipt\":2}"
+    }
+  }
+}

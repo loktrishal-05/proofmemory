@@ -1,0 +1,7 @@
+{
+  "gate-git-path": {
+    "kind": "Error",
+    "message": "spawn git ENOENT",
+    "code": "ENOENT"
+  }
+}

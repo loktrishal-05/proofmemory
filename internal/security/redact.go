@@ -1,4 +1,4 @@
-// Port of src/vendor/security/{redact,entropy}.ts from FlakeLedger.
+// Port of FlakeLedger's src/security/{redact,entropy}.ts.
 // Copyright 2026 Loktrishal k. Apache-2.0.
 package security
 

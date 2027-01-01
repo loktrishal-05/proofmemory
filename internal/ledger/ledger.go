@@ -1,4 +1,4 @@
-// Package ledger ports src/vendor/ledger.ts from FlakeLedger.
+// Package ledger ports FlakeLedger's src/ledger.ts.
 // Copyright 2026 Loktrishal k. Apache-2.0.
 package ledger
 

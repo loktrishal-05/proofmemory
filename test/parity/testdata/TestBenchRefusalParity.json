@@ -1,0 +1,46 @@
+{
+  "continuation-refusal": {
+    "error": "Error: Choose exactly one of --dry-run, --execute or --report",
+    "exit": 1
+  },
+  "continuation-refusal/02": {
+    "error": "Error: Choose exactly one of --dry-run, --execute or --report",
+    "exit": 1
+  },
+  "continuation-refusal/03": {
+    "error": "Error: Choose exactly one of --dry-run, --execute or --report",
+    "exit": 1
+  },
+  "continuation-refusal/04": {
+    "error": "Error: Choose exactly one of --dry-run, --execute or --report",
+    "exit": 1
+  },
+  "round3-refusal": {
+    "error": "Error: Choose --dry-run, --round 3 --execute or an explicit legacy round",
+    "exit": 1
+  },
+  "round3-refusal/02": {
+    "error": "Error: Round 3 requires --dry-run or --execute and uses the full three-repeat protocol",
+    "exit": 1
+  },
+  "round3-refusal/03": {
+    "error": "Error: Round 3 requires --dry-run or --execute and uses the full three-repeat protocol",
+    "exit": 1
+  },
+  "round3-refusal/04": {
+    "error": "Error: Round 3 requires --dry-run or --execute and uses the full three-repeat protocol",
+    "exit": 1
+  },
+  "round3-refusal/05": {
+    "error": "Error: Round 3 requires --dry-run or --execute and uses the full three-repeat protocol",
+    "exit": 1
+  },
+  "round3-refusal/06": {
+    "error": "Error: Round 3 requires --dry-run or --execute and uses the full three-repeat protocol",
+    "exit": 1
+  },
+  "round3-refusal/07": {
+    "error": "Error: Round 3 requires --dry-run or --execute and uses the full three-repeat protocol",
+    "exit": 1
+  }
+}

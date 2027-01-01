@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -26,6 +27,7 @@ func appendBytes(t *testing.T, path string, data []byte) {
 	check(t, closeErr)
 }
 
+// Exercise Go's repair writer and read the frozen output of TypeScript's repair writer.
 func TestCrossLanguageTornWriteRecovery(t *testing.T) {
 	clearEnvironmentSecrets(t)
 	for _, writer := range []string{"Go", "TypeScript"} {
@@ -54,19 +56,22 @@ func TestCrossLanguageTornWriteRecovery(t *testing.T) {
 				_, err := store.Record(repo, jsjson.New("type", "note", "writer", "repair"), nil)
 				check(t, err)
 			} else {
-				check(t, node(repo, "note", "repair"))
+				check(t, os.WriteFile(path, []byte(recordedText(t, "repaired")), 0600))
 			}
 			after, err := os.ReadFile(path)
 			check(t, err)
+			if writer == "Go" {
+				compareRecordedText(t, string(after), readRecording(t, "TestCrossLanguageTornWriteRecovery/TypeScript", "repaired", 1))
+			}
 			if !bytes.HasPrefix(after, prefix) || bytes.Contains(after, torn) {
 				t.Fatal("recovery failed to preserve the valid prefix and remove the torn bytes")
 			}
-			check(t, node(repo, "verify", "2"))
 			audit, err = store.Audit(repo, nil)
 			check(t, err)
 			if !audit.OK || audit.DroppedTail || len(audit.Records) != 2 {
 				t.Fatalf("repaired ledger audit: %+v", audit)
 			}
+			assertCanonicalLedger(t, repo, audit.Records)
 		})
 	}
 }
@@ -129,7 +134,6 @@ func TestFileLockReclaimsStaleLockAndReleasesOnError(t *testing.T) {
 func TestLockPreservesDirectory(t *testing.T) {
 	for _, phase := range []string{"stale", "release"} {
 		t.Run(phase, func(t *testing.T) {
-			check(t, node(t.TempDir(), "lock-directory", phase))
 			path := store.LedgerPath(t.TempDir())
 			lock := path + ".lock"
 			if phase == "stale" {
@@ -145,7 +149,7 @@ func TestLockPreservesDirectory(t *testing.T) {
 			})
 			info, statErr := os.Stat(lock)
 			if err == nil || entered != (phase == "release") || statErr != nil || !info.IsDir() {
-				t.Fatalf("TypeScript preserved lock directory, Go entered=%t err=%v stat=%v", entered, err, statErr)
+				t.Fatalf("lock directory: entered=%t err=%v stat=%v", entered, err, statErr)
 			}
 		})
 	}
@@ -217,7 +221,11 @@ func TestLedgerRefusesLinks(t *testing.T) {
 		if runtime.GOOS == "windows" {
 			// An NTFS junction exercises directory-link refusal without
 			// requiring the runner's symbolic-link privilege.
-			check(t, node(repo, "link-directory", target))
+			link := filepath.Dir(store.LedgerPath(repo))
+			cmd := exec.Command("node", "-e", "require('node:fs').symlinkSync(process.argv[1], process.argv[2], 'junction')", target, link)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("create junction: %v\n%s", err, out)
+			}
 		} else {
 			check(t, os.Symlink(target, filepath.Dir(store.LedgerPath(repo))))
 		}

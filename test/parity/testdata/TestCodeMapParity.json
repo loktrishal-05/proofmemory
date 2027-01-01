@@ -1,0 +1,45 @@
+{
+  "gate-map": {
+    "result": {
+      "file": "src/entry.mjs",
+      "ref": "808c69e1d9cf996f730411774dad0b8c22bb54b5",
+      "imports": [
+        "src/dep/index.mjs",
+        "src/req.cjs"
+      ],
+      "importers": [
+        "src/caller.cjs",
+        "src/index.mjs",
+        "test/entry.spec.mts",
+        "test/entry.test.tsx"
+      ],
+      "tests": [
+        "test/entry.spec.mts",
+        "test/entry.test.tsx"
+      ],
+      "receipts": [],
+      "note": "Incomplete: misses dynamic imports, computed paths and aliases. Status comes from the ledger, without replay."
+    }
+  },
+  "gate-map/02": {
+    "result": {
+      "file": "src/parent/child.mjs",
+      "ref": "808c69e1d9cf996f730411774dad0b8c22bb54b5",
+      "imports": [
+        "src/index.mjs"
+      ],
+      "importers": [],
+      "tests": [],
+      "receipts": [],
+      "note": "Incomplete: misses dynamic imports, computed paths and aliases. Status comes from the ledger, without replay."
+    }
+  },
+  "gate-map/03": {
+    "kind": "InvalidInput",
+    "message": "Expected a JavaScript or TypeScript file"
+  },
+  "gate-map/04": {
+    "kind": "InvalidInput",
+    "message": "File not found at 808c69e1d9cf996f730411774dad0b8c22bb54b5: src/missing.mjs"
+  }
+}

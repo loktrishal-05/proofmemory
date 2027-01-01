@@ -28,9 +28,8 @@ func TestPublicationRecheckParity(t *testing.T) {
 			name = "destination-changed"
 		}
 		t.Run(name, func(t *testing.T) {
-			repo, tsRepo := t.TempDir(), t.TempDir()
+			repo := t.TempDir()
 			id := cliSeedVerified(t, repo, "test.rule", "Example", "Reason", []string{"src"}, strings.Repeat("a", 40), "agent", "patch", nil, []map[string]any{{"path": "a.test.js", "content": "test()"}}, "failed")
-			s3CopyLedger(t, repo, tsRepo)
 			fake := s3StartFakeMeko(t)
 			pub, err := memory.Publication(repo, id, s3StrPtr("d1"), nil)
 			check(t, err)
@@ -42,8 +41,7 @@ func TestPublicationRecheckParity(t *testing.T) {
 				}
 				return id + " " + plan.String("digest"), true, nil
 			})
-			ts := s3MustResult(t, s3Bridge(t, "share", tsRepo, "id", id, "confirm", "match", "changeDestination", change,
-				"fake", jsjson.New("promoted", fake.promoted), "at", s3LastTimestamp(t, store.LedgerPath(repo), "at"))).(*jsjson.Object)
+			ts := s3MustResult(t, nextRecordedObject(t, "slice-share")).(*jsjson.Object)
 			if change {
 				s3CompareErr(t, err, ts.Get("error").(*jsjson.Object))
 				if len(fake.requests) != 0 {
@@ -53,7 +51,7 @@ func TestPublicationRecheckParity(t *testing.T) {
 				check(t, err)
 				compareJSON(t, result, ts.Get("out"))
 			}
-			s3CompareFiles(t, store.LedgerPath(repo), store.LedgerPath(tsRepo))
+			compareRecordedLines(t, store.LedgerPath(repo), "file-ledger.jsonl", false)
 		})
 	}
 }
@@ -65,7 +63,7 @@ func TestPathCaseParity(t *testing.T) {
 		t.Run(paths[0].(string), func(t *testing.T) {
 			input := []any{jsjson.New("goal", "Work", "paths", paths, "acceptanceCriteria", []any{"done"}, "receiptIds", []any{})}
 			got, err := handoff.CreateHandoff(repo, input, base, nil)
-			ts := s3Bridge(t, "handoff-create", repo, "input", input, "base", base)
+			ts := nextRecordedObject(t, "slice-handoff-create")
 			if ts.Get("kind") != jsjson.Undefined {
 				s3CompareErr(t, err, ts)
 			} else {
@@ -81,6 +79,6 @@ func TestPathCaseParity(t *testing.T) {
 		patches := []string{file}
 		got, err := counter.Counter(repo, id, patches, base)
 		check(t, err)
-		compareJSON(t, goJSON(t, got), tsGate(t, "counter", repo, "id", id, "patches", patches, "ref", base).Get("result"))
+		compareJSON(t, goJSON(t, got), nextRecordedObject(t, "gate-counter").Get("result"))
 	})
 }

@@ -1,0 +1,10 @@
+{
+  "3-claude-uses-codex-rule.json/exit": "1\n",
+  "memory-given.json/exit": "1\n",
+  "proof-upgrade.json/exit": "1\n",
+  "results.json/exit": "1\n",
+  "results.json_01/exit": "1\n",
+  "results.json_02/exit": "1\n",
+  "review-of-bad-branch.json/exit": "1\n",
+  "runs.jsonl/exit": "1\n"
+}

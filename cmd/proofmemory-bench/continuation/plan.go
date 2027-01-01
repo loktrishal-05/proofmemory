@@ -4,10 +4,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -82,10 +82,7 @@ func (p PlanData) ToObject() *jsjson.Object {
 	)
 }
 
-var (
-	orders = buildOrders()
-	codeRE = regexp.MustCompile(`\.(ts|sh)$`)
-)
+var orders = buildOrders()
 
 func buildOrders() [][]Condition {
 	var out [][]Condition
@@ -144,55 +141,9 @@ func Plan(repoRoot string, fake bool) (PlanData, error) {
 	if slots > Limit {
 		return PlanData{}, errors.New("Agent launch cap exceeded")
 	}
-	h := sha256.New()
-	here := filepath.Join(repoRoot, "benchmark", "continuation")
-	entries, err := os.ReadDir(here)
+	fingerprint, err := protocolFingerprint(repoRoot)
 	if err != nil {
 		return PlanData{}, err
-	}
-	var files []string
-	for _, entry := range entries {
-		if codeRE.MatchString(entry.Name()) {
-			files = append(files, entry.Name())
-		}
-	}
-	slices.SortFunc(files, jsjson.Compare)
-
-	src := filepath.Join(repoRoot, "src")
-	var srcPaths []string
-	if err := filepath.WalkDir(src, func(p string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if p == src {
-			return nil
-		}
-		rel, err := filepath.Rel(src, p)
-		if err != nil {
-			return err
-		}
-		srcPaths = append(srcPaths, rel)
-		return nil
-	}); err != nil {
-		return PlanData{}, err
-	}
-	slices.SortFunc(srcPaths, jsjson.Compare)
-	for _, rel := range srcPaths {
-		if strings.HasSuffix(rel, ".ts") {
-			data, err := os.ReadFile(filepath.Join(src, rel))
-			if err != nil {
-				return PlanData{}, err
-			}
-			h.Write(data)
-		}
-	}
-	extra := append(files, "PROTOCOL.md", "../agents.ts", "../../AGENTS.md")
-	for _, rel := range extra {
-		data, err := os.ReadFile(filepath.Join(here, filepath.FromSlash(rel)))
-		if err != nil {
-			return PlanData{}, err
-		}
-		h.Write(data)
 	}
 	return PlanData{
 		Fake:        fake,
@@ -200,8 +151,44 @@ func Plan(repoRoot string, fake bool) (PlanData, error) {
 		Slots:       slots,
 		ClaudeModel: agents.ClaudeModel,
 		CodexModel:  agents.CodexModel,
-		Fingerprint: hex.EncodeToString(h.Sum(nil)),
+		Fingerprint: fingerprint,
 	}, nil
+}
+
+// Fingerprints guard resuming a run. Saved reports read their recorded plans
+// directly, so historical results need neither these inputs nor a new hash.
+func protocolFingerprint(repoRoot string) (string, error) {
+	files := []string{
+		"AGENTS.md",
+		"go.mod",
+		"benchmark/continuation/PROTOCOL.md",
+		"benchmark/continuation/isolate.sh",
+	}
+	for _, tree := range []string{"cmd/proofmemory", "cmd/proofmemory-bench/continuation", "cmd/proofmemory-bench/agents", "internal"} {
+		err := fs.WalkDir(os.DirFS(repoRoot), tree, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if entry.Type().IsRegular() && strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go") {
+				files = append(files, path)
+			}
+			return nil
+		})
+		if err != nil {
+			return "", err
+		}
+	}
+	slices.Sort(files)
+	h := sha256.New()
+	for _, path := range files {
+		data, err := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(path)))
+		if err != nil {
+			return "", err
+		}
+		fmt.Fprintf(h, "%s\x00%d\x00", path, len(data))
+		h.Write(data)
+	}
+	return "go-v1:" + hex.EncodeToString(h.Sum(nil)), nil
 }
 
 func Opening(repoRoot string, task Scenario) (prompt, ctx string, err error) {

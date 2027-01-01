@@ -1,0 +1,11 @@
+Step | Evidence label | Source of search | Source of confirmation | Commit | Receipt IDs | Eligible rules | Omitted or unknown | Proof result | Elapsed ms | Serialized bytes
+Hosted transfer 3 (claude) | saved hosted recording | Meko sign-in | - | - | PM-8906035620947ef7, PM-573ada7cc5c867e5 | 2 | - | 2 cited, notTrueHere=0 | - | -
+Hosted transfer 4 (codex) | saved hosted recording | Meko sign-in | - | - | PM-573ada7cc5c867e5, PM-8906035620947ef7 | 2 | - | 2 cited, notTrueHere=0 | - | -
+Worker, stale copy reports done | test stand-in | 1 scoped search/batch | simulated person report | cb905a847e4f4ad99f1375c3a7ddf7c01a2ae8fa | PM-e57b26036484e880 | 1 | 0 | review rejected | <MS> | 362/2048 assignment
+Worker, current copy | test stand-in | 1 scoped search/batch | simulated person report | 236bb604d1cdd8181e7c81d178a6d6daf937c20a | PM-e57b26036484e880 | 1 | 0 | review verified | <MS> | 362/2048 assignment
+Old proof | current offline replay | - | reported | 75ad870054b59ad7705ed674604b0edd688f8b6a | PM-573ada7cc5c867e5 | - | 0 | 1/2 caught (code, message) caught, survived | <MS> | 362
+Replacement proof | current offline replay | - | unshared | 75ad870054b59ad7705ed674604b0edd688f8b6a | PM-2dec9253d1406fa5 | - | 0 | 2/2 caught (code, message) caught, caught | <MS> | 423
+Harmless comment | current offline replay | - | unshared | 4606dc7ba2a5d282a7e6dfa35d5f5b3ca973d513 | PM-2dec9253d1406fa5 | - | 0 | pass | <MS> | 151
+The first two promotions were reported. Owner review came later. Citations cannot establish what caused the edits.
+Live access is unavailable in this no-key run. Stand-ins prove neither hosted API-key access nor plugin use with a real model.
+The proof comparison covers only these two mutations. The replacement remains local.

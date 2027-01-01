@@ -13,16 +13,12 @@ import (
 	"time"
 )
 
-// docsFixture is the input of docs/build.ts and cmd/proofmemory-docs. The
-// temporary copy includes the private ledger the build reads, only inside
-// the test's own directory.
+// docsFixture lists the inputs copied into the build's scratch directory.
 var docsFixture = []string{
 	".proofmemory",
-	"docs/build.ts",
 	"docs/img",
 	"evaluation/results.json",
 	"results",
-	"src",
 }
 
 func copyFixture(t *testing.T) string {
@@ -68,19 +64,6 @@ func copyTree(from, to string) error {
 	return nil
 }
 
-func runNodeDocs(t *testing.T, repo string) string {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "node", "docs/build.ts")
-	cmd.Dir = repo
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("node docs/build.ts: %v\n%s", err, out)
-	}
-	return string(out)
-}
-
 func buildGoDocs(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -106,8 +89,7 @@ func runGoDocs(t *testing.T, binary, repo string) string {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, binary)
 	cmd.Dir = repo
-	// The binary lives outside any checkout, so point it at this copy.
-	cmd.Env = append(os.Environ(), "PROOFMEMORY_DOCS_ROOT="+repo)
+	cmd.Env = append(os.Environ(), "PROOFMEMORY_DOCS_ROOT=")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("proofmemory-docs: %v\n%s", err, out)
@@ -154,44 +136,29 @@ func firstDifference(got, want []byte) string {
 }
 
 func TestDocsParity(t *testing.T) {
-	nodeRepo := copyFixture(t)
-	goRepo := copyFixture(t)
-
+	repo := copyFixture(t)
 	binary := buildGoDocs(t)
-	nodeOut := runNodeDocs(t, nodeRepo)
-	goOut := runGoDocs(t, binary, goRepo)
-	if strings.TrimSpace(nodeOut) != strings.TrimSpace(goOut) {
-		t.Errorf("console output differs:\n  Go:   %q\n  Node: %q", goOut, nodeOut)
-	}
+	out := runGoDocs(t, binary, repo)
+	compareRecordedText(t, strings.TrimSpace(out)+"\n", recordedText(t, "stdout"))
 
-	want := outputFiles(t, filepath.Join(nodeRepo, "docs", "site"))
-	got := outputFiles(t, filepath.Join(goRepo, "docs", "site"))
+	want := make(map[string][]byte)
 	for _, name := range []string{"index.html", "slides.html"} {
-		if _, ok := want[name]; !ok {
-			t.Fatalf("node did not write %s", name)
-		}
-		if _, ok := got[name]; !ok {
-			t.Fatalf("go did not write %s", name)
-		}
+		// The recording predates the removal of the TypeScript attack tests.
+		page := strings.ReplaceAll(recordedText(t, name), "/test/adversarial.test.ts\">Attack tests", "/test/parity\">Attack tests")
+		want[name] = []byte(page)
 	}
+	got := outputFiles(t, filepath.Join(repo, "docs", "site"))
 	if len(want) != len(got) {
-		t.Errorf("output file sets differ: Node %d files, Go %d files", len(want), len(got))
+		t.Errorf("generated %d files, want %d", len(got), len(want))
 	}
 	for name, expected := range want {
 		actual, ok := got[name]
 		if !ok {
-			t.Errorf("Go did not write %s", name)
+			t.Errorf("missing generated file %s", name)
 			continue
 		}
 		if !bytes.Equal(actual, expected) {
-			t.Errorf("%s differs (%d bytes in Go, %d bytes in Node): %s", name, len(actual), len(expected), firstDifference(actual, expected))
-			continue
-		}
-		t.Logf("%s is byte-identical (%d bytes)", name, len(actual))
-	}
-	for name := range got {
-		if _, ok := want[name]; !ok {
-			t.Errorf("Go wrote unexpected file %s", name)
+			t.Errorf("%s differs: %s", name, firstDifference(actual, expected))
 		}
 	}
 }
@@ -216,11 +183,8 @@ func TestDocsInvalidInput(t *testing.T) {
 			t.Cleanup(func() { check(t, os.WriteFile(file, old, 0600)) })
 			check(t, os.WriteFile(file, []byte(tc.data), 0600))
 			env := map[string]string{"PROOFMEMORY_DOCS_ROOT": repo, "GIT_CEILING_DIRECTORIES": filepath.Dir(repo)}
-			ts := demoRun(t, repo, "node", []string{"docs/build.ts"}, env)
-			goRun := demoRun(t, repo, binary, nil, env)
-			if ts.code != 1 || goRun.code != ts.code {
-				t.Fatalf("invalid evidence: Node exit %d, Go exit %d", ts.code, goRun.code)
-			}
+			got := demoRun(t, repo, binary, nil, env)
+			compareRecordedText(t, fmt.Sprintln(got.code), recordedText(t, "exit"))
 		})
 	}
 }

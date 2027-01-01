@@ -1,0 +1,15 @@
+1. Submit a decision with a test that needs the change
+   verified: PM-e57b26036484e880
+   without the change: orders.js must return { error: { code, message } } + actual - expected + 'undefined' - 'string'
+2. Submit bad decisions
+   rejected: a test that passes without the change. The test passes without the change, so it proves nothing
+   rejected: a weakened existing test. test/orders.test.js removes assertions
+   rejected: a deleted test. test/orders.test.js is deleted
+   rejected: a skipped test. test/error-envelope.test.js disables or isolates a test
+   rejected: a change that breaks another test. The change breaks test/orders.test.js: Expected values to be strictly equal: 201 !== 200
+   rejected: no test at all. The patch has no test, so nothing proves the decision
+   rejected: a file outside the declared paths. src/db.js is outside the declared paths
+3. Merge the good change, then review a branch that breaks the rule
+   broken rule: PM-e57b26036484e880. refunds.js must return { error: { code, message } } + actual - expected + 'undefined' - 'string'
+4. Edit one receipt by hand
+   audit: line 2, Hash mismatch

@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/loktrishal-05/proofmemory/internal/cli"
 	"github.com/loktrishal-05/proofmemory/internal/gate"
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
 	"github.com/loktrishal-05/proofmemory/internal/memory"
@@ -219,29 +221,28 @@ type reviewReport struct {
 }
 
 func reviewHead(repo string) (Check, error) {
-	check, stdout, err := node(repo, []string{"src/cli.ts", "review", "--base", "HEAD^", "--head", "HEAD"})
-	if err != nil {
-		return check, err
+	start := time.Now()
+	var stdout, stderr bytes.Buffer
+	code := cli.RunInDir(repo, []string{"review", "--base", "HEAD^", "--head", "HEAD"}, strings.NewReader(""), &stdout, &stderr)
+	check := Check{
+		Status:   inconclusive,
+		Exit:     intPtr(code),
+		MS:       int(time.Since(start).Round(time.Millisecond) / time.Millisecond),
+		Receipts: []string{},
 	}
-	if check.Exit == nil {
-		return check, nil
+	if epERM.MatchString(stderr.String() + stdout.String()) {
+		return Check{}, errors.New("Sandbox blocked a subprocess (spawn EPERM)")
 	}
-	raw, err := jsjson.Parse(stdout)
-	object, isObject := raw.(*jsjson.Object)
-	if err != nil || !isObject {
+	if !json.Valid(stdout.Bytes()) {
 		check.Detail = "No review report"
 		return check, nil
 	}
-	// The TypeScript throws on a report without these three arrays; treat that
-	// as an exceptional run rather than a classification.
-	for _, key := range []string{"findings", "couldNotCheck", "notTrueAtBase"} {
-		if object.Get(key) == nil {
-			return check, fmt.Errorf("review report has no %s list", key)
-		}
-	}
 	var report reviewReport
-	if err := json.Unmarshal([]byte(stdout), &report); err != nil {
+	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
 		return check, fmt.Errorf("review report: %w", err)
+	}
+	if report.Findings == nil || report.CouldNotCheck == nil || report.NotTrueAtBase == nil {
+		return check, errors.New("Review report must include findings, couldNotCheck and notTrueAtBase arrays")
 	}
 	unchecked := append(append([]reviewItem{}, report.CouldNotCheck...), report.NotTrueAtBase...)
 	details := []string{}
@@ -329,7 +330,7 @@ func commit(repo, message string) error {
 	return git(repo, "-c", "user.name=Evaluation", "-c", "user.email=shop@example.invalid", "commit", "-qm", message)
 }
 
-var copyPaths = []string{"package.json", "src", "showcase", ".proofmemory/ledger.jsonl"}
+var copyPaths = []string{"package.json", "showcase", ".proofmemory/ledger.jsonl"}
 
 func apply(repo string, edits []edit) error {
 	for _, e := range edits {

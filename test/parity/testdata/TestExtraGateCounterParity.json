@@ -1,0 +1,787 @@
+{
+  "counter_deletions__symlink__empty__flaky_error__invalid_receipts/gate-counter": {
+    "result": {
+      "id": "PM-ae6bae86c008e18c",
+      "ref": "753e36a54dcae5c96274419d9299bc32f982d4f2",
+      "results": [
+        {
+          "patch": "<TMP>/del-keep.patch",
+          "outcome": "caught",
+          "why": "Expected values to be strictly equal: false !== true"
+        },
+        {
+          "patch": "<TMP>/del-unused.patch",
+          "outcome": "survived",
+          "why": "The proof test passed"
+        },
+        {
+          "patch": "<TMP>/symlink.patch",
+          "outcome": "unchecked",
+          "why": "The patch touches an unsafe or protected path"
+        },
+        {
+          "patch": "<TMP>/empty.patch",
+          "outcome": "unchecked",
+          "why": "The patch could not be read or does not apply"
+        }
+      ],
+      "note": "Caught patches do not prove the whole claim."
+    }
+  },
+  "counter_deletions__symlink__empty__flaky_error__invalid_receipts/gate-counter/02": {
+    "result": {
+      "id": "PM-3b219a6ef0b00f6d",
+      "ref": "ef770d303a702bacbfce26e90d1089c2c02a3924",
+      "results": [
+        {
+          "patch": "<TMP>/flaky-error.patch",
+          "outcome": "unchecked",
+          "why": "'boom on seed 2'"
+        }
+      ],
+      "note": "Caught patches do not prove the whole claim."
+    }
+  },
+  "counter_deletions__symlink__empty__flaky_error__invalid_receipts/gate-counter/03": {
+    "kind": "InvalidInput",
+    "message": "Expected a verified or shared receipt with a proof test: PM-0000000000000000"
+  },
+  "counter_deletions__symlink__empty__flaky_error__invalid_receipts/gate-counter/04": {
+    "kind": "InvalidInput",
+    "message": "Expected a verified or shared receipt with a proof test: PM-926a01cb8a45ed3d"
+  },
+  "counter_deletions__symlink__empty__flaky_error__invalid_receipts/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-ae6bae86c008e18c",
+      "ruleKey": "extra.keep",
+      "claim": "Extra parity rule",
+      "reason": "Cover remaining gate and counter paths",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "6c83c7f838e6c2ad1d1c13821d1d8d56ac158d89",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "fd1d66e871d0afc4c935dc4c1ab7ac5683d87af49b17b011e30806746c540baa",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "verified",
+      "detail": "",
+      "tests": [
+        {
+          "path": "test/proof.test.mjs",
+          "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { existsSync } from 'node:fs';\nimport { value } from '../src/value.mjs';\ntest('keep and value', () => { assert.equal(existsSync('src/keep.txt'), true); assert.equal(value, 3); });\n"
+        }
+      ],
+      "evidence": {
+        "withoutChange": [
+          {
+            "seed": 1,
+            "outcome": "fail"
+          },
+          {
+            "seed": 2,
+            "outcome": "fail"
+          },
+          {
+            "seed": 3,
+            "outcome": "fail"
+          }
+        ],
+        "withChange": [
+          {
+            "seed": 1,
+            "outcome": "pass"
+          },
+          {
+            "seed": 2,
+            "outcome": "pass"
+          },
+          {
+            "seed": 3,
+            "outcome": "pass"
+          }
+        ],
+        "failure": "Expected values to be strictly equal: 1 !== 3",
+        "suiteFiles": 1,
+        "alreadyFailing": []
+      },
+      "seq": 8,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "counter_deletions__symlink__empty__flaky_error__invalid_receipts/gate-submit/02": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-3b219a6ef0b00f6d",
+      "ruleKey": "extra.flaky-counter",
+      "claim": "Extra parity rule",
+      "reason": "Cover remaining gate and counter paths",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "6c83c7f838e6c2ad1d1c13821d1d8d56ac158d89",
+      "flaky": true,
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "1d51548713b9319aed42bf8d0d9a5b5efa7bbb98bfec4ca90dcf912effe477ed",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "verified",
+      "detail": "",
+      "tests": [
+        {
+          "path": "test/proof.test.mjs",
+          "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('flaky counter', () => {\n  if (value === 4 && process.env.FLAKE_SEED === '2') throw new Error('boom on seed 2');\n  assert.ok(value === 3 || (value !== 4 && Number(process.env.FLAKE_SEED) % 2 === 0), 'needs fix');\n});\n"
+        }
+      ],
+      "evidence": {
+        "withoutChange": [
+          {
+            "seed": 1,
+            "outcome": "fail"
+          },
+          {
+            "seed": 2,
+            "outcome": "pass"
+          },
+          {
+            "seed": 3,
+            "outcome": "fail"
+          },
+          {
+            "seed": 4,
+            "outcome": "pass"
+          },
+          {
+            "seed": 5,
+            "outcome": "fail"
+          },
+          {
+            "seed": 6,
+            "outcome": "pass"
+          },
+          {
+            "seed": 7,
+            "outcome": "fail"
+          },
+          {
+            "seed": 8,
+            "outcome": "pass"
+          },
+          {
+            "seed": 9,
+            "outcome": "fail"
+          },
+          {
+            "seed": 10,
+            "outcome": "pass"
+          },
+          {
+            "seed": 11,
+            "outcome": "fail"
+          },
+          {
+            "seed": 12,
+            "outcome": "pass"
+          },
+          {
+            "seed": 13,
+            "outcome": "fail"
+          },
+          {
+            "seed": 14,
+            "outcome": "pass"
+          },
+          {
+            "seed": 15,
+            "outcome": "fail"
+          },
+          {
+            "seed": 16,
+            "outcome": "pass"
+          },
+          {
+            "seed": 17,
+            "outcome": "fail"
+          },
+          {
+            "seed": 18,
+            "outcome": "pass"
+          },
+          {
+            "seed": 19,
+            "outcome": "fail"
+          },
+          {
+            "seed": 20,
+            "outcome": "pass"
+          }
+        ],
+        "withChange": [
+          {
+            "seed": 1,
+            "outcome": "pass"
+          },
+          {
+            "seed": 2,
+            "outcome": "pass"
+          },
+          {
+            "seed": 3,
+            "outcome": "pass"
+          },
+          {
+            "seed": 4,
+            "outcome": "pass"
+          },
+          {
+            "seed": 5,
+            "outcome": "pass"
+          },
+          {
+            "seed": 6,
+            "outcome": "pass"
+          },
+          {
+            "seed": 7,
+            "outcome": "pass"
+          },
+          {
+            "seed": 8,
+            "outcome": "pass"
+          },
+          {
+            "seed": 9,
+            "outcome": "pass"
+          },
+          {
+            "seed": 10,
+            "outcome": "pass"
+          },
+          {
+            "seed": 11,
+            "outcome": "pass"
+          },
+          {
+            "seed": 12,
+            "outcome": "pass"
+          },
+          {
+            "seed": 13,
+            "outcome": "pass"
+          },
+          {
+            "seed": 14,
+            "outcome": "pass"
+          },
+          {
+            "seed": 15,
+            "outcome": "pass"
+          },
+          {
+            "seed": 16,
+            "outcome": "pass"
+          },
+          {
+            "seed": 17,
+            "outcome": "pass"
+          },
+          {
+            "seed": 18,
+            "outcome": "pass"
+          },
+          {
+            "seed": 19,
+            "outcome": "pass"
+          },
+          {
+            "seed": 20,
+            "outcome": "pass"
+          }
+        ],
+        "failure": "'needs fix'",
+        "suiteFiles": 1,
+        "alreadyFailing": []
+      },
+      "seq": 9,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "counter_deletions__symlink__empty__flaky_error__invalid_receipts/gate-submit/03": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-926a01cb8a45ed3d",
+      "ruleKey": "extra.rejected-id",
+      "claim": "Extra parity rule",
+      "reason": "Cover remaining gate and counter paths",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "6c83c7f838e6c2ad1d1c13821d1d8d56ac158d89",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "463fe63a5a36ada1de6858a7d5bf6aa9d4b797001093e28f9e0a6e7dad5606e3",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "rejected",
+      "detail": "The patch does not apply to baseSha",
+      "tests": [],
+      "seq": 10,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "flaky_rejection_edges/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-763ec53d5a807665",
+      "ruleKey": "extra.flaky-pass",
+      "claim": "Extra parity rule",
+      "reason": "Cover remaining gate and counter paths",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "6c83c7f838e6c2ad1d1c13821d1d8d56ac158d89",
+      "flaky": true,
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "f98b04b744c5e3b8dd3abf48fb3f87c0787d861a86a929799321bec1c751bcb3",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "rejected",
+      "detail": "The test passes without the change, so it proves nothing",
+      "tests": [],
+      "seq": 2,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "flaky_rejection_edges/gate-submit/02": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-9381b8c6dcc2845b",
+      "ruleKey": "extra.flaky-fail",
+      "claim": "Extra parity rule",
+      "reason": "Cover remaining gate and counter paths",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "6c83c7f838e6c2ad1d1c13821d1d8d56ac158d89",
+      "flaky": true,
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "efb0794878203b6dd311860545346a674b23a49670e6e4596f4572101cf26e40",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "rejected",
+      "detail": "The test fails with the change in 10 of 20 runs",
+      "tests": [],
+      "seq": 3,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "shared_predecessor_precedence/file-ledger.jsonl": [
+    {
+      "agent": "codex",
+      "at": "<TIMESTAMP>",
+      "baseSha": "6c83c7f838e6c2ad1d1c13821d1d8d56ac158d89",
+      "claim": "Extra parity rule",
+      "detail": "The change makes test/suite.test.mjs skip cases",
+      "hash": "<HASH>",
+      "id": "PM-de0a0091893b96cf",
+      "node": "<NODE>",
+      "patchHash": "3aee5631f9f695ff550b8f1559afbd822eb3fae4c4cbc80ca928514691728f4d",
+      "paths": [
+        "src"
+      ],
+      "platform": "<PLATFORM>",
+      "policy": 1,
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "reason": "Cover remaining gate and counter paths",
+      "ruleKey": "extra.suite-skip",
+      "seq": 1,
+      "tests": [],
+      "type": "receipt",
+      "verdict": "rejected"
+    },
+    {
+      "agent": "codex",
+      "at": "<TIMESTAMP>",
+      "baseSha": "6c83c7f838e6c2ad1d1c13821d1d8d56ac158d89",
+      "claim": "Extra parity rule",
+      "detail": "The test passes without the change, so it proves nothing",
+      "flaky": true,
+      "hash": "<HASH>",
+      "id": "PM-763ec53d5a807665",
+      "node": "<NODE>",
+      "patchHash": "f98b04b744c5e3b8dd3abf48fb3f87c0787d861a86a929799321bec1c751bcb3",
+      "paths": [
+        "src"
+      ],
+      "platform": "<PLATFORM>",
+      "policy": 1,
+      "prevHash": "<HASH>",
+      "reason": "Cover remaining gate and counter paths",
+      "ruleKey": "extra.flaky-pass",
+      "seq": 2,
+      "tests": [],
+      "type": "receipt",
+      "verdict": "rejected"
+    },
+    {
+      "agent": "codex",
+      "at": "<TIMESTAMP>",
+      "baseSha": "6c83c7f838e6c2ad1d1c13821d1d8d56ac158d89",
+      "claim": "Extra parity rule",
+      "detail": "The test fails with the change in 10 of 20 runs",
+      "flaky": true,
+      "hash": "<HASH>",
+      "id": "PM-9381b8c6dcc2845b",
+      "node": "<NODE>",
+      "patchHash": "efb0794878203b6dd311860545346a674b23a49670e6e4596f4572101cf26e40",
+      "paths": [
+        "src"
+      ],
+      "platform": "<PLATFORM>",
+      "policy": 1,
+      "prevHash": "<HASH>",
+      "reason": "Cover remaining gate and counter paths",
+      "ruleKey": "extra.flaky-fail",
+      "seq": 3,
+      "tests": [],
+      "type": "receipt",
+      "verdict": "rejected"
+    },
+    {
+      "agent": "codex",
+      "at": "<TIMESTAMP>",
+      "baseSha": "6c83c7f838e6c2ad1d1c13821d1d8d56ac158d89",
+      "claim": "Extra parity rule",
+      "detail": "",
+      "evidence": {
+        "alreadyFailing": [],
+        "failure": "Expected values to be strictly equal: 1 !== 3",
+        "suiteFiles": 1,
+        "withChange": [
+          {
+            "outcome": "pass",
+            "seed": 1
+          },
+          {
+            "outcome": "pass",
+            "seed": 2
+          },
+          {
+            "outcome": "pass",
+            "seed": 3
+          }
+        ],
+        "withoutChange": [
+          {
+            "outcome": "fail",
+            "seed": 1
+          },
+          {
+            "outcome": "fail",
+            "seed": 2
+          },
+          {
+            "outcome": "fail",
+            "seed": 3
+          }
+        ]
+      },
+      "hash": "<HASH>",
+      "id": "PM-f38921119182aa08",
+      "node": "<NODE>",
+      "patchHash": "1f8b31f04de1e72ec178a6f247bd0627ff0d8da2a46021d966089211fe0fd6f8",
+      "paths": [
+        "src"
+      ],
+      "platform": "<PLATFORM>",
+      "policy": 1,
+      "prevHash": "<HASH>",
+      "reason": "Cover remaining gate and counter paths",
+      "ruleKey": "shared.rule",
+      "seq": 4,
+      "tests": [
+        {
+          "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('v1', () => assert.equal(value, 3));\n",
+          "path": "test/proof.test.mjs"
+        }
+      ],
+      "type": "receipt",
+      "verdict": "verified"
+    },
+    {
+      "at": "<TIMESTAMP>",
+      "confirmedBy": "reported",
+      "hash": "<HASH>",
+      "memoryId": "m1",
+      "prevHash": "<HASH>",
+      "receiptId": "PM-f38921119182aa08",
+      "seq": 5,
+      "type": "shared"
+    }
+  ],
+  "shared_predecessor_precedence/gate-record": {
+    "result": {
+      "type": "shared",
+      "receiptId": "PM-f38921119182aa08",
+      "memoryId": "m1",
+      "confirmedBy": "reported",
+      "at": "<TIMESTAMP>",
+      "seq": 5,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "shared_predecessor_precedence/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-f38921119182aa08",
+      "ruleKey": "shared.rule",
+      "claim": "Extra parity rule",
+      "reason": "Cover remaining gate and counter paths",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "6c83c7f838e6c2ad1d1c13821d1d8d56ac158d89",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "1f8b31f04de1e72ec178a6f247bd0627ff0d8da2a46021d966089211fe0fd6f8",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "verified",
+      "detail": "",
+      "tests": [
+        {
+          "path": "test/proof.test.mjs",
+          "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('v1', () => assert.equal(value, 3));\n"
+        }
+      ],
+      "evidence": {
+        "withoutChange": [
+          {
+            "seed": 1,
+            "outcome": "fail"
+          },
+          {
+            "seed": 2,
+            "outcome": "fail"
+          },
+          {
+            "seed": 3,
+            "outcome": "fail"
+          }
+        ],
+        "withChange": [
+          {
+            "seed": 1,
+            "outcome": "pass"
+          },
+          {
+            "seed": 2,
+            "outcome": "pass"
+          },
+          {
+            "seed": 3,
+            "outcome": "pass"
+          }
+        ],
+        "failure": "Expected values to be strictly equal: 1 !== 3",
+        "suiteFiles": 1,
+        "alreadyFailing": []
+      },
+      "seq": 4,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "shared_predecessor_precedence/gate-submit/02": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-b645a1a326779f57",
+      "ruleKey": "shared.rule",
+      "claim": "Extra parity rule",
+      "reason": "Cover remaining gate and counter paths",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "6c83c7f838e6c2ad1d1c13821d1d8d56ac158d89",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "a17c1ed229d79a53da88ef444c94869a6f114ce3bc0bb910312fb871974dbe78",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "verified",
+      "detail": "",
+      "tests": [
+        {
+          "path": "test/proof.test.mjs",
+          "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('v2', () => assert.equal(value, 4));\n"
+        }
+      ],
+      "evidence": {
+        "replacement": {
+          "old": {
+            "id": "PM-f38921119182aa08",
+            "base": "fail",
+            "changed": "fail"
+          },
+          "new": {
+            "id": "PM-b645a1a326779f57",
+            "base": "fail",
+            "changed": "pass"
+          }
+        },
+        "withoutChange": [
+          {
+            "seed": 1,
+            "outcome": "fail"
+          },
+          {
+            "seed": 2,
+            "outcome": "fail"
+          },
+          {
+            "seed": 3,
+            "outcome": "fail"
+          }
+        ],
+        "withChange": [
+          {
+            "seed": 1,
+            "outcome": "pass"
+          },
+          {
+            "seed": 2,
+            "outcome": "pass"
+          },
+          {
+            "seed": 3,
+            "outcome": "pass"
+          }
+        ],
+        "failure": "Expected values to be strictly equal: 1 !== 4",
+        "suiteFiles": 1,
+        "alreadyFailing": []
+      },
+      "seq": 6,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "shared_predecessor_precedence/gate-submit/03": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-326aff2f41ef14fd",
+      "ruleKey": "shared.rule",
+      "claim": "Extra parity rule",
+      "reason": "Cover remaining gate and counter paths",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "6c83c7f838e6c2ad1d1c13821d1d8d56ac158d89",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "d546a1268759586d9fafc784dc977f64a12e1ebf60321ed34b89e4a027210327",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "verified",
+      "detail": "",
+      "tests": [
+        {
+          "path": "test/proof.test.mjs",
+          "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('v3', () => assert.equal(value, 5));\n"
+        }
+      ],
+      "evidence": {
+        "replacement": {
+          "old": {
+            "id": "PM-f38921119182aa08",
+            "base": "fail",
+            "changed": "fail"
+          },
+          "new": {
+            "id": "PM-326aff2f41ef14fd",
+            "base": "fail",
+            "changed": "pass"
+          }
+        },
+        "withoutChange": [
+          {
+            "seed": 1,
+            "outcome": "fail"
+          },
+          {
+            "seed": 2,
+            "outcome": "fail"
+          },
+          {
+            "seed": 3,
+            "outcome": "fail"
+          }
+        ],
+        "withChange": [
+          {
+            "seed": 1,
+            "outcome": "pass"
+          },
+          {
+            "seed": 2,
+            "outcome": "pass"
+          },
+          {
+            "seed": 3,
+            "outcome": "pass"
+          }
+        ],
+        "failure": "Expected values to be strictly equal: 1 !== 5",
+        "suiteFiles": 1,
+        "alreadyFailing": []
+      },
+      "seq": 7,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "suite_starts_skipping/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-de0a0091893b96cf",
+      "ruleKey": "extra.suite-skip",
+      "claim": "Extra parity rule",
+      "reason": "Cover remaining gate and counter paths",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "6c83c7f838e6c2ad1d1c13821d1d8d56ac158d89",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "3aee5631f9f695ff550b8f1559afbd822eb3fae4c4cbc80ca928514691728f4d",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "rejected",
+      "detail": "The change makes test/suite.test.mjs skip cases",
+      "tests": [],
+      "seq": 1,
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "<HASH>"
+    }
+  }
+}

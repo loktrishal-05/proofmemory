@@ -1,0 +1,41 @@
+{
+  "counter/gate-counter": {
+    "result": {
+      "id": "PM-e65fcd8ce289a674",
+      "ref": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "results": [
+        {
+          "patch": "<TMP>/test.patch",
+          "outcome": "unchecked",
+          "why": "The patch changes the proof test"
+        }
+      ],
+      "note": "Caught patches do not prove the whole claim."
+    }
+  },
+  "src/dotted-I/slice-handoff-create": {
+    "kind": "PolicyError",
+    "message": "Overlapping assignment paths: src/i̇/file"
+  },
+  "src/dotted-I_01/slice-handoff-create": {
+    "result": [
+      {
+        "goal": "Work",
+        "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+        "paths": [
+          "src/i/file",
+          "src/İ"
+        ],
+        "acceptanceCriteria": [
+          "done"
+        ],
+        "receiptIds": [],
+        "digest": "8c4028d0fc3e9b9f4d3bbd9d6020c2405519c47e94a1c212393f4fe18d0814df"
+      }
+    ]
+  },
+  "src/sigma/slice-handoff-create": {
+    "kind": "PolicyError",
+    "message": "Overlapping assignment paths: src/ος/file"
+  }
+}

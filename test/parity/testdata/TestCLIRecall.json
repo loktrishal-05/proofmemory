@@ -1,0 +1,260 @@
+{
+  "formatting-budgets-unicode-and-explain/cli-recall-17hex": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"ref\": \"HEAD\",\n  \"source\": \"caller\",\n  \"rules\": [],\n  \"notTrueHere\": [],\n  \"couldNotCheck\": [],\n  \"missingReceiptIds\": [],\n  \"nextSteps\": [],\n  \"omitted\": [],\n  \"approvedStandards\": [],\n  \"unverifiedGuidance\": [],\n  \"omittedStandards\": 0,\n  \"ignoredWithoutReceipt\": 1\n}\n",
+    "stderr": ""
+  },
+  "formatting-budgets-unicode-and-explain/cli-recall-bom-crlf": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"ref\": \"HEAD\",\n  \"source\": \"caller\",\n  \"rules\": [],\n  \"notTrueHere\": [],\n  \"couldNotCheck\": [],\n  \"missingReceiptIds\": [],\n  \"nextSteps\": [],\n  \"omitted\": [],\n  \"approvedStandards\": [],\n  \"unverifiedGuidance\": [],\n  \"omittedStandards\": 0,\n  \"ignoredWithoutReceipt\": 0\n}\n",
+    "stderr": ""
+  },
+  "formatting-budgets-unicode-and-explain/cli-recall-brief": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\"ref\":\"HEAD\",\"commit\":\"80c196d9d93845dd5056f00e714b779bdbba9535\",\"source\":\"caller\",\"rules\":[{\"id\":\"PM-2ca0e60c18e90eb7\",\"ruleKey\":\"api.error-envelope\",\"claim\":\"Use \\\"é\\\" & <tag> and 🧭.\\nKeep \\\\ verbatim.\",\"paths\":[\"src/api\"]}],\"notTrueHere\":[],\"couldNotCheck\":[],\"missingReceiptIds\":[],\"nextSteps\":[],\"omitted\":[],\"approvedStandards\":[],\"unverifiedGuidance\":[],\"omittedStandards\":0,\"ignoredWithoutReceipt\":0}",
+    "stderr": ""
+  },
+  "formatting-budgets-unicode-and-explain/cli-recall-brief-explain": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\"ref\":\"HEAD\",\"commit\":\"80c196d9d93845dd5056f00e714b779bdbba9535\",\"source\":\"caller\",\"rules\":[{\"id\":\"PM-2ca0e60c18e90eb7\",\"ruleKey\":\"api.error-envelope\",\"claim\":\"Use \\\"é\\\" & <tag> and 🧭.\\nKeep \\\\ verbatim.\",\"paths\":[\"src/api\"]}],\"notTrueHere\":[],\"couldNotCheck\":[],\"missingReceiptIds\":[],\"nextSteps\":[],\"events\":[{\"id\":\"PM-2ca0e60c18e90eb7\",\"status\":\"passed\"}],\"omitted\":[],\"approvedStandards\":[],\"unverifiedGuidance\":[],\"omittedStandards\":0,\"ignoredWithoutReceipt\":0}",
+    "stderr": ""
+  },
+  "formatting-budgets-unicode-and-explain/cli-recall-brief-explain-exact": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\"ref\":\"HEAD\",\"commit\":\"80c196d9d93845dd5056f00e714b779bdbba9535\",\"source\":\"caller\",\"rules\":[{\"id\":\"PM-2ca0e60c18e90eb7\",\"ruleKey\":\"api.error-envelope\",\"claim\":\"Use \\\"é\\\" & <tag> and 🧭.\\nKeep \\\\ verbatim.\",\"paths\":[\"src/api\"]}],\"notTrueHere\":[],\"couldNotCheck\":[],\"missingReceiptIds\":[],\"nextSteps\":[],\"events\":[{\"id\":\"PM-2ca0e60c18e90eb7\",\"status\":\"passed\"}],\"omitted\":[],\"approvedStandards\":[],\"unverifiedGuidance\":[],\"omittedStandards\":0,\"ignoredWithoutReceipt\":0}",
+    "stderr": ""
+  },
+  "formatting-budgets-unicode-and-explain/cli-recall-brief-explain-minus1": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\"ref\":\"HEAD\",\"commit\":\"80c196d9d93845dd5056f00e714b779bdbba9535\",\"source\":\"caller\",\"rules\":[],\"notTrueHere\":[],\"couldNotCheck\":[],\"missingReceiptIds\":[],\"nextSteps\":[],\"events\":[{\"id\":\"PM-2ca0e60c18e90eb7\",\"status\":\"omitted\"}],\"omitted\":[{\"id\":\"PM-2ca0e60c18e90eb7\",\"why\":\"over the response byte budget\"}],\"approvedStandards\":[],\"unverifiedGuidance\":[],\"omittedStandards\":0,\"ignoredWithoutReceipt\":0}",
+    "stderr": ""
+  },
+  "formatting-budgets-unicode-and-explain/cli-recall-empty": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"ref\": \"HEAD\",\n  \"source\": \"caller\",\n  \"rules\": [],\n  \"notTrueHere\": [],\n  \"couldNotCheck\": [],\n  \"missingReceiptIds\": [],\n  \"nextSteps\": [],\n  \"omitted\": [],\n  \"approvedStandards\": [],\n  \"unverifiedGuidance\": [],\n  \"omittedStandards\": 0,\n  \"ignoredWithoutReceipt\": 0\n}\n",
+    "stderr": ""
+  },
+  "formatting-budgets-unicode-and-explain/cli-recall-explain": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\"ref\":\"HEAD\",\"commit\":\"80c196d9d93845dd5056f00e714b779bdbba9535\",\"source\":\"caller\",\"rules\":[{\"id\":\"PM-2ca0e60c18e90eb7\",\"ruleKey\":\"api.error-envelope\",\"claim\":\"Use \\\"é\\\" & <tag> and 🧭.\\nKeep \\\\ verbatim.\",\"reason\":\"Old clients expect this.\",\"paths\":[\"src/api\"],\"provenBy\":\"claude_code\",\"confirmedBy\":\"reported\"}],\"notTrueHere\":[],\"couldNotCheck\":[],\"missingReceiptIds\":[],\"nextSteps\":[],\"events\":[{\"id\":\"PM-2ca0e60c18e90eb7\",\"status\":\"passed\"}],\"omitted\":[],\"approvedStandards\":[],\"unverifiedGuidance\":[],\"omittedStandards\":0,\"ignoredWithoutReceipt\":0}",
+    "stderr": ""
+  },
+  "formatting-budgets-unicode-and-explain/cli-recall-max-bytes-exact": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\"ref\":\"HEAD\",\"commit\":\"80c196d9d93845dd5056f00e714b779bdbba9535\",\"source\":\"caller\",\"rules\":[{\"id\":\"PM-2ca0e60c18e90eb7\",\"ruleKey\":\"api.error-envelope\",\"claim\":\"Use \\\"é\\\" & <tag> and 🧭.\\nKeep \\\\ verbatim.\",\"paths\":[\"src/api\"]}],\"notTrueHere\":[],\"couldNotCheck\":[],\"missingReceiptIds\":[],\"nextSteps\":[],\"omitted\":[],\"approvedStandards\":[],\"unverifiedGuidance\":[],\"omittedStandards\":0,\"ignoredWithoutReceipt\":0}",
+    "stderr": ""
+  },
+  "formatting-budgets-unicode-and-explain/cli-recall-max-bytes-minus1": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\"ref\":\"HEAD\",\"commit\":\"80c196d9d93845dd5056f00e714b779bdbba9535\",\"source\":\"caller\",\"rules\":[],\"notTrueHere\":[],\"couldNotCheck\":[],\"missingReceiptIds\":[],\"nextSteps\":[],\"omitted\":[{\"id\":\"PM-2ca0e60c18e90eb7\",\"why\":\"over the byte budget\"}],\"approvedStandards\":[],\"unverifiedGuidance\":[],\"omittedStandards\":0,\"ignoredWithoutReceipt\":0}",
+    "stderr": ""
+  },
+  "formatting-budgets-unicode-and-explain/cli-recall-max-resp-exact": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\"ref\":\"HEAD\",\"commit\":\"80c196d9d93845dd5056f00e714b779bdbba9535\",\"source\":\"caller\",\"rules\":[{\"id\":\"PM-2ca0e60c18e90eb7\",\"ruleKey\":\"api.error-envelope\",\"claim\":\"Use \\\"é\\\" & <tag> and 🧭.\\nKeep \\\\ verbatim.\",\"paths\":[\"src/api\"]}],\"notTrueHere\":[],\"couldNotCheck\":[],\"missingReceiptIds\":[],\"nextSteps\":[],\"omitted\":[],\"approvedStandards\":[],\"unverifiedGuidance\":[],\"omittedStandards\":0,\"ignoredWithoutReceipt\":0}",
+    "stderr": ""
+  },
+  "formatting-budgets-unicode-and-explain/cli-recall-max-resp-minus1": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\"ref\":\"HEAD\",\"commit\":\"80c196d9d93845dd5056f00e714b779bdbba9535\",\"source\":\"caller\",\"rules\":[],\"notTrueHere\":[],\"couldNotCheck\":[],\"missingReceiptIds\":[],\"nextSteps\":[],\"omitted\":[{\"id\":\"PM-2ca0e60c18e90eb7\",\"why\":\"over the response byte budget\"}],\"approvedStandards\":[],\"unverifiedGuidance\":[],\"omittedStandards\":0,\"ignoredWithoutReceipt\":0}",
+    "stderr": ""
+  },
+  "formatting-budgets-unicode-and-explain/cli-recall-max-resp-zero": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "maxResponseBytes is too small for mandatory recall warnings and omissions\n"
+  },
+  "formatting-budgets-unicode-and-explain/cli-recall-meta-default": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"ref\": \"HEAD\",\n  \"source\": \"caller\",\n  \"rules\": [\n    {\n      \"id\": \"PM-2ca0e60c18e90eb7\",\n      \"ruleKey\": \"api.error-envelope\",\n      \"claim\": \"Use \\\"é\\\" & <tag> and 🧭.\\nKeep \\\\ verbatim.\",\n      \"reason\": \"Old clients expect this.\",\n      \"paths\": [\n        \"src/api\"\n      ],\n      \"provenBy\": \"claude_code\",\n      \"confirmedBy\": \"reported\"\n    }\n  ],\n  \"notTrueHere\": [],\n  \"couldNotCheck\": [],\n  \"missingReceiptIds\": [],\n  \"nextSteps\": [],\n  \"omitted\": [],\n  \"approvedStandards\": [],\n  \"unverifiedGuidance\": [],\n  \"omittedStandards\": 0,\n  \"ignoredWithoutReceipt\": 0\n}\n",
+    "stderr": ""
+  },
+  "formatting-budgets-unicode-and-explain/cli-recall-meta-explain": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\"ref\":\"HEAD\",\"commit\":\"80c196d9d93845dd5056f00e714b779bdbba9535\",\"source\":\"caller\",\"rules\":[],\"notTrueHere\":[],\"couldNotCheck\":[],\"missingReceiptIds\":[],\"nextSteps\":[],\"events\":[],\"omitted\":[],\"approvedStandards\":[],\"unverifiedGuidance\":[],\"omittedStandards\":0,\"ignoredWithoutReceipt\":1}",
+    "stderr": ""
+  },
+  "formatting-budgets-unicode-and-explain/cli-recall-stale-base": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"ref\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"source\": \"caller\",\n  \"rules\": [],\n  \"notTrueHere\": [\n    {\n      \"id\": \"PM-2ca0e60c18e90eb7\",\n      \"ruleKey\": \"api.error-envelope\",\n      \"why\": \"Assertion failed\"\n    }\n  ],\n  \"couldNotCheck\": [],\n  \"missingReceiptIds\": [],\n  \"nextSteps\": [],\n  \"omitted\": [],\n  \"approvedStandards\": [],\n  \"unverifiedGuidance\": [],\n  \"omittedStandards\": 0,\n  \"ignoredWithoutReceipt\": 0\n}\n",
+    "stderr": ""
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-bad-opt---max-bytes_": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--max-bytes must not be empty\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-bad-opt---max-bytes_-1": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--max-bytes must be a non-negative integer\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-bad-opt---max-bytes_0.5": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--max-bytes must be a non-negative integer\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-bad-opt---max-response-bytes_-1": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--max-response-bytes must be a non-negative integer\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-bad-opt---max-response-bytes_0.5": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--max-response-bytes must be a non-negative integer\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-bad-opt---max-response-bytes_9007199254740992": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "maxResponseBytes must be a non-negative integer\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-bad-opt---path_.._other": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unsafe path: ../other\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-bad-opt---ref_": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--ref must not be empty\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-bad-ref": {
+    "exit": 1,
+    "files": {},
+    "stdout": "",
+    "stderr": "Command failed: git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.autocrlf=false rev-parse --verify --end-of-options absent^{commit}\nfatal: Needed a single revision\n\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-bad-stdin-bad-count": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "The knowledgebase_search count does not match the results list\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-bad-stdin-bad-docid": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Invalid knowledgebase_search result at index 0\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-bad-stdin-bad-item": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Invalid knowledgebase_search result at index 0\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-bad-stdin-bad-meta": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Invalid knowledgebase_search result at index 0\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-bad-stdin-blank-text": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Invalid knowledgebase_search result at index 0\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-bad-stdin-empty": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Expected the complete knowledgebase_search answer as JSON on stdin\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-bad-stdin-no-results": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "The Meko answer has no results list. Pass the whole answer of knowledgebase_search\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-bad-stdin-null": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Pass the whole knowledgebase_search answer as a JSON object with a results list\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-bad-stdin-null-item": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Invalid knowledgebase_search result at index 0\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-bad-stdin-trunc": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Expected the complete knowledgebase_search answer as JSON on stdin\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-error-payload": {
+    "exit": 4,
+    "files": {},
+    "stdout": "",
+    "stderr": "knowledgebase_search failed: access denied\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-file-source": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Use --meko-answer - without --query to read JSON from stdin\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-mixed-sources": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Use --meko-answer - without --query to read JSON from stdin\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-path-priority": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\"ref\":\"HEAD\",\"commit\":\"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\"source\":\"caller\",\"rules\":[{\"id\":\"PM-0000000000000002\",\"ruleKey\":\"k.2\",\"claim\":\"rule\",\"reason\":\"why\",\"paths\":[\"src/api\"],\"provenBy\":\"cli\",\"confirmedBy\":\"reported\"}],\"notTrueHere\":[],\"couldNotCheck\":[],\"missingReceiptIds\":[],\"nextSteps\":[],\"events\":[{\"id\":\"PM-0000000000000001\",\"status\":\"omitted\"},{\"id\":\"PM-0000000000000002\",\"status\":\"passed\"}],\"omitted\":[{\"id\":\"PM-0000000000000001\",\"why\":\"over the byte budget\"}],\"approvedStandards\":[],\"unverifiedGuidance\":[],\"omittedStandards\":0,\"ignoredWithoutReceipt\":0}",
+    "stderr": ""
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-query-blank": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--query must not be empty\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-query-no-creds": {
+    "exit": 4,
+    "files": {},
+    "stdout": "",
+    "stderr": "Set MEKO_API_KEY and MEKO_DATAPACK_ID in the environment or .env\n"
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-withheld-default": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"ref\": \"HEAD\",\n  \"source\": \"caller\",\n  \"rules\": [],\n  \"notTrueHere\": [\n    {\n      \"id\": \"PM-0000000000000003\",\n      \"ruleKey\": \"k.stale\",\n      \"why\": \"Assertion failed\"\n    }\n  ],\n  \"couldNotCheck\": [\n    {\n      \"id\": \"PM-0000000000000004\",\n      \"ruleKey\": \"k.broken\",\n      \"why\": \"Proof test error\"\n    }\n  ],\n  \"missingReceiptIds\": [\n    \"PM-aaaaaaaaaaaaaaaa\"\n  ],\n  \"nextSteps\": [\n    \"Synchronise the trusted ledger for this project and retry recall.\"\n  ],\n  \"omitted\": [],\n  \"approvedStandards\": [],\n  \"unverifiedGuidance\": [\n    \"Use two spaces.\"\n  ],\n  \"omittedStandards\": 2,\n  \"ignoredWithoutReceipt\": 0\n}\n",
+    "stderr": ""
+  },
+  "priority-withheld-superseded-and-errors/cli-recall-withheld-explain": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\"ref\":\"HEAD\",\"commit\":\"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\"source\":\"caller\",\"rules\":[],\"notTrueHere\":[{\"id\":\"PM-0000000000000003\",\"ruleKey\":\"k.stale\",\"why\":\"Assertion failed\"}],\"couldNotCheck\":[{\"id\":\"PM-0000000000000004\",\"ruleKey\":\"k.broken\",\"why\":\"Proof test error\"}],\"missingReceiptIds\":[\"PM-aaaaaaaaaaaaaaaa\"],\"nextSteps\":[\"Synchronise the trusted ledger for this project and retry recall.\"],\"events\":[{\"id\":\"PM-0000000000000003\",\"status\":\"failed\"},{\"id\":\"PM-0000000000000004\",\"status\":\"unknown\"},{\"id\":\"PM-0000000000000005\",\"status\":\"superseded\",\"successor\":\"PM-0000000000000006\",\"current\":\"PM-0000000000000006\",\"currentCheck\":\"untested\"},{\"id\":\"PM-0000000000000007\",\"status\":\"revoked\",\"current\":null},{\"id\":\"PM-aaaaaaaaaaaaaaaa\",\"status\":\"missing\"}],\"omitted\":[{\"standard\":0,\"why\":\"quotes a withheld rule\"},{\"standard\":1,\"why\":\"quotes a withheld rule\"}],\"approvedStandards\":[],\"unverifiedGuidance\":[\"Use two spaces.\"],\"omittedStandards\":2,\"ignoredWithoutReceipt\":0}",
+    "stderr": ""
+  }
+}

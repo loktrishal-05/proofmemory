@@ -1,0 +1,124 @@
+{
+  "default-strict-and-staged/cli-review-bad-base": {
+    "exit": 1,
+    "files": {},
+    "stdout": "",
+    "stderr": "Command failed: git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.autocrlf=false rev-parse --verify --end-of-options absent^{commit}\nfatal: Needed a single revision\n\n"
+  },
+  "default-strict-and-staged/cli-review-bad-head": {
+    "exit": 1,
+    "files": {},
+    "stdout": "",
+    "stderr": "Command failed: git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.autocrlf=false rev-parse --verify --end-of-options absent^{commit}\nfatal: Needed a single revision\n\n"
+  },
+  "default-strict-and-staged/cli-review-base-error-inconclusive": {
+    "exit": 5,
+    "files": {},
+    "stdout": "{\n  \"base\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"head\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"elapsedMs\": <MS>,\n  \"checked\": 0,\n  \"findings\": [],\n  \"coverageReduced\": [],\n  \"notTrueAtBase\": [],\n  \"couldNotCheck\": [\n    {\n      \"id\": \"PM-0123456789abcdef\",\n      \"ruleKey\": \"shop.config\",\n      \"why\": \"\\\"Cannot find module '<WORKTREE>/test/missing.js' imported from <WORKTREE>\"\n    }\n  ],\n  \"inconclusive\": true\n}\n",
+    "stderr": "Review inconclusive. No rule reached the second check. See couldNotCheck for base test errors or skips.\n"
+  },
+  "default-strict-and-staged/cli-review-default-finding": {
+    "exit": 3,
+    "files": {},
+    "stdout": "{\n  \"base\": \"80c196d9d93845dd5056f00e714b779bdbba9535\",\n  \"head\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"elapsedMs\": <MS>,\n  \"checked\": 1,\n  \"findings\": [\n    {\n      \"id\": \"PM-adcc362b4ebf5e7a\",\n      \"ruleKey\": \"api.error-envelope\",\n      \"claim\": \"API handlers return errors as { error: { code, message } }, never as a plain string.\",\n      \"reason\": \"Clients switch on error.code.\",\n      \"paths\": [\n        \"src/api\"\n      ],\n      \"provenBy\": \"claude_code\",\n      \"sharedInMeko\": false,\n      \"problem\": \"orders.js must return { error: { code, message } } + actual - expected + 'undefined' - 'string'\"\n    }\n  ],\n  \"coverageReduced\": [],\n  \"notTrueAtBase\": [],\n  \"couldNotCheck\": [],\n  \"inconclusive\": false\n}\n",
+    "stderr": ""
+  },
+  "default-strict-and-staged/cli-review-default-seed2": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"base\": \"80c196d9d93845dd5056f00e714b779bdbba9535\",\n  \"head\": \"HEAD\",\n  \"elapsedMs\": <MS>,\n  \"checked\": 1,\n  \"findings\": [],\n  \"coverageReduced\": [],\n  \"notTrueAtBase\": [],\n  \"couldNotCheck\": [],\n  \"inconclusive\": false\n}\n",
+    "stderr": ""
+  },
+  "default-strict-and-staged/cli-review-default-stale": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"base\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"head\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"elapsedMs\": <MS>,\n  \"checked\": 0,\n  \"findings\": [],\n  \"coverageReduced\": [],\n  \"notTrueAtBase\": [\n    {\n      \"id\": \"PM-adcc362b4ebf5e7a\",\n      \"ruleKey\": \"api.error-envelope\",\n      \"claim\": \"API handlers return errors as { error: { code, message } }, never as a plain string.\",\n      \"reason\": \"Clients switch on error.code.\",\n      \"paths\": [\n        \"src/api\"\n      ],\n      \"provenBy\": \"claude_code\",\n      \"why\": \"orders.js must return { error: { code, message } } + actual - expected + 'undefined' - 'string'\"\n    }\n  ],\n  \"couldNotCheck\": [],\n  \"inconclusive\": false\n}\n",
+    "stderr": ""
+  },
+  "default-strict-and-staged/cli-review-empty-default": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"base\": \"HEAD\",\n  \"head\": \"HEAD\",\n  \"elapsedMs\": <MS>,\n  \"checked\": 0,\n  \"findings\": [],\n  \"coverageReduced\": [],\n  \"notTrueAtBase\": [],\n  \"couldNotCheck\": [],\n  \"inconclusive\": false\n}\n",
+    "stderr": ""
+  },
+  "default-strict-and-staged/cli-review-empty-staged": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"base\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"head\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"elapsedMs\": <MS>,\n  \"checked\": 0,\n  \"findings\": [],\n  \"coverageReduced\": [],\n  \"notTrueAtBase\": [],\n  \"couldNotCheck\": [],\n  \"inconclusive\": false\n}\n",
+    "stderr": ""
+  },
+  "default-strict-and-staged/cli-review-empty-strict": {
+    "exit": 5,
+    "files": {},
+    "stdout": "{\n  \"base\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"head\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"elapsedMs\": <MS>,\n  \"checked\": 0,\n  \"totals\": {\n    \"active\": 0,\n    \"eligible\": 0,\n    \"base\": {\n      \"expected\": 0,\n      \"attempted\": 0,\n      \"failedAssertions\": 0,\n      \"errors\": 0,\n      \"skipped\": 0\n    },\n    \"head\": {\n      \"expected\": 0,\n      \"attempted\": 0,\n      \"failedAssertions\": 0,\n      \"errors\": 0,\n      \"skipped\": 0\n    }\n  },\n  \"incomplete\": [\n    \"No eligible base proofs\"\n  ],\n  \"findings\": [],\n  \"coverageReduced\": [],\n  \"notTrueAtBase\": [],\n  \"couldNotCheck\": [],\n  \"inconclusive\": true\n}\n",
+    "stderr": ""
+  },
+  "default-strict-and-staged/cli-review-mixed-ok": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"base\": \"HEAD\",\n  \"head\": \"HEAD\",\n  \"elapsedMs\": <MS>,\n  \"checked\": 1,\n  \"findings\": [],\n  \"coverageReduced\": [],\n  \"notTrueAtBase\": [],\n  \"couldNotCheck\": [\n    {\n      \"id\": \"PM-0123456789abcdef\",\n      \"ruleKey\": \"shop.config\",\n      \"why\": \"\\\"Cannot find module '<WORKTREE>/test/missing.js' imported from <WORKTREE>\"\n    }\n  ],\n  \"inconclusive\": false\n}\n",
+    "stderr": ""
+  },
+  "default-strict-and-staged/cli-review-strict-clean": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"base\": \"80c196d9d93845dd5056f00e714b779bdbba9535\",\n  \"head\": \"80c196d9d93845dd5056f00e714b779bdbba9535\",\n  \"elapsedMs\": <MS>,\n  \"checked\": 1,\n  \"totals\": {\n    \"active\": 1,\n    \"eligible\": 1,\n    \"base\": {\n      \"expected\": 3,\n      \"attempted\": 3,\n      \"failedAssertions\": 0,\n      \"errors\": 0,\n      \"skipped\": 0\n    },\n    \"head\": {\n      \"expected\": 3,\n      \"attempted\": 3,\n      \"failedAssertions\": 0,\n      \"errors\": 0,\n      \"skipped\": 0\n    }\n  },\n  \"incomplete\": [],\n  \"findings\": [],\n  \"coverageReduced\": [],\n  \"notTrueAtBase\": [],\n  \"couldNotCheck\": [],\n  \"inconclusive\": false\n}\n",
+    "stderr": ""
+  },
+  "default-strict-and-staged/cli-review-strict-invalid-clean": {
+    "exit": 5,
+    "files": {},
+    "stdout": "{\n  \"base\": \"80c196d9d93845dd5056f00e714b779bdbba9535\",\n  \"head\": \"80c196d9d93845dd5056f00e714b779bdbba9535\",\n  \"elapsedMs\": <MS>,\n  \"checked\": 1,\n  \"totals\": {\n    \"active\": 2,\n    \"eligible\": 1,\n    \"base\": {\n      \"expected\": 6,\n      \"attempted\": 3,\n      \"failedAssertions\": 0,\n      \"errors\": 1,\n      \"skipped\": 0\n    },\n    \"head\": {\n      \"expected\": 3,\n      \"attempted\": 3,\n      \"failedAssertions\": 0,\n      \"errors\": 0,\n      \"skipped\": 0\n    }\n  },\n  \"incomplete\": [\n    \"Ledger audit incomplete\"\n  ],\n  \"findings\": [],\n  \"coverageReduced\": [],\n  \"notTrueAtBase\": [],\n  \"couldNotCheck\": [\n    {\n      \"id\": \"invalid\",\n      \"side\": \"base\",\n      \"why\": \"Missing or invalid proof evidence\"\n    }\n  ],\n  \"inconclusive\": true\n}\n",
+    "stderr": ""
+  },
+  "default-strict-and-staged/cli-review-strict-invalid-finding": {
+    "exit": 3,
+    "files": {},
+    "stdout": "{\n  \"base\": \"80c196d9d93845dd5056f00e714b779bdbba9535\",\n  \"head\": \"2f93c4d01c3ed176d1c33a2f1d9f313d1b87ef98\",\n  \"elapsedMs\": <MS>,\n  \"checked\": 1,\n  \"totals\": {\n    \"active\": 2,\n    \"eligible\": 1,\n    \"base\": {\n      \"expected\": 6,\n      \"attempted\": 3,\n      \"failedAssertions\": 0,\n      \"errors\": 1,\n      \"skipped\": 0\n    },\n    \"head\": {\n      \"expected\": 3,\n      \"attempted\": 3,\n      \"failedAssertions\": 1,\n      \"errors\": 0,\n      \"skipped\": 0\n    }\n  },\n  \"incomplete\": [\n    \"Ledger audit incomplete\"\n  ],\n  \"findings\": [\n    {\n      \"id\": \"PM-adcc362b4ebf5e7a\",\n      \"seed\": 2,\n      \"problem\": \"Assertion failed\"\n    }\n  ],\n  \"coverageReduced\": [],\n  \"notTrueAtBase\": [],\n  \"couldNotCheck\": [\n    {\n      \"id\": \"invalid\",\n      \"side\": \"base\",\n      \"why\": \"Missing or invalid proof evidence\"\n    }\n  ],\n  \"inconclusive\": true\n}\n",
+    "stderr": ""
+  },
+  "default-strict-and-staged/cli-review-strict-partial-seeds": {
+    "exit": 5,
+    "files": {},
+    "stdout": "{\n  \"base\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"head\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"elapsedMs\": <MS>,\n  \"checked\": 0,\n  \"totals\": {\n    \"active\": 1,\n    \"eligible\": 0,\n    \"base\": {\n      \"expected\": 20,\n      \"attempted\": 0,\n      \"failedAssertions\": 0,\n      \"errors\": 1,\n      \"skipped\": 0\n    },\n    \"head\": {\n      \"expected\": 0,\n      \"attempted\": 0,\n      \"failedAssertions\": 0,\n      \"errors\": 0,\n      \"skipped\": 0\n    }\n  },\n  \"incomplete\": [\n    \"No eligible base proofs\",\n    \"Ledger audit incomplete\"\n  ],\n  \"findings\": [],\n  \"coverageReduced\": [],\n  \"notTrueAtBase\": [],\n  \"couldNotCheck\": [\n    {\n      \"id\": \"PM-0123456789abcdef\",\n      \"side\": \"base\",\n      \"why\": \"Missing or invalid proof evidence\"\n    }\n  ],\n  \"inconclusive\": true\n}\n",
+    "stderr": ""
+  },
+  "default-strict-and-staged/cli-review-strict-reversed": {
+    "exit": 5,
+    "files": {},
+    "stdout": "{\n  \"base\": \"2f93c4d01c3ed176d1c33a2f1d9f313d1b87ef98\",\n  \"head\": \"80c196d9d93845dd5056f00e714b779bdbba9535\",\n  \"elapsedMs\": <MS>,\n  \"checked\": 0,\n  \"totals\": {\n    \"active\": 1,\n    \"eligible\": 0,\n    \"base\": {\n      \"expected\": 3,\n      \"attempted\": 3,\n      \"failedAssertions\": 1,\n      \"errors\": 0,\n      \"skipped\": 0\n    },\n    \"head\": {\n      \"expected\": 0,\n      \"attempted\": 0,\n      \"failedAssertions\": 0,\n      \"errors\": 0,\n      \"skipped\": 0\n    }\n  },\n  \"incomplete\": [\n    \"No eligible base proofs\"\n  ],\n  \"findings\": [],\n  \"coverageReduced\": [],\n  \"notTrueAtBase\": [\n    {\n      \"id\": \"PM-adcc362b4ebf5e7a\",\n      \"seed\": 2,\n      \"why\": \"Assertion failed\"\n    }\n  ],\n  \"couldNotCheck\": [],\n  \"inconclusive\": true\n}\n",
+    "stderr": ""
+  },
+  "default-strict-and-staged/cli-review-strict-seed2": {
+    "exit": 3,
+    "files": {},
+    "stdout": "{\n  \"base\": \"80c196d9d93845dd5056f00e714b779bdbba9535\",\n  \"head\": \"2f93c4d01c3ed176d1c33a2f1d9f313d1b87ef98\",\n  \"elapsedMs\": <MS>,\n  \"checked\": 1,\n  \"totals\": {\n    \"active\": 1,\n    \"eligible\": 1,\n    \"base\": {\n      \"expected\": 3,\n      \"attempted\": 3,\n      \"failedAssertions\": 0,\n      \"errors\": 0,\n      \"skipped\": 0\n    },\n    \"head\": {\n      \"expected\": 3,\n      \"attempted\": 3,\n      \"failedAssertions\": 1,\n      \"errors\": 0,\n      \"skipped\": 0\n    }\n  },\n  \"incomplete\": [],\n  \"findings\": [\n    {\n      \"id\": \"PM-adcc362b4ebf5e7a\",\n      \"seed\": 2,\n      \"problem\": \"Assertion failed\"\n    }\n  ],\n  \"coverageReduced\": [],\n  \"notTrueAtBase\": [],\n  \"couldNotCheck\": [],\n  \"inconclusive\": false\n}\n",
+    "stderr": ""
+  },
+  "staged-and-hook-install/cli-hook-install-exists": {
+    "exit": 2,
+    "files": {},
+    "stdout": ""
+  },
+  "staged-and-hook-install/cli-hook-install-space": {
+    "exit": 0,
+    "files": {
+      "team hooks/": ""
+    },
+    "stdout": "Installed <REPO>/team hooks/pre-commit\n",
+    "stderr": ""
+  },
+  "staged-and-hook-install/cli-review-staged-allow": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"base\": \"80c196d9d93845dd5056f00e714b779bdbba9535\",\n  \"head\": \"ee314a51c27eac1b08756af2d52a4492e921abf7\",\n  \"elapsedMs\": <MS>,\n  \"checked\": 1,\n  \"findings\": [],\n  \"coverageReduced\": [],\n  \"notTrueAtBase\": [],\n  \"couldNotCheck\": [],\n  \"inconclusive\": false\n}\n",
+    "stderr": ""
+  },
+  "staged-and-hook-install/cli-review-staged-block": {
+    "exit": 3,
+    "files": {},
+    "stdout": "{\n  \"base\": \"80c196d9d93845dd5056f00e714b779bdbba9535\",\n  \"head\": \"d0569078a10ed518baf3cc75267b4930e6f275dd\",\n  \"elapsedMs\": <MS>,\n  \"checked\": 1,\n  \"findings\": [\n    {\n      \"id\": \"PM-adcc362b4ebf5e7a\",\n      \"ruleKey\": \"api.error-envelope\",\n      \"claim\": \"API handlers return errors as { error: { code, message } }, never as a plain string.\",\n      \"reason\": \"Clients switch on error.code.\",\n      \"paths\": [\n        \"src/api\"\n      ],\n      \"provenBy\": \"claude_code\",\n      \"sharedInMeko\": false,\n      \"problem\": \"refunds.js must return { error: { code, message } } + actual - expected + 'undefined' - 'string'\"\n    }\n  ],\n  \"coverageReduced\": [],\n  \"notTrueAtBase\": [],\n  \"couldNotCheck\": [],\n  \"inconclusive\": false\n}\n",
+    "stderr": ""
+  },
+  "staged-and-hook-install/hook-blocked": "{\n  \"base\": \"80c196d9d93845dd5056f00e714b779bdbba9535\",\n  \"head\": \"d0569078a10ed518baf3cc75267b4930e6f275dd\",\n  \"elapsedMs\": <MS>,\n  \"checked\": 1,\n  \"findings\": [\n    {\n      \"id\": \"PM-adcc362b4ebf5e7a\",\n      \"ruleKey\": \"api.error-envelope\",\n      \"claim\": \"API handlers return errors as { error: { code, message } }, never as a plain string.\",\n      \"reason\": \"Clients switch on error.code.\",\n      \"paths\": [\n        \"src/api\"\n      ],\n      \"provenBy\": \"claude_code\",\n      \"sharedInMeko\": false,\n      \"problem\": \"refunds.js must return { error: { code, message } } + actual - expected + 'undefined' - 'string'\"\n    }\n  ],\n  \"coverageReduced\": [],\n  \"notTrueAtBase\": [],\n  \"couldNotCheck\": [],\n  \"inconclusive\": false\n}\n"
+}

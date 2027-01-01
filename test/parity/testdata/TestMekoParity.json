@@ -1,0 +1,264 @@
+{
+  "checkMekoError/arg-isError/slice-check-meko-error": {
+    "kind": "MekoUnavailable",
+    "message": "knowledgebase_search failed: raw text"
+  },
+  "checkMekoError/err-obj/slice-check-meko-error": {
+    "kind": "MekoUnavailable",
+    "message": "knowledgebase_search failed: denied"
+  },
+  "checkMekoError/err-string/slice-check-meko-error": {
+    "kind": "MekoUnavailable",
+    "message": "knowledgebase_search failed: denied"
+  },
+  "checkMekoError/fallback/slice-check-meko-error": {
+    "kind": "MekoUnavailable",
+    "message": "knowledgebase_search failed: true"
+  },
+  "checkMekoError/isError/slice-check-meko-error": {
+    "kind": "MekoUnavailable",
+    "message": "knowledgebase_search failed: denied"
+  },
+  "checkMekoError/ok/slice-check-meko-error": {
+    "result": null
+  },
+  "checkMekoError/ok-false/slice-check-meko-error": {
+    "kind": "MekoUnavailable",
+    "message": "knowledgebase_search failed: denied"
+  },
+  "checkMekoError/status-error/slice-check-meko-error": {
+    "kind": "MekoUnavailable",
+    "message": "knowledgebase_search failed: denied"
+  },
+  "checkMekoError/status-failed/slice-check-meko-error": {
+    "kind": "MekoUnavailable",
+    "message": "knowledgebase_search failed: denied"
+  },
+  "checkMekoError/success-false/slice-check-meko-error": {
+    "kind": "MekoUnavailable",
+    "message": "knowledgebase_search failed: denied"
+  },
+  "checkMekoError/truncate-emoji/slice-check-meko-error": {
+    "kind": "MekoUnavailable",
+    "message": "knowledgebase_search failed: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"
+  },
+  "checkMekoError/zero-detail/slice-check-meko-error": {
+    "kind": "MekoUnavailable",
+    "message": "knowledgebase_search failed: Meko reported an error"
+  },
+  "checkTools_and_auth/slice-meko-check-tools": {
+    "result": {
+      "problems": [],
+      "state": {
+        "calls": [],
+        "requests": [],
+        "private": [],
+        "promoted": [],
+        "files": []
+      }
+    }
+  },
+  "checkTools_and_auth/slice-meko-check-tools/02": {
+    "kind": "MekoUnavailable",
+    "message": "Meko refused the key (HTTP 401)"
+  },
+  "checkTools_and_auth/slice-meko-check-tools/03": {
+    "result": {
+      "problems": [
+        "memory_promote is missing memory_ids, agent_id, datapack_id"
+      ],
+      "state": {
+        "calls": [],
+        "requests": [],
+        "private": [],
+        "promoted": [],
+        "files": []
+      }
+    }
+  },
+  "findMemory_pagination_and_rewording/slice-meko-find-memory": {
+    "result": {
+      "found": {
+        "id": "good",
+        "data": "Reworded [PM-0123456789abcdef]",
+        "metadata": "{\"receiptHash\":\"deadbeef\"}"
+      },
+      "state": {
+        "calls": [
+          "conversation_create",
+          "memory_get_all",
+          "memory_get_all",
+          "memory_get_all"
+        ],
+        "requests": [
+          {
+            "name": "conversation_create",
+            "args": {
+              "session_id": "proofmemory-gate",
+              "title": "ProofMemory gate",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": false,
+              "page": 1,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": false,
+              "page": 2,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "memory_get_all",
+            "args": {
+              "conversation_id": "c1",
+              "promoted": false,
+              "page": 3,
+              "page_size": 100,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          }
+        ],
+        "private": [
+          {
+            "id": "trace",
+            "data": "Share PM-0123456789abcdef",
+            "metadata": {
+              "receiptId": "PM-0123456789abcdef"
+            }
+          },
+          {
+            "id": "bad",
+            "data": "Reworded without id",
+            "metadata": "{\"receiptHash\":\"deadbeef\"}"
+          },
+          {
+            "id": "good",
+            "data": "Reworded [PM-0123456789abcdef]",
+            "metadata": "{\"receiptHash\":\"deadbeef\"}"
+          }
+        ],
+        "promoted": [],
+        "files": []
+      }
+    }
+  },
+  "fromEnvironment_missing/slice-meko-from-env": {
+    "kind": "MekoUnavailable",
+    "message": "Set MEKO_API_KEY and MEKO_DATAPACK_ID in the environment or .env"
+  },
+  "http_errors_and_unreadable_replies/bad-json/slice-meko-url-search": {
+    "kind": "MekoUnavailable",
+    "message": "Meko sent a reply that could not be read"
+  },
+  "http_errors_and_unreadable_replies/http-500/slice-meko-url-search": {
+    "kind": "MekoUnavailable",
+    "message": "Meko answered HTTP 500"
+  },
+  "http_errors_and_unreadable_replies/missing-id/slice-meko-url-search": {
+    "kind": "MekoUnavailable",
+    "message": "Meko sent a reply that could not be read"
+  },
+  "http_errors_and_unreadable_replies/rpc-error/slice-meko-url-search": {
+    "kind": "MekoUnavailable",
+    "message": "Meko error: boom"
+  },
+  "uploadDocument_and_search/slice-meko-upload-and-search": {
+    "result": {
+      "first": "indexed",
+      "second": "already uploaded",
+      "search": {
+        "results": [
+          {
+            "document_id": "d1",
+            "chunk_text": "# Style\n\nUse two spaces.\n",
+            "metadata_filters": {}
+          }
+        ]
+      },
+      "state": {
+        "calls": [
+          "conversation_create",
+          "knowledgebase_upload_document",
+          "knowledgebase_document_status",
+          "knowledgebase_upload_document",
+          "knowledgebase_search"
+        ],
+        "requests": [
+          {
+            "name": "conversation_create",
+            "args": {
+              "session_id": "proofmemory-gate",
+              "title": "ProofMemory gate",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "knowledgebase_upload_document",
+            "args": {
+              "filename": "style.md",
+              "size": 25,
+              "content_hash": "85907812b31327fa0031a906a2610c4b6628bd7d427db9254f7dc24f0da0d13b",
+              "content_head_base64": "IyBTdHlsZQoKVXNlIHR3byBzcGFjZXMuCg==",
+              "conversation_id": "c1",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "knowledgebase_document_status",
+            "args": {
+              "document_key": "k1",
+              "conversation_id": "c1",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "knowledgebase_upload_document",
+            "args": {
+              "filename": "style.md",
+              "size": 25,
+              "content_hash": "85907812b31327fa0031a906a2610c4b6628bd7d427db9254f7dc24f0da0d13b",
+              "content_head_base64": "IyBTdHlsZQoKVXNlIHR3byBzcGFjZXMuCg==",
+              "conversation_id": "c1",
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          },
+          {
+            "name": "knowledgebase_search",
+            "args": {
+              "query": "style",
+              "conversation_id": "c1",
+              "limit": 20,
+              "datapack_id": "d1",
+              "agent_id": "proofmemory:gate"
+            }
+          }
+        ],
+        "private": [],
+        "promoted": [],
+        "files": [
+          "# Style\n\nUse two spaces.\n"
+        ]
+      }
+    }
+  }
+}

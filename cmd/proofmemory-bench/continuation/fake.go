@@ -60,7 +60,7 @@ func FakeAgent(repo string, task Scenario, agent agents.Agent, prompt string, fi
 			{"add", "next", remaining, "--agent", string(agent)},
 		}
 		for _, args := range cmds {
-			argv := append([]string{"node", "src/cli.ts", "brief"}, args...)
+			argv := append([]string{cliPath(filepath.Dir(repo)), "brief"}, args...)
 			res := agents.Start(argv, repo, "", nil, agents.DefaultLimit)
 			if res.Code == nil || *res.Code != 0 {
 				return agents.ProcessResult{}, errors.New(res.Stderr)

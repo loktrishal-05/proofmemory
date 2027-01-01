@@ -85,7 +85,7 @@ footer{padding-block:2rem 4rem;color:var(--soft)}
 <div class="hero"><h1>ProofMemory</h1>
 <p>After compaction an agent can lose track of the goal. A second agent may have to reread the conversation to find the last correction. The <strong>shared task brief</strong> records the goal, constraints, progress and open work across worktrees of one clone.</p></div>
 <section class="brief"><h2>Where did the last agent stop?</h2>
-<p>Run <code>node demo/brief.ts</code> for a scripted handoff in a temporary shop.</p>
+<p>Run <code>proofmemory-demo brief</code> for a scripted handoff in a temporary shop.</p>
 <p><strong>Goal</strong> &nbsp; [unproven] Verify order lookup responses.<br><strong>Constraint</strong> &nbsp; [unproven] Leave the handlers unchanged.</p><div class="picker">
 <fieldset hidden><legend>Follow the missing-ID check</legend><div class="choices">
 <label><input type="radio" name="brief" value="0" checked>A leaves a next step</label>
@@ -110,7 +110,7 @@ proofmemory brief close $step --goal $goal</code></pre></div>
 <section><h2>Would the brief help a fresh agent?</h2><p><strong>The real continuation benchmark has not been run.</strong> The <a href="https://github.com/loktrishal-05/proofmemory/blob/main/benchmark/continuation/PROTOCOL.md">fixed protocol</a> compares fresh agents given the same partial code with the repository alone, the full visible conversation or the first agent’s exact brief.</p>
 <p>Three tasks, both directions and two starts make 12 blocks. Real runs need <a href="https://github.com/loktrishal-05/proofmemory/blob/main/benchmark/continuation/README.md">Linux isolation and authenticated Claude Code and Codex CLIs</a> with API keys.</p>
 <p>A fake rehearsal checks the runner. Bytes and tokens are separate measures. There are no results on token savings, task quality or drift prevention.</p>
-<pre><code>node benchmark/continuation/run.ts --dry-run</code></pre></section>
+<pre><code>proofmemory-bench continuation --dry-run</code></pre></section>
 <section><h2>Explore saved results offline</h2>
 <p>Claude Code and Codex share decisions through Meko. At recall, ProofMemory reruns the matching shared tests at the next agent’s commit.</p>
 <div class="picker">
@@ -254,7 +254,7 @@ Review reported <code>Expected values to be strictly deep-equal:</code></article
 </div></section>
 <section><h2>Run it locally</h2>
 <p>The demo uses Git and Node.js 22.18 or newer. Use the Go <code>proofmemory</code> binary for the CLI examples. These commands work offline in a fresh clone. <a href="https://github.com/loktrishal-05/proofmemory/blob/main/README.md#install">Requirements</a>.</p>
-<pre><code>npm run demo
+<pre><code>proofmemory-demo gate
 proofmemory audit</code></pre>
 <p>The demo deliberately triggers a hash mismatch in a temporary repository. The separate audit checks ledger hashes, transitions, recomputable IDs and recorded outcomes.</p>
 </section>
@@ -286,7 +286,7 @@ proofmemory audit</code></pre>
 <p>Report both findings and incomplete checks. Head assertion failures take priority (exit 3). Incomplete checks alone give 5. Only a complete, nonempty, clean comparison gives 0.</p></section>
 <section><h2>Find related files and check worker results</h2>
 <pre><code>proofmemory map showcase/src/api/invoices.js --ref HEAD
-node demo/handoff.ts</code></pre>
+proofmemory-demo handoff</code></pre>
 <p><code>map</code> lists static relative imports, importers and direct test importers at a commit. It misses dynamic imports and aliases. Current ledger statuses appear without replay.</p>
 <p><code>handoff create</code> records the base and a digest for each task. <code>handoff check</code> checks citations, outstanding work, changed paths and candidate commits, then reviews each candidate separately.</p>
 <p>People still assess the written criteria and combined changes. <a href="https://github.com/loktrishal-05/proofmemory/blob/main/docs/architecture.md#worker-handoffs">Try the invoice handoff</a>.</p>
@@ -300,7 +300,7 @@ node demo/handoff.ts</code></pre>
 <tr><th scope="row">After repair</th><td>pass</td><td>pass</td></tr>
 <tr><th scope="row"><code>remove-code.patch</code></th><td>caught</td><td>caught</td></tr><tr><th scope="row"><code>remove-message.patch</code></th><td>survived</td><td>caught</td></tr>
 </tbody></table>
-<p>Run <code>node demo/proof-upgrade.ts</code> in a disposable clone. It rewrites <code>results/transfer/proof-upgrade.json</code> there. Only the temporary shop receives a new receipt.</p></section>
+<p>Run <code>proofmemory-demo upgrade</code> in a disposable clone. It rewrites <code>results/transfer/proof-upgrade.json</code> there. Only the temporary shop receives a new receipt.</p></section>
 <section><h2>Session 3. Claude uses Codex’s ID trimming rule</h2>
 <p>In a fresh session, Claude was asked for a new endpoint and told to follow AGENTS.md. The prompt left out the rules. Claude searched Meko and had the rules tested again. Today, the documents in that caller-supplied answer would be unverified guidance.</p>
 <div class="quote">I&#39;ve written the endpoint and its test, following the two recalled rules; all that&#39;s left is the summary.
@@ -345,8 +345,8 @@ Only the two requested files were added. No commit made.</div>
 <p>All three matched gains over gate only came from Claude Code on <code>retries</code>. Codex had no complete sets for either stale task (<code>times</code> or <code>retries</code>).</p></div>
 <p>All tasks were small and synthetic. We planted the bad claims, so we cannot say how often they occur in real projects. Agents did not search Meko themselves in this benchmark. Usage figures exclude search and proof replay costs. See the results for <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/summary.md">rounds 1 and 2</a> and <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/round3-summary.md">round 3</a>.</p></section>
 <section><h2>Limits</h2><ul><li>Documents supplied in mekoAnswer appear only as unverified guidance. Fabricated test output with matching exit codes can earn a verified receipt.</li><li>Sessions 3 and 4 used agent sign-in. The live API-key route remains unverified. Tests used a stand-in server.</li><li>The gate runs code with restricted file access, but the network is open. Use it with repositories and agents you trust.</li><li>Proofs use node:test in clean worktrees without dependency installation.</li><li>Claude Code promoted the first two shared receipts before the owner read them. The owner reviewed and accepted both on 28 December 2026.</li></ul>
-<a href="https://github.com/loktrishal-05/proofmemory/blob/main/test/adversarial.test.ts">Attack tests</a> · <a href="https://github.com/loktrishal-05/proofmemory/blob/main/docs/threat-model.md">Threat model</a></section>
-</main><footer>Built from saved files by <code>node docs/build.ts</code>. <a href="slides.html">Slides</a>. <a href="https://github.com/loktrishal-05/proofmemory">Source code</a>.</footer>
+<a href="https://github.com/loktrishal-05/proofmemory/blob/main/test/parity">Attack tests</a> · <a href="https://github.com/loktrishal-05/proofmemory/blob/main/docs/threat-model.md">Threat model</a></section>
+</main><footer>Built from saved files by <code>proofmemory-docs</code>. <a href="slides.html">Slides</a>. <a href="https://github.com/loktrishal-05/proofmemory">Source code</a>.</footer>
 <script>
 for (const test of document.querySelectorAll('.receipt details')) test.open = false;
 for (const controls of document.querySelectorAll('.picker > fieldset')) {

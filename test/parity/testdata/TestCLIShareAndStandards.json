@@ -1,0 +1,145 @@
+{
+  "cli-share-already-shared": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"id\": \"PM-6d5578a5b75c449c\",\n  \"status\": \"shared\",\n  \"confirmedBy\": \"meko\",\n  \"note\": \"Already shared\"\n}\n",
+    "stderr": ""
+  },
+  "cli-share-audit-failed": {
+    "exit": 3,
+    "files": {},
+    "stdout": "",
+    "stderr": "Ledger audit failed: Event refers to an unknown receipt\n"
+  },
+  "cli-share-blank-memory-id": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--memory-id must not be empty\n"
+  },
+  "cli-share-confirm-direct-no-key": {
+    "exit": 4,
+    "files": {},
+    "stdout": "",
+    "stderr": "Set MEKO_API_KEY and MEKO_DATAPACK_ID in the environment or .env\n"
+  },
+  "cli-share-confirm-direct-piped": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Confirmation requires a trusted interactive terminal\n"
+  },
+  "cli-share-confirm-manual-no-dp": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Set MEKO_DATAPACK_ID before confirming\n"
+  },
+  "cli-share-confirm-manual-piped": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Confirmation requires a trusted interactive terminal\n"
+  },
+  "cli-share-inconclusive": {
+    "exit": 3,
+    "files": {},
+    "stdout": "",
+    "stderr": "PM-2222222222222222 is inconclusive, so it cannot be shared\n"
+  },
+  "cli-share-missing": {
+    "exit": 3,
+    "files": {},
+    "stdout": "",
+    "stderr": "No such receipt in this project\n"
+  },
+  "cli-share-preview-manual": {
+    "exit": 2,
+    "files": {},
+    "stdout": "{\n  \"receipt\": {\n    \"agent\": \"claude_code\",\n    \"at\": \"<TIMESTAMP>\",\n    \"baseSha\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n    \"claim\": \"Return <error> & \\\"code\\\" with é.\",\n    \"detail\": \"\",\n    \"evidence\": {\n      \"alreadyFailing\": [],\n      \"failure\": \"orders.js must return { error: { code, message } }\",\n      \"suiteFiles\": 1,\n      \"withChange\": [\n        {\n          \"outcome\": \"pass\",\n          \"seed\": 1\n        },\n        {\n          \"outcome\": \"pass\",\n          \"seed\": 2\n        },\n        {\n          \"outcome\": \"pass\",\n          \"seed\": 3\n        }\n      ],\n      \"withoutChange\": [\n        {\n          \"outcome\": \"fail\",\n          \"seed\": 1\n        },\n        {\n          \"outcome\": \"fail\",\n          \"seed\": 2\n        },\n        {\n          \"outcome\": \"fail\",\n          \"seed\": 3\n        }\n      ]\n    },\n    \"hash\": \"21b9474d9ad384f9c830ec0315ec8ab677d50a85f22e85f8c1188631fd7bcdbb\",\n    \"id\": \"PM-b7a5d26a8bf25480\",\n    \"node\": \"<NODE>\",\n    \"patchHash\": \"cb9c835282f712dd262fac3c5efaa1c7a3c19de6e21a0e6e0bd6b85b2b26f974\",\n    \"paths\": [\n      \"src/api\"\n    ],\n    \"platform\": \"linux\",\n    \"policy\": 1,\n    \"prevHash\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n    \"reason\": \"Clients switch on error.code.\",\n    \"ruleKey\": \"api.error-envelope\",\n    \"seq\": 1,\n    \"tests\": [\n      {\n        \"content\": \"import { test } from 'node:test';\\nimport assert from 'node:assert/strict';\\nimport { readdirSync } from 'node:fs';\\n\\nfor (const file of readdirSync(new URL('../src/api/', import.meta.url))) {\\n  test(file + ' returns coded errors', async () => {\\n    const { handler } = await import('../src/api/' + file);\\n    assert.equal(typeof handler().body.error.code, 'string', file + ' must return { error: { code, message } }');\\n  });\\n}\\n\",\n        \"path\": \"test/error-envelope.test.js\"\n      }\n    ],\n    \"type\": \"receipt\",\n    \"verdict\": \"verified\"\n  },\n  \"status\": \"verified\",\n  \"predecessor\": null,\n  \"datapackId\": \"d1\",\n  \"mode\": \"unconfirmed report\",\n  \"memoryId\": \"manual\",\n  \"text\": \"[PM-b7a5d26a8bf25480] Return <error> & \\\"code\\\" with é. Reason: Clients switch on error.code. Applies to: src/api. Rule: api.error-envelope. Proven by a test, submitted by claude_code.\",\n  \"metadata\": {\n    \"receiptId\": \"PM-b7a5d26a8bf25480\",\n    \"ruleKey\": \"api.error-envelope\",\n    \"receiptHash\": \"21b9474d9ad384f9c830ec0315ec8ab677d50a85f22e85f8c1188631fd7bcdbb\",\n    \"artifactHash\": \"9303905e3972a9bd135c81a27dc03884972a221c62d64bda27bd9ec841f938ff\"\n  },\n  \"artifact\": {\n    \"filename\": \"PM-b7a5d26a8bf25480.json\",\n    \"hash\": \"9303905e3972a9bd135c81a27dc03884972a221c62d64bda27bd9ec841f938ff\"\n  },\n  \"trace\": {\n    \"seed\": \"PM-b7a5d26a8bf25480\",\n    \"input\": \"Share PM-b7a5d26a8bf25480\",\n    \"output\": \"[PM-b7a5d26a8bf25480] Return <error> & \\\"code\\\" with é. Reason: Clients switch on error.code. Applies to: src/api. Rule: api.error-envelope. Proven by a test, submitted by claude_code.\",\n    \"reasoning\": \"Without the change its test failed: orders.js must return { error: { code, message } }. With the change it passed.\"\n  },\n  \"digest\": \"005c134d18c172c89b4ae0a65c54db7b908d2764003affc87dc9ce9ce1097cf5\"\n}\n",
+    "stderr": ""
+  },
+  "cli-share-preview-no-env": {
+    "exit": 2,
+    "files": {},
+    "stdout": "{\n  \"receipt\": {\n    \"agent\": \"claude_code\",\n    \"at\": \"<TIMESTAMP>\",\n    \"baseSha\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n    \"claim\": \"Return <error> & \\\"code\\\" with é.\",\n    \"detail\": \"\",\n    \"evidence\": {\n      \"alreadyFailing\": [],\n      \"failure\": \"orders.js must return { error: { code, message } }\",\n      \"suiteFiles\": 1,\n      \"withChange\": [\n        {\n          \"outcome\": \"pass\",\n          \"seed\": 1\n        },\n        {\n          \"outcome\": \"pass\",\n          \"seed\": 2\n        },\n        {\n          \"outcome\": \"pass\",\n          \"seed\": 3\n        }\n      ],\n      \"withoutChange\": [\n        {\n          \"outcome\": \"fail\",\n          \"seed\": 1\n        },\n        {\n          \"outcome\": \"fail\",\n          \"seed\": 2\n        },\n        {\n          \"outcome\": \"fail\",\n          \"seed\": 3\n        }\n      ]\n    },\n    \"hash\": \"21b9474d9ad384f9c830ec0315ec8ab677d50a85f22e85f8c1188631fd7bcdbb\",\n    \"id\": \"PM-b7a5d26a8bf25480\",\n    \"node\": \"<NODE>\",\n    \"patchHash\": \"cb9c835282f712dd262fac3c5efaa1c7a3c19de6e21a0e6e0bd6b85b2b26f974\",\n    \"paths\": [\n      \"src/api\"\n    ],\n    \"platform\": \"linux\",\n    \"policy\": 1,\n    \"prevHash\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n    \"reason\": \"Clients switch on error.code.\",\n    \"ruleKey\": \"api.error-envelope\",\n    \"seq\": 1,\n    \"tests\": [\n      {\n        \"content\": \"import { test } from 'node:test';\\nimport assert from 'node:assert/strict';\\nimport { readdirSync } from 'node:fs';\\n\\nfor (const file of readdirSync(new URL('../src/api/', import.meta.url))) {\\n  test(file + ' returns coded errors', async () => {\\n    const { handler } = await import('../src/api/' + file);\\n    assert.equal(typeof handler().body.error.code, 'string', file + ' must return { error: { code, message } }');\\n  });\\n}\\n\",\n        \"path\": \"test/error-envelope.test.js\"\n      }\n    ],\n    \"type\": \"receipt\",\n    \"verdict\": \"verified\"\n  },\n  \"status\": \"verified\",\n  \"predecessor\": null,\n  \"datapackId\": null,\n  \"mode\": \"promote\",\n  \"text\": \"[PM-b7a5d26a8bf25480] Return <error> & \\\"code\\\" with é. Reason: Clients switch on error.code. Applies to: src/api. Rule: api.error-envelope. Proven by a test, submitted by claude_code.\",\n  \"metadata\": {\n    \"receiptId\": \"PM-b7a5d26a8bf25480\",\n    \"ruleKey\": \"api.error-envelope\",\n    \"receiptHash\": \"21b9474d9ad384f9c830ec0315ec8ab677d50a85f22e85f8c1188631fd7bcdbb\",\n    \"artifactHash\": \"9303905e3972a9bd135c81a27dc03884972a221c62d64bda27bd9ec841f938ff\"\n  },\n  \"artifact\": {\n    \"filename\": \"PM-b7a5d26a8bf25480.json\",\n    \"hash\": \"9303905e3972a9bd135c81a27dc03884972a221c62d64bda27bd9ec841f938ff\"\n  },\n  \"trace\": {\n    \"seed\": \"PM-b7a5d26a8bf25480\",\n    \"input\": \"Share PM-b7a5d26a8bf25480\",\n    \"output\": \"[PM-b7a5d26a8bf25480] Return <error> & \\\"code\\\" with é. Reason: Clients switch on error.code. Applies to: src/api. Rule: api.error-envelope. Proven by a test, submitted by claude_code.\",\n    \"reasoning\": \"Without the change its test failed: orders.js must return { error: { code, message } }. With the change it passed.\"\n  },\n  \"digest\": \"31e561ed6ed3fd34391b3b90781f38e59e3c5af9313640fc2263bea5a59d3752\"\n}\n",
+    "stderr": ""
+  },
+  "cli-share-preview-replacement": {
+    "exit": 2,
+    "files": {},
+    "stdout": "{\n  \"receipt\": {\n    \"agent\": \"cli\",\n    \"at\": \"<TIMESTAMP>\",\n    \"baseSha\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n    \"claim\": \"Replacement claim\",\n    \"detail\": \"\",\n    \"evidence\": {\n      \"alreadyFailing\": [],\n      \"failure\": \"fail2\",\n      \"suiteFiles\": 1,\n      \"withChange\": [\n        {\n          \"outcome\": \"pass\",\n          \"seed\": 1\n        },\n        {\n          \"outcome\": \"pass\",\n          \"seed\": 2\n        },\n        {\n          \"outcome\": \"pass\",\n          \"seed\": 3\n        }\n      ],\n      \"withoutChange\": [\n        {\n          \"outcome\": \"fail\",\n          \"seed\": 1\n        },\n        {\n          \"outcome\": \"fail\",\n          \"seed\": 2\n        },\n        {\n          \"outcome\": \"fail\",\n          \"seed\": 3\n        }\n      ]\n    },\n    \"hash\": \"430a3950b2510acf4a798cbca4344c82df67fd6675e93fbbf74f7abf6d4004fd\",\n    \"id\": \"PM-257f1b1522de96ef\",\n    \"node\": \"<NODE>\",\n    \"patchHash\": \"43bb00d0ce7790a53b91256b370c887b24791a5539a6fbfb70c5870e8c91ae5d\",\n    \"paths\": [\n      \"src\"\n    ],\n    \"platform\": \"linux\",\n    \"policy\": 1,\n    \"prevHash\": \"d9c4c2dafa7fc881caa400f471b282b06e3c18b2a3ca699cb8e05f292b24962c\",\n    \"reason\": \"Why2\",\n    \"ruleKey\": \"r.sh\",\n    \"seq\": 8,\n    \"tests\": [\n      {\n        \"content\": \"import { test } from 'node:test';\\nimport assert from 'node:assert/strict';\\nimport { readdirSync } from 'node:fs';\\n\\nfor (const file of readdirSync(new URL('../src/api/', import.meta.url))) {\\n  test(file + ' returns coded errors', async () => {\\n    const { handler } = await import('../src/api/' + file);\\n    assert.equal(typeof handler().body.error.code, 'string', file + ' must return { error: { code, message } }');\\n  });\\n}\\n\",\n        \"path\": \"test/error-envelope.test.js\"\n      }\n    ],\n    \"type\": \"receipt\",\n    \"verdict\": \"verified\"\n  },\n  \"status\": \"verified\",\n  \"predecessor\": \"PM-6d5578a5b75c449c\",\n  \"datapackId\": \"d1\",\n  \"mode\": \"promote\",\n  \"text\": \"[PM-257f1b1522de96ef] Replacement claim Reason: Why2 Applies to: src. Rule: r.sh. Proven by a test, submitted by cli.\",\n  \"metadata\": {\n    \"receiptId\": \"PM-257f1b1522de96ef\",\n    \"ruleKey\": \"r.sh\",\n    \"receiptHash\": \"430a3950b2510acf4a798cbca4344c82df67fd6675e93fbbf74f7abf6d4004fd\",\n    \"artifactHash\": \"bcc1387704a5804f13e7ad632a85d2690e57dfacd3294ac27c1c6eed6da78126\"\n  },\n  \"artifact\": {\n    \"filename\": \"PM-257f1b1522de96ef.json\",\n    \"hash\": \"bcc1387704a5804f13e7ad632a85d2690e57dfacd3294ac27c1c6eed6da78126\"\n  },\n  \"trace\": {\n    \"seed\": \"PM-257f1b1522de96ef\",\n    \"input\": \"Share PM-257f1b1522de96ef\",\n    \"output\": \"[PM-257f1b1522de96ef] Replacement claim Reason: Why2 Applies to: src. Rule: r.sh. Proven by a test, submitted by cli.\",\n    \"reasoning\": \"Without the change its test failed: fail2. With the change it passed.\"\n  },\n  \"digest\": \"72a206039408a841406a406eb5b9c81aade80189b45a14a56fb22a8e975e8b6f\"\n}\n",
+    "stderr": ""
+  },
+  "cli-share-preview-with-env": {
+    "exit": 2,
+    "files": {},
+    "stdout": "{\n  \"receipt\": {\n    \"agent\": \"claude_code\",\n    \"at\": \"<TIMESTAMP>\",\n    \"baseSha\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n    \"claim\": \"Return <error> & \\\"code\\\" with é.\",\n    \"detail\": \"\",\n    \"evidence\": {\n      \"alreadyFailing\": [],\n      \"failure\": \"orders.js must return { error: { code, message } }\",\n      \"suiteFiles\": 1,\n      \"withChange\": [\n        {\n          \"outcome\": \"pass\",\n          \"seed\": 1\n        },\n        {\n          \"outcome\": \"pass\",\n          \"seed\": 2\n        },\n        {\n          \"outcome\": \"pass\",\n          \"seed\": 3\n        }\n      ],\n      \"withoutChange\": [\n        {\n          \"outcome\": \"fail\",\n          \"seed\": 1\n        },\n        {\n          \"outcome\": \"fail\",\n          \"seed\": 2\n        },\n        {\n          \"outcome\": \"fail\",\n          \"seed\": 3\n        }\n      ]\n    },\n    \"hash\": \"21b9474d9ad384f9c830ec0315ec8ab677d50a85f22e85f8c1188631fd7bcdbb\",\n    \"id\": \"PM-b7a5d26a8bf25480\",\n    \"node\": \"<NODE>\",\n    \"patchHash\": \"cb9c835282f712dd262fac3c5efaa1c7a3c19de6e21a0e6e0bd6b85b2b26f974\",\n    \"paths\": [\n      \"src/api\"\n    ],\n    \"platform\": \"linux\",\n    \"policy\": 1,\n    \"prevHash\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n    \"reason\": \"Clients switch on error.code.\",\n    \"ruleKey\": \"api.error-envelope\",\n    \"seq\": 1,\n    \"tests\": [\n      {\n        \"content\": \"import { test } from 'node:test';\\nimport assert from 'node:assert/strict';\\nimport { readdirSync } from 'node:fs';\\n\\nfor (const file of readdirSync(new URL('../src/api/', import.meta.url))) {\\n  test(file + ' returns coded errors', async () => {\\n    const { handler } = await import('../src/api/' + file);\\n    assert.equal(typeof handler().body.error.code, 'string', file + ' must return { error: { code, message } }');\\n  });\\n}\\n\",\n        \"path\": \"test/error-envelope.test.js\"\n      }\n    ],\n    \"type\": \"receipt\",\n    \"verdict\": \"verified\"\n  },\n  \"status\": \"verified\",\n  \"predecessor\": null,\n  \"datapackId\": \"d1\",\n  \"mode\": \"promote\",\n  \"text\": \"[PM-b7a5d26a8bf25480] Return <error> & \\\"code\\\" with é. Reason: Clients switch on error.code. Applies to: src/api. Rule: api.error-envelope. Proven by a test, submitted by claude_code.\",\n  \"metadata\": {\n    \"receiptId\": \"PM-b7a5d26a8bf25480\",\n    \"ruleKey\": \"api.error-envelope\",\n    \"receiptHash\": \"21b9474d9ad384f9c830ec0315ec8ab677d50a85f22e85f8c1188631fd7bcdbb\",\n    \"artifactHash\": \"9303905e3972a9bd135c81a27dc03884972a221c62d64bda27bd9ec841f938ff\"\n  },\n  \"artifact\": {\n    \"filename\": \"PM-b7a5d26a8bf25480.json\",\n    \"hash\": \"9303905e3972a9bd135c81a27dc03884972a221c62d64bda27bd9ec841f938ff\"\n  },\n  \"trace\": {\n    \"seed\": \"PM-b7a5d26a8bf25480\",\n    \"input\": \"Share PM-b7a5d26a8bf25480\",\n    \"output\": \"[PM-b7a5d26a8bf25480] Return <error> & \\\"code\\\" with é. Reason: Clients switch on error.code. Applies to: src/api. Rule: api.error-envelope. Proven by a test, submitted by claude_code.\",\n    \"reasoning\": \"Without the change its test failed: orders.js must return { error: { code, message } }. With the change it passed.\"\n  },\n  \"digest\": \"5010d8496dc621b4e2971876bf0bd1a6c0071c29d6231e113f66af24d66cb432\"\n}\n",
+    "stderr": ""
+  },
+  "cli-share-rejected": {
+    "exit": 3,
+    "files": {},
+    "stdout": "",
+    "stderr": "PM-1111111111111111 is rejected, so it cannot be shared\n"
+  },
+  "cli-share-revoked": {
+    "exit": 3,
+    "files": {},
+    "stdout": "",
+    "stderr": "PM-91024a5b3f8c9aaa is revoked, so it cannot be shared\n"
+  },
+  "cli-share-secret-datapack": {
+    "exit": 3,
+    "files": {},
+    "stdout": "",
+    "stderr": "Possible secret in publication. Check the receipt and destination.\n"
+  },
+  "cli-share-torn-tail": {
+    "exit": 3,
+    "files": {},
+    "stdout": "",
+    "stderr": "Ledger audit failed: incomplete tail\n"
+  },
+  "cli-standards-confirm-no-key": {
+    "exit": 4,
+    "files": {},
+    "stdout": "",
+    "stderr": "Set MEKO_API_KEY and MEKO_DATAPACK_ID in the environment or .env\n"
+  },
+  "cli-standards-confirm-piped": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Confirmation requires a trusted interactive terminal\n"
+  },
+  "cli-standards-missing-file": {
+    "exit": 1,
+    "files": {},
+    "stdout": ""
+  },
+  "cli-standards-multi": {
+    "exit": 2,
+    "files": {},
+    "stdout": "{\n  \"mode\": \"maintainer standards\",\n  \"datapackId\": \"d1\",\n  \"documents\": [\n    {\n      \"filename\": \"package.json\",\n      \"digest\": \"5a065fe7d8eab2a582f428e11c2ea63aaf70607a54f69cfd5c711b5c53d91b32\"\n    },\n    {\n      \"filename\": \"guide.md\",\n      \"digest\": \"a2f74a56d550741351a0ef940f9a1991c00f74f813f02fd55f3d03f146c2dae9\"\n    }\n  ],\n  \"digest\": \"67d83b4ce0c4a12360db0fe348eb7f00e72a5076f8ecc1b48c92894348d22f2a\"\n}\n",
+    "stderr": ""
+  },
+  "cli-standards-no-env": {
+    "exit": 2,
+    "files": {},
+    "stdout": "{\n  \"mode\": \"maintainer standards\",\n  \"datapackId\": null,\n  \"documents\": [\n    {\n      \"filename\": \"package.json\",\n      \"digest\": \"5a065fe7d8eab2a582f428e11c2ea63aaf70607a54f69cfd5c711b5c53d91b32\"\n    }\n  ],\n  \"digest\": \"1d78c1cd8666495724a1b69efd03fbe77f375ca067dd59ad7776145fb5edaf0f\"\n}\n",
+    "stderr": ""
+  },
+  "cli-standards-secret-content": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Standard leak.md contains a secret\n"
+  },
+  "cli-standards-secret-dp": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Check standard filenames and destination for secrets\n"
+  }
+}

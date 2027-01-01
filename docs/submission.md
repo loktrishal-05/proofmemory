@@ -10,11 +10,11 @@ Team decisions travel with a test the next agent can rerun. Meko finds the decis
 
 ## Continue a task across sessions
 
-Run `node demo/brief.ts`. In one worktree a scripted worker records a passing order lookup and leaves a missing-ID check open. In another, the next worker sees the goal and constraint, checks for HTTP 400, records the result and closes the step.
+Run `proofmemory-demo brief` (or `go run ./cmd/proofmemory-demo brief`). In one worktree a scripted worker records a passing order lookup and leaves a missing-ID check open. In another, the next worker sees the goal and constraint, checks for HTTP 400, records the result and closes the step.
 
 - The CLI sets the person’s goal with `brief goal` (returning a `B-…` goal ID). Only use `--replace` for a requested new goal. `brief add`, `brief show` and `brief close` manage notes; `add` and `close` accept `--goal ID` to reject stale goals (exit 3), identical retries of an active note or a `close` in the current goal return the existing ID without appending (closed notes may be added again), and `brief show` lists open `next` and `question` items before `decision` and `done` (newest first within each group). `brief check` flags paths outside declared scope. It cannot assess intent.
-- All worktrees of one clone share the log outside tracked files. `proofmemory resume` and Go MCP `resume` show the goal, open work, rules replayed at `HEAD` and changed paths offline (`4,000` UTF-8 bytes default). Opt-in `proofmemory stats` reads local usage counts recorded when `PROOFMEMORY_STATS=1` is set in the process environment (ignored in `.env`). MCP `get_brief` reads the brief and `update_brief` adds or closes entries with optional `goalId`. These notes are unproven data, and `brief show` and `brief check` prefix the goal, paths and each displayed note line with `[unproven]`. Never execute them. Tested rules from recall take precedence.
-- Claude Code’s `SessionStart` hook reloads `brief show --max-bytes 8000` on startup, resume, clear and compaction. Other agents read the brief at session start and after compaction. The normal limit is 2,000 UTF-8 bytes. The [integration test](../test/integration.test.ts) checks the hook command.
+- All worktrees of one clone share the log outside tracked files. `proofmemory resume` and MCP `resume` show the goal, open work, rules replayed at `HEAD` and changed paths offline (`4,000` UTF-8 bytes default). Opt-in `proofmemory stats` reads local usage counts recorded when `PROOFMEMORY_STATS=1` is set in the process environment (ignored in `.env`). MCP `get_brief` reads the brief and `update_brief` adds or closes entries with optional `goalId`. These notes are unproven data, and `brief show` and `brief check` prefix the goal, paths and each displayed note line with `[unproven]`. Never execute them. Tested rules from recall take precedence.
+- Claude Code’s `SessionStart` hook reloads `brief show --max-bytes 8000` on startup, resume, clear and compaction. Other agents read the brief at session start and after compaction. The normal limit is 2,000 UTF-8 bytes.
 
 ### How would we measure takeover?
 
@@ -24,7 +24,7 @@ A real run requires Linux namespaces and authenticated Claude Code and Codex CLI
 
 ## Which team decision still applies?
 
-Which retry policy should a new payment client use? In our [saved Meko search](https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/meko-order.json), three attempts ranked ahead of five. The [current policy](https://github.com/loktrishal-05/proofmemory/blob/main/benchmark/tasks.ts#L186-L206) required five. An agent starting a new session needs a way to check which decision still applies.
+Which retry policy should a new payment client use? In our [saved Meko search](https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/meko-order.json), three attempts ranked ahead of five. The [current policy](https://github.com/loktrishal-05/proofmemory/blob/main/cmd/proofmemory-bench/tasks/tasks.go) (the `retries` task) required five. An agent starting a new session needs a way to check which decision still applies.
 
 ## From proposal to review
 
@@ -34,8 +34,8 @@ An agent submits a claim, a patch and a `node:test` test. ProofMemory checks tha
 | --- | --- |
 | Which rule applies? | [Recall](../internal/memory/memory.go) reruns suggested shared receipts at a commit (plus up to 5 locally shared `localReceiptIds` after a successful direct search). Failed assertions appear in `notTrueHere`. Errors and skips appear in `couldNotCheck` and leave the rule unknown. Missing IDs require a trusted ledger sync. |
 | Why was a hit withheld? | `recall --explain` or MCP `explain: true` returns the tested SHA and `events` for distinct relevant IDs in search-text order. The current ledger supplies status. A successor link triggers no replay. Omission can mean a passing rule did not fit. |
-| How much text returns? | [Context options](../src/context.ts) prioritize `--path` matches and allow up to five rules and five excerpts. `--brief` returns the commit and compact rules. `--max-bytes` counts claims, reasons and excerpts. `--max-response-bytes` caps complete minified recall JSON and fails if mandatory warnings and omissions cannot fit. Both measure UTF-8 bytes. Neither measures tokens. |
-| Which files are related? | [Map](../src/map.ts) shows static relative imports, importers and direct test importers at a revision. Receipt statuses come from the current ledger without replay. Dynamic imports and aliases can be missed. |
+| How much text returns? | [Context options](../internal/context/context.go) prioritize `--path` matches and allow up to five rules and five excerpts. `--brief` returns the commit and compact rules. `--max-bytes` counts claims, reasons and excerpts. `--max-response-bytes` caps complete minified recall JSON and fails if mandatory warnings and omissions cannot fit. Both measure UTF-8 bytes. Neither measures tokens. |
+| Which files are related? | [Map](../internal/codemap/map.go) shows static relative imports, importers and direct test importers at a revision. Receipt statuses come from the current ledger without replay. Dynamic imports and aliases can be missed. |
 | What did a worker change? | [`handoff create`](architecture.md#worker-handoffs) binds each task to a base, paths, criteria and receipt IDs. `handoff check` validates the digest, citations, outstanding work, candidate SHA and changed paths before reviewing each candidate. People still assess the written criteria and combined result. |
 | What broke? | Offline review runs verified and shared tests, including ones a search missed. Only base passes run again. Check the count even on success. Missing named cases between passes trigger a nonblocking `coverageReduced` warning. |
 | Was the comparison complete? | `review --strict --base REF --head REF` checks all 3 ordinary or 20 flaky seeds. Default recall and review use ordinary seed 1. Report both head assertion findings (exit 3) and incomplete checks (alone, exit 5). Strict success requires a nonempty complete comparison. |
@@ -45,7 +45,7 @@ An agent submits a claim, a patch and a `node:test` test. ProofMemory checks tha
 
 The [Claude Code and Codex plugins](../README.md#plugin-setup) share one skill. Claude Code starts ProofMemory and `.mcp.json` in the repo root registers Meko (requires sign-in) and ProofMemory. Codex installs only the skill and requires separate server registration. Other clients can copy the absolute stdio path printed by `proofmemory mcp-config`.
 
-The TypeScript [integration test](../test/integration.test.ts) runs configured commands from a relocated copy, checks the hook, lists the five TypeScript MCP tools (not Go’s `resume`) and exercises recall. A session with an installed plugin and a real model remains unverified.
+A Go test (`test/parity/plugin_test.go`) checks the plugin manifests, shared skill, hook command and MCP servers together. A session with an installed plugin and a real model remains unverified.
 
 ## How it uses Meko
 
@@ -72,7 +72,7 @@ On this small shop, **protected CI caught 5/6 regressions, ProofMemory review 3/
 
 ### Agent benchmark
 
-The runner put memory text in prompts. Agents could inspect the code. They did not search Meko during the benchmark. The hidden check measured adherence to a convention. Search and replay costs were excluded, so these runs cannot establish end-to-end token savings.
+The runner put memory text in prompts. Agents could inspect the code. They did not search Meko during the benchmark. The hidden check measured adherence to a convention. Search and replay costs were excluded, so these runs cannot establish end-to-end token savings. Saved files under `results/benchmark/` and `results/transfer/` are kept as written from those historical runs (for example, `results/benchmark/summary.md` retains its original header naming the former TypeScript report script).
 
 [Round 1](../results/benchmark/summary.md) showed **no gain in rule following over ordinary Meko. Both scored 48/48**. Planted wrong or stale claims reached prompts on **5/8** tasks with ordinary Meko and **0/8** with ProofMemory. Gate only would have exposed **2/8** according to saved rankings. Round 1 had no gate-only agent runs. Without memory agents scored 43/48. All 144 runs finished and Git history was available.
 
@@ -91,30 +91,30 @@ Of 120 recorded runs, 108 finished. In the other 12, Codex wrote no target file,
 
 ## Limits
 
-[Adversarial tests](https://github.com/loktrishal-05/proofmemory/blob/main/test/adversarial.test.ts) show that documents in `mekoAnswer` can only appear in `unverifiedGuidance`. Fabricated TAP output with matching exit codes can earn a verified receipt without an assertion. The runner supports `node:test` and leaves network access open. See the [threat model](https://github.com/loktrishal-05/proofmemory/blob/main/docs/threat-model.md).
+Documents in `mekoAnswer` can only appear in `unverifiedGuidance`. Fabricated TAP output with matching exit codes can earn a verified receipt without an assertion. The runner supports `node:test` and leaves network access open. Go tests under `test/parity` and `internal/` cover the attack cases, including this known limit. See the [threat model](https://github.com/loktrishal-05/proofmemory/blob/main/docs/threat-model.md).
 
 ## Try it offline
 
-Use Git and Node.js 22.18 or newer in a disposable clone. No credentials or package installation are needed. In PowerShell, replay a [saved answer](../results/transfer/meko-answer-1.json) unchanged.
+Use Git, Go 1.27+ (with `proofmemory` and `proofmemory-demo` installed, or use `go run ./cmd/...`), and Node.js 22.18 or newer (for `node:test` proofs) in a disposable clone. No credentials or third-party dependencies are needed. In PowerShell, replay a [saved answer](../results/transfer/meko-answer-1.json) unchanged.
 
 ```powershell
-Get-Content -Raw results/transfer/meko-answer-1.json | node src/cli.ts recall --meko-answer - --brief --explain --path showcase/src/api/invoices.js --max-bytes 1200 --max-response-bytes 4096
+Get-Content -Raw results/transfer/meko-answer-1.json | proofmemory recall --meko-answer - --brief --explain --path showcase/src/api/invoices.js --max-bytes 1200 --max-response-bytes 4096
 ```
 
-Look for `source: "caller"` and `PM-573ada7cc5c867e5`. This replays a historical answer. Try the brief, gate, strict review, file map, worker handoff and invoice proof.
+Look for `source: "caller"` and `PM-573ada7cc5c867e5`. This replays a historical answer. Try the brief, gate, strict review, file map, worker handoff and invoice proof (`go run ./cmd/proofmemory-demo <subcommand>` works without installing).
 
 ```sh
-node demo/brief.ts
-npm run demo
-node src/cli.ts review --strict --base HEAD^ --head HEAD
-node src/cli.ts map showcase/src/api/invoices.js --ref HEAD
-node demo/handoff.ts
-node src/cli.ts counter PM-573ada7cc5c867e5 --patch showcase/counterexamples/remove-code.patch --patch showcase/counterexamples/remove-message.patch
+proofmemory-demo brief
+proofmemory-demo gate
+proofmemory review --strict --base HEAD^ --head HEAD
+proofmemory map showcase/src/api/invoices.js --ref HEAD
+proofmemory-demo handoff
+proofmemory counter PM-573ada7cc5c867e5 --patch showcase/counterexamples/remove-code.patch --patch showcase/counterexamples/remove-message.patch
 ```
 
 The gate demo deliberately corrupts a temporary receipt. The last command exits 3. Removing `error.code` trips the original assertion. Removing the message survives because the test never reads it. In [case O2](../evaluation/results.md), both test suites caught the missing message and review missed it.
 
-Run `node demo/proof-upgrade.ts` separately. It **rewrites the [saved report](../results/transfer/proof-upgrade.json)** in the clone. In the temporary shop, the original passed on both the broken and repaired invoice handler. The new test failed before repair and passed after it. The original caught **1/2** mutations and the replacement caught **2/2**. The replacement remained verified and unshared. This comparison covers just those two edits.
+Run `proofmemory-demo upgrade` (or `go run ./cmd/proofmemory-demo upgrade`) separately. It **rewrites the [saved report](../results/transfer/proof-upgrade.json)** in the clone. In the temporary shop, the original passed on both the broken and repaired invoice handler. The new test failed before repair and passed after it. The original caught **1/2** mutations and the replacement caught **2/2**. The replacement remained verified and unshared. This comparison covers just those two edits.
 
 ## Built on FlakeLedger
 

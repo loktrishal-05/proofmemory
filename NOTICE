@@ -3,13 +3,14 @@ Copyright 2026 Loktrishal k
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
-It includes files from FlakeLedger, Copyright 2026 Loktrishal k, Apache License 2.0:
-  src/vendor/ledger.ts
-  src/vendor/safe-path.ts
-  src/vendor/security/redact.ts
-  src/vendor/security/entropy.ts
+It includes Go ports of files from FlakeLedger, Copyright 2026 Loktrishal k, Apache License 2.0:
+  internal/ledger/ledger.go (from src/ledger.ts)
+  internal/safepath/path.go, internal/safepath/links_unix.go, internal/safepath/links_windows.go (from src/safe-path.ts)
+  internal/security/redact.go, internal/security/assignments.go (from src/security/redact.ts and src/security/entropy.ts)
 Source: https://github.com/loktrishal-05/flakeledger
 Commit: 8b18ea0e1cf1e5013eef312578b6496c168b67a9
 
-Changed here: src/vendor/security/redact.ts redacts quoted and nested literals
-and no longer treats a root home folder as a path to redact.
+Changed here:
+  - internal/ledger/ledger.go ports the hash-chained ledger to Go using internal/safepath.Open and internal/jsjson.
+  - internal/safepath/ adds symlink, Windows reparse-point, hard-link, and os.OpenRoot checks (Open refuses O_TRUNC).
+  - internal/security/redact.go and internal/security/assignments.go redact quoted and nested literals, no longer treat a root home folder or bare drive as a path to redact, and add KeepHomePaths.

@@ -1,0 +1,62 @@
+{
+  "commit": "<HEAD>",
+  "recallResponseTraffic": {
+    "responses": [
+      {
+        "file": "1-codex-uses-claude-rule.json",
+        "fullBytes": 693,
+        "briefBytes": 465
+      },
+      {
+        "file": "3-claude-uses-codex-rule.json",
+        "fullBytes": 1630,
+        "briefBytes": 1201
+      },
+      {
+        "file": "4-codex-searches-meko-itself.json",
+        "fullBytes": 1371,
+        "briefBytes": 947
+      }
+    ],
+    "cancelled": 1,
+    "rules": 5,
+    "excerpts": 3,
+    "fullBytes": 3694,
+    "briefBytes": 2613,
+    "reductionPercent": 29.263670817541964
+  },
+  "recordedProviderUsage": [
+    {
+      "file": "1-codex-uses-claude-rule.json",
+      "input_tokens": 211666,
+      "cached_input_tokens": 193653,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 600,
+      "reasoning_output_tokens": 0
+    },
+    {
+      "file": "2-codex-submits-two-decisions.json",
+      "input_tokens": 639364,
+      "cached_input_tokens": 614205,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 2636,
+      "reasoning_output_tokens": 63
+    },
+    {
+      "file": "3-claude-uses-codex-rule.json",
+      "input_tokens": 16,
+      "cache_read_input_tokens": 104440,
+      "cache_creation_input_tokens": 21331,
+      "output_tokens": 3235
+    },
+    {
+      "file": "4-codex-searches-meko-itself.json",
+      "input_tokens": 171221,
+      "cached_input_tokens": 159450,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 812,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "newProviderUsage": null
+}

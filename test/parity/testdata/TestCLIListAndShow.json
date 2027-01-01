@@ -1,0 +1,62 @@
+{
+  "cli-list-empty": {
+    "exit": 0,
+    "files": {},
+    "stdout": "[]\n",
+    "stderr": ""
+  },
+  "cli-list-missing-newline": {
+    "exit": 1,
+    "files": {},
+    "stdout": "",
+    "stderr": "The ledger was changed at line 8: Complete ledger record missing its final newline. Run \"proofmemory audit\"\n"
+  },
+  "cli-list-ordered": {
+    "exit": 0,
+    "files": {},
+    "stdout": "[\n  {\n    \"id\": \"PM-000000000000000a\",\n    \"status\": \"verified\",\n    \"ruleKey\": \"k.a\",\n    \"claim\": \"A\",\n    \"detail\": \"\"\n  },\n  {\n    \"id\": \"PM-000000000000000b\",\n    \"status\": \"superseded\",\n    \"confirmedBy\": \"reported\",\n    \"ruleKey\": \"k.b\",\n    \"claim\": \"B\",\n    \"detail\": \"\"\n  },\n  {\n    \"id\": \"PM-000000000000000c\",\n    \"status\": \"revoked\",\n    \"confirmedBy\": \"meko\",\n    \"ruleKey\": \"k.b\",\n    \"claim\": \"C\",\n    \"detail\": \"\"\n  },\n  {\n    \"id\": \"PM-000000000000000d\",\n    \"status\": \"rejected\",\n    \"ruleKey\": \"k.d\",\n    \"claim\": \"D\",\n    \"detail\": \"bad\"\n  }\n]\n",
+    "stderr": ""
+  },
+  "cli-show-missing-empty": {
+    "exit": 3,
+    "files": {},
+    "stdout": "",
+    "stderr": "No receipt PM-0000000000000000 in this project\n"
+  },
+  "cli-show-missing-newline": {
+    "exit": 1,
+    "files": {},
+    "stdout": "",
+    "stderr": "The ledger was changed at line 8: Complete ledger record missing its final newline. Run \"proofmemory audit\"\n"
+  },
+  "cli-show-PM-000000000000000a": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"receipt\": {\n    \"claim\": \"A\",\n    \"detail\": \"\",\n    \"hash\": \"466c322a4b077d77ef72259fc7f252aa29d70e539bd705ddf7ad0ccce6d72a8a\",\n    \"id\": \"PM-000000000000000a\",\n    \"prevHash\": \"8117aff2852b23678ebfb93178d21a351e47ef1eab98e99105fe642bb05cb680\",\n    \"ruleKey\": \"k.a\",\n    \"seq\": 3,\n    \"tests\": [\n      {\n        \"content\": \"export {};\\n\",\n        \"path\": \"test/a.test.js\"\n      }\n    ],\n    \"type\": \"receipt\",\n    \"verdict\": \"verified\"\n  },\n  \"status\": \"verified\"\n}\n",
+    "stderr": ""
+  },
+  "cli-show-PM-000000000000000b": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"receipt\": {\n    \"claim\": \"B\",\n    \"detail\": \"\",\n    \"hash\": \"8117aff2852b23678ebfb93178d21a351e47ef1eab98e99105fe642bb05cb680\",\n    \"id\": \"PM-000000000000000b\",\n    \"prevHash\": \"ec69170ea0da313ff2652254faa60488d065e76a3537322c1b36c8c3151a4cb7\",\n    \"ruleKey\": \"k.b\",\n    \"seq\": 2,\n    \"tests\": [\n      {\n        \"content\": \"export {};\\n\",\n        \"path\": \"test/b.test.js\"\n      }\n    ],\n    \"type\": \"receipt\",\n    \"verdict\": \"verified\"\n  },\n  \"status\": \"superseded\",\n  \"confirmedBy\": \"reported\",\n  \"successor\": \"PM-000000000000000c\"\n}\n",
+    "stderr": ""
+  },
+  "cli-show-PM-000000000000000c": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"receipt\": {\n    \"claim\": \"C\",\n    \"detail\": \"\",\n    \"hash\": \"1f4bc03b124400e2fb1ee581fcf9aebc30521b8b6bf88a2cbad0fc3a7f360207\",\n    \"id\": \"PM-000000000000000c\",\n    \"prevHash\": \"cce30548ba6b3f5e406a977826b144cef84f399e9297cc6b5c181da5349077fb\",\n    \"ruleKey\": \"k.b\",\n    \"seq\": 5,\n    \"tests\": [\n      {\n        \"content\": \"export {};\\n\",\n        \"path\": \"test/c.test.js\"\n      }\n    ],\n    \"type\": \"receipt\",\n    \"verdict\": \"verified\"\n  },\n  \"status\": \"revoked\",\n  \"confirmedBy\": \"meko\"\n}\n",
+    "stderr": ""
+  },
+  "cli-show-PM-000000000000000d": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"receipt\": {\n    \"claim\": \"D\",\n    \"detail\": \"bad\",\n    \"hash\": \"699b0bfdbc10d4b76d4c0ae47afd64100dd764b62632e00e00b11bc607637607\",\n    \"id\": \"PM-000000000000000d\",\n    \"prevHash\": \"34ffc96b4187b5e2e6cfa7140c4ecedec6ec389559062281f24d9802d821b58c\",\n    \"ruleKey\": \"k.d\",\n    \"seq\": 8,\n    \"tests\": [],\n    \"type\": \"receipt\",\n    \"verdict\": \"rejected\"\n  },\n  \"status\": \"rejected\"\n}\n",
+    "stderr": ""
+  },
+  "cli-show-PM-ffffffffffffffff": {
+    "exit": 3,
+    "files": {},
+    "stdout": "",
+    "stderr": "No receipt PM-ffffffffffffffff in this project\n"
+  }
+}
