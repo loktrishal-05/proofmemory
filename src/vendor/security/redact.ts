@@ -1,6 +1,6 @@
 // Copied from FlakeLedger (github.com/loktrishal-05/flakeledger), src/security/redact.ts
 // Commit 8b18ea0e1cf1e5013eef312578b6496c168b67a9. Apache-2.0, Copyright 2026 Loktrishal k.
-// Changes in ProofMemory: this header only.
+// Changes in ProofMemory: this header, quoted and nested literals are redacted, and a root home folder is not.
 import { entropy } from './entropy.ts';
 import { homedir } from 'node:os';
 
