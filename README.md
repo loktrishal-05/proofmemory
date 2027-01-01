@@ -215,6 +215,7 @@ Run `proofmemory --help` for the exact flag list.
 | `standards FILE... [--confirm]` | Preview (exit `2`) or upload maintainer documents on a trusted TTY after secret checks. |
 | `revoke ID --reason TEXT` | Mark a receipt `revoked` locally (remote Meko copies stay until deleted manually). |
 | `audit` | Check ledger hash chain, transitions, recomputed IDs, and per-seed evidence. |
+| `keygen --key ../private.key --pub ../public.key` · `sign ID --key ../private.key` · `audit --signatures --pub ../public.key` | Create new Ed25519 keys (private key outside the checkout, mode 0600 or owner-only on Windows), sign each receipt hash in `.proofmemory/signatures.json`, then require every current receipt ID to verify with the trusted public key. Signatures cover receipts, not later share or revoke events. |
 | `doctor [--rules] [--ref REF]` | Probe Node, repo, ledger, live `--permission` limits, and Meko (`4` if Meko fails); or replay active rules offline with `--rules`. |
 | `mcp-config` · `mcp` | Print stdio MCP config or start the MCP server. |
 

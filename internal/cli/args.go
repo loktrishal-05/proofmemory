@@ -38,6 +38,9 @@ func allowedEnv(key, value string) bool {
 }
 
 var cliOptions = map[string]optionKind{
+	"key":                optString,
+	"pub":                optString,
+	"signatures":         optBool,
 	"file":               optString,
 	"out":                optString,
 	"repo":               optString,
@@ -74,6 +77,9 @@ type optionToken struct {
 }
 
 type parsedArgs struct {
+	key              string
+	pub              string
+	signatures       bool
 	file             string
 	out              string
 	repos            []string
@@ -115,6 +121,10 @@ type parsedArgs struct {
 
 func (p *parsedArgs) setString(name, value string) {
 	switch name {
+	case "key":
+		p.key = value
+	case "pub":
+		p.pub = value
 	case "file":
 		p.file = value
 	case "out":
@@ -166,6 +176,8 @@ func (p *parsedArgs) setString(name, value string) {
 
 func (p *parsedArgs) setBool(name string) {
 	switch name {
+	case "signatures":
+		p.signatures = true
 	case "brief":
 		p.brief = true
 	case "replace":

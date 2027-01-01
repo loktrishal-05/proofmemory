@@ -73,7 +73,9 @@ const usage = `Usage: proofmemory <command>
                                   Repeat --head in assignment order. Review each candidate independently
   hook install                     Install a pre-commit hook for staged review
   revoke ID --reason TEXT         Stop using a decision
-  audit                           Check the receipt chain
+  keygen --key FILE --pub FILE    Create an Ed25519 key pair outside the checkout
+  sign ID --key FILE              Sign a receipt's ledger hash
+  audit [--signatures --pub FILE] Check the receipt chain and optionally require signatures
   doctor                          Check Node, Git, the test limits and Meko
   doctor --rules [--ref REF]      Check verified and shared rules offline (default HEAD)
   mcp-config                      Print stdio MCP configuration for this installation
@@ -497,7 +499,9 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		"review":     {"base", "head", "staged", "strict"},
 		"hook":       {},
 		"revoke":     {"reason"},
-		"audit":      {},
+		"keygen":     {"key", "pub"},
+		"sign":       {"key"},
+		"audit":      {"signatures", "pub"},
 		"doctor":     doctorFlags,
 		"mcp-config": {},
 		"mcp":        {},
@@ -537,7 +541,7 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 	if !known {
 		return 0, &gate.InvalidInput{Message: fmt.Sprintf("Unknown command: %s\n\n%s", command, usage)}
 	}
-	takesArgument := slices.Contains([]string{"show", "map", "counter", "share", "handoff", "hook", "revoke"}, command)
+	takesArgument := slices.Contains([]string{"show", "map", "counter", "share", "handoff", "hook", "revoke", "sign"}, command)
 	maxArgs := 1
 	if hasBrief {
 		maxArgs = briefSpecVal.args
@@ -574,7 +578,7 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		printJSON(stdout, jsjson.New("mcpServers", jsjson.New("proofmemory", proofmemory)))
 		return 0, nil
 	}
-	local := slices.Contains([]string{"counter", "map", "handoff", "brief", "resume", "stats", "dashboard"}, command)
+	local := slices.Contains([]string{"counter", "map", "handoff", "brief", "resume", "stats", "dashboard", "keygen", "sign"}, command) || values.signatures
 	if local || command == "mcp" {
 		clearGitOverrides()
 	}
@@ -1200,13 +1204,36 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		printJSON(stdout, res)
 		return 0, nil
 
+	case "keygen":
+		if values.key == "" || values.pub == "" {
+			return 0, &gate.InvalidInput{Message: "keygen requires --key and --pub"}
+		}
+		return 0, generateKeys(repo, values.key, values.pub)
+
+	case "sign":
+		if id == "" || values.key == "" {
+			return 0, &gate.InvalidInput{Message: "sign requires ID and --key"}
+		}
+		return 0, signReceipt(repo, id, values.key)
+
 	case "audit":
-		res, err := store.Audit(repo, nil)
+		if values.signatures != (values.pub != "") {
+			return 0, &gate.InvalidInput{Message: "Use --signatures and --pub together"}
+		}
+		found := store.History{}
+		res, err := store.Audit(repo, found)
 		if err != nil {
 			return 0, err
 		}
 		out := jsjson.New("ok", res.OK)
-		if !res.OK {
+		if res.OK && values.signatures {
+			if err := verifySignatures(repo, found, values.pub); err != nil {
+				out.Set("ok", false)
+				out.Set("reason", err.Error())
+				res.OK = false
+			}
+		}
+		if res.Reason != "" {
 			out.Set("firstBadSeq", res.FirstBadSeq)
 			out.Set("reason", res.Reason)
 		}
