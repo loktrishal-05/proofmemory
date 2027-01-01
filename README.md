@@ -20,7 +20,7 @@ ProofMemory gives coding agents two things:
 1. **A shared local task brief** stored across linked worktrees of one Git clone (`internal/brief/brief.go`). It holds the goal, declared file scope, constraints, progress, open steps, and questions. The goal, paths and each displayed note are labeled `[unproven]`.
 2. **Proof-checked team decisions** stored in `.proofmemory/ledger.jsonl` (`internal/store/store.go`). A decision is admitted only when its `node:test` proof fails by assertion without the patch and passes with it (`internal/gate/gate.go`). At recall, Meko finds candidate memories and ProofMemory reruns each matching local proof test at the requested commit before returning the rule (`internal/memory/memory.go`). Tested rules take precedence over working notes and document excerpts.
 
-The Go CLI (`cmd/proofmemory/main.go`, `internal/`) is the main binary. The earlier TypeScript CLI (`src/cli.ts`) stays in the repository as a reference implementation with local rule discovery. Only Go provides `resume` and `stats`.
+The Go CLI (`cmd/proofmemory/main.go`, `internal/`) is the ProofMemory binary. Local rule discovery, `resume`, and `stats` are built in.
 
 > **Benchmark caveat:** In round 1, ProofMemory cut prompt exposure to planted wrong or outdated claims from `5/8` tasks with ordinary Meko to `0/8` (`results/benchmark/summary.md`). **Round 1 showed no gain over ordinary Meko in rule-following:** both scored `48/48` (`results/benchmark/summary.md`).
 
@@ -306,7 +306,7 @@ proofmemory mcp-config
 
 Copy the printed `mcpServers.proofmemory` entry (absolute executable path and `["mcp"]`) into your client's stdio MCP config.
 
-> The TypeScript integration test (`test/integration.test.ts`) checks manifest entries, hook arguments, and the 5 TypeScript MCP tools (it does not expect Go's `resume` tool). A full session with an installed plugin and a real model is unverified.
+> There is no Go equivalent yet for the former TypeScript integration test that checked manifest entries, the shared skill, and hook arguments together. A full session with an installed plugin and a real model is unverified.
 
 ## MCP tools
 
@@ -319,7 +319,7 @@ Copy the printed `mcpServers.proofmemory` entry (absolute executable path and `[
 | `get_receipt` | `id` (`PM-...`, only key) | Returns `{ receipt, status, confirmedBy?, successor? }`. |
 | `get_brief` | optional `maxBytes` (default `2000`) | Same text as `brief show`. |
 | `update_brief` | `action: "add"` (`kind`, `text`, optional `agent`, optional `goalId`) or `action: "close"` (`id`, optional `goalId`) | Adds or closes a note, returning the `B-...` ID (existing ID on identical retry of an active note or close in the current goal). Fails with `isError: true` if `goalId` does not match. |
-| `resume` | optional `since`, optional `maxBytes` (default `4000`) | Go server only. Offline goal, open work, rules replayed at `HEAD`, and changed paths. Skips `.env` loading. Returns `isError: false` even when the report says `broken`, `unverified`, or `inconclusive` (errors return `isError: true`). |
+| `resume` | optional `since`, optional `maxBytes` (default `4000`) | Offline goal, open work, rules replayed at `HEAD`, and changed paths. Skips `.env` loading. Returns `isError: false` even when the report says `broken`, `unverified`, or `inconclusive` (errors return `isError: true`). |
 
 CLI-only operations (not exposed via MCP): `brief goal`, `brief check`, `stats`, `share`, `standards`, `revoke`, `review`, `map`, `counter`, `handoff`, `audit`, `doctor`, `hook install`, and `mcp-config`.
 
@@ -339,7 +339,7 @@ The transfer, hosted Meko and benchmark figures come from `results/`. The shop e
 | [`results/transfer/review-of-bad-branch.json`](results/transfer/review-of-bad-branch.json) | `checked: 2`, `2` findings (`PM-573ada7cc5c867e5`, `PM-8906035620947ef7`), `0` `notTrueAtBase`. |
 | [`results/transfer/proof-upgrade.json`](results/transfer/proof-upgrade.json) | On `2` mutations: original `PM-573ada7cc5c867e5` (`shared`) caught `1` (missed `remove-message.patch`); replacement `PM-2dec9253d1406fa5` (`verified`, unshared) caught `2`. |
 
-Caveats from [`results/transfer/README.md`](results/transfer/README.md): existing endpoints already followed both conventions, so these sessions cannot isolate whether memory changed the code. The first two promotions happened before human review and still store `confirmedBy: "person"` (the owner accepted both on 28 December 2026); the ledger reader treats them as `"reported"`. Saved outputs predate the `unverifiedGuidance` field name and still print `approvedStandards`.
+Caveats from [`results/transfer/README.md`](results/transfer/README.md): existing endpoints already followed both conventions, so these sessions cannot isolate whether memory changed the code. The first two promotions happened before human review and still store `confirmedBy: "person"` (the owner accepted both on 28 December 2026); the ledger reader treats them as `"reported"`. Saved outputs stay as written: they predate the `unverifiedGuidance` field name (still printing `approvedStandards`), and `2-codex-submits-two-decisions.json` keeps the historical `alreadyFailing` filenames (`test/cli.test.ts`, `test/gate.test.ts`, `test/memory.test.ts`) from before TypeScript deletion.
 
 ### Hosted Meko records (`results/meko/`)
 
@@ -348,7 +348,7 @@ Caveats from [`results/transfer/README.md`](results/transfer/README.md): existin
 
 ### Benchmark (`results/benchmark/`)
 
-All benchmark tasks are small and synthetic with planted conflicts. The runner put memory text in prompts instead of having agents search Meko; search and replay costs are excluded.
+All benchmark tasks are small and synthetic with planted conflicts. The runner put memory text in prompts instead of having agents search Meko; search and replay costs are excluded. The saved report files under `results/benchmark/` are kept as written from those historical runs (for example, `summary.md` retains its original header naming the former TypeScript report script).
 
 #### Bad-claim exposure in round 1 ([`results/benchmark/summary.md`](results/benchmark/summary.md))
 
@@ -414,7 +414,7 @@ Review caught two regressions after the branch weakened its tests. **Review caug
 | claudex (Claudex Loop) | Binds approval to a plan digest and can resume a matching provider session. ProofMemory checks submitted worker results. | `claudex-loop/scripts/runner.py` · `check_approval` and `previous_record` | not found in code read |
 | Obsidian | Lets people explore linked Markdown notes, incoming links and unlinked mentions. ProofMemory focuses on receipt and file lookup. | [Backlinks](https://help.obsidian.md/Plugins/Backlinks) · [Graph view](https://help.obsidian.md/Plugins/Graph+view) | Not established from documentation. Application source unavailable. |
 
-“Not found in code read” describes the scope of the inspection. Other versions, integrations and plugins may differ. Compare ProofMemory’s [admission](src/gate.ts) and [recall](src/memory.ts) paths.
+“Not found in code read” describes the scope of the inspection. Other versions, integrations and plugins may differ. Compare ProofMemory’s [admission](internal/gate/gate.go) and [recall](internal/memory/memory.go) paths.
 
 ## Limits
 
@@ -424,7 +424,7 @@ Review caught two regressions after the branch weakened its tests. **Review caug
 - **Ledger & revocation:** `audit` cannot detect truncation of whole trailing records or a rebuilt chain, and `checkChain` tolerates an incomplete trailing `{` line (`internal/store/store.go`). `revoke` is local only.
 - **Scope:** Replay requires dependency-free `node:test` tests. `map` misses dynamic imports, computed paths, aliases, and non-JS/TS files. `brief.jsonl` and `stats.jsonl` stay local to one clone; `brief check` checks file scope only.
 - **Unverified paths:** Live hosted API-key Meko calls, real-model sessions with installed plugins, and the continuation benchmark have no results under `results/`. OAuth callers see raw Meko text before filtering.
-- **CI split:** `.github/workflows/test.yml` builds and parity-tests Go in the `go` job, while `test` and PR `review` jobs still invoke `node src/cli.ts`.
+- **CI workflow (not yet migrated):** `.github/workflows/test.yml` is unchanged in this pass and still invokes the former TypeScript test, demo, audit, review, and parity-vector commands in its `test`, `go`, and PR `review` jobs.
 
 ## License
 

@@ -8,7 +8,7 @@ after recall, before cloning. Task wording and file names may still favor one
 example, especially the checkout area in `flags`.
 
 Each task gets three repeats with Claude and Codex using the models and settings
-in `run.ts`. Run all four conditions in shuffled job order for 120 jobs total.
+in `cmd/proofmemory-bench/agents/agents.go`. Run all four conditions in shuffled job order for 120 jobs total.
 
 - **No memory** supplies only the task and common instructions.
 - **Ordinary Meko** passes every claim in the saved ordinary search order.
@@ -25,14 +25,15 @@ tasks separately. Also publish functional passes, unfinished counts, elapsed
 seconds and token usage. A finished run exits successfully and writes the target.
 Retries replace unfinished attempts for scoring. Publish ties and losses.
 
-Preview with `node benchmark/run.ts --round 3 --dry-run`. Only
-`node benchmark/run.ts --round 3 --execute` starts round 3 agents and appends
+Preview with `proofmemory-bench --round 3 --dry-run` (or `go run ./cmd/proofmemory-bench --round 3 --dry-run`). Only
+`proofmemory-bench --round 3 --execute` (or `go run ./cmd/proofmemory-bench --round 3 --execute`) starts round 3 agents and appends
 attempts to `results/benchmark/round3.jsonl`. The earlier report stays separate.
 
 ## After the run (2026-12-29)
 
 All 120 runs were recorded and 108 finished. The [report](../results/benchmark/round3-summary.md)
-keeps the matched comparison above as the primary measure. After seeing the
+keeps the matched comparison above as the primary measure (saved historical outputs under
+`results/benchmark/` stay as written from before the Go port). After seeing the
 results, we added counts of missing target files by condition and agent and
 scored all recorded runs, counting a missing file as a failure to follow the rule.
 
