@@ -183,6 +183,8 @@ stateDiagram-v2
   Verified --> Revoked: revoke ID --reason TEXT
   Shared --> Revoked: revoke ID --reason TEXT
   Superseded --> Revoked: revoke ID --reason TEXT
+  Rejected --> Revoked: revoke ID --reason TEXT
+  Inconclusive --> Revoked: revoke ID --reason TEXT
 ```
 
 ### Common commands
@@ -254,6 +256,8 @@ proofmemory counter PM-573ada7cc5c867e5 --patch showcase/counterexamples/remove-
 ```powershell
 Get-Content -Raw results/transfer/meko-answer-1.json | proofmemory recall --meko-answer - --brief --explain --path showcase/src/api/invoices.js --max-bytes 1200 --max-response-bytes 4096
 ```
+
+The saved answer predates `document_id` on document excerpts. Expect `ignoredWithoutReceipt: 2` and an empty `unverifiedGuidance` array.
 
 ### Task brief example (PowerShell)
 

@@ -32,7 +32,7 @@ status. O2, O3 and W3 probe those gaps. An endpoint test may cover a gap.
 - **Branch** runs the head's own `showcase/test/*.test.js` with Node's test runner.
 - **Protected CI** runs the same command on head code with the entire test
   directory restored from the base commit, including deleted files.
-- **Review** runs ProofMemory review (`proofmemory review --base HEAD^ --head HEAD`, invoked via Go `memory.Review` in `cmd/proofmemory-eval/eval.go`) against
+- **Review** runs ProofMemory review (`proofmemory review --base HEAD^ --head HEAD`, invoked via Go `cli.RunInDir` in `cmd/proofmemory-eval/eval.go`) against
   those committed revisions and the unchanged ledger copy. Saved `evaluation/results.json`
   and `evaluation/results.md` are historical outputs recorded before the Go port.
 - **Milliseconds** in each check measure wall time for that command, excluding

@@ -89,7 +89,7 @@ func applyPatch(dir, patch string) ([]Change, error) {
 		return nil, err
 	}
 	if err := ApplyDiff(dir, file, "--index", nil); err != nil {
-		return nil, &Rejected{"The patch does not apply to baseSha"}
+		return nil, &Rejected{"The patch does not apply to baseSha. Regenerate it with git diff --binary against that commit."}
 	}
 	return StagedChanges(dir, nil)
 }

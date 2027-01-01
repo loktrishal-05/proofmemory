@@ -129,7 +129,7 @@
     "exit": 2,
     "files": {},
     "stdout": "",
-    "stderr": "maxResponseBytes must be a non-negative integer\n"
+    "stderr": "--max-response-bytes must be a non-negative integer\n"
   },
   "priority-withheld-superseded-and-errors/cli-recall-bad-opt---path_.._other": {
     "exit": 2,

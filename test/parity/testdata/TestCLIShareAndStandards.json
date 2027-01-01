@@ -45,13 +45,13 @@
     "exit": 3,
     "files": {},
     "stdout": "",
-    "stderr": "PM-2222222222222222 is inconclusive, so it cannot be shared\n"
+    "stderr": "Receipt PM-2222222222222222 is inconclusive, so it cannot be shared. Use proofmemory show ID for details\n"
   },
   "cli-share-missing": {
     "exit": 3,
     "files": {},
     "stdout": "",
-    "stderr": "No such receipt in this project\n"
+    "stderr": "No receipt PM-0000000000000000 in this project. Use proofmemory list to find receipt IDs.\n"
   },
   "cli-share-preview-manual": {
     "exit": 2,
@@ -81,19 +81,19 @@
     "exit": 3,
     "files": {},
     "stdout": "",
-    "stderr": "PM-1111111111111111 is rejected, so it cannot be shared\n"
+    "stderr": "Receipt PM-1111111111111111 is rejected, so it cannot be shared. Use proofmemory show ID for details\n"
   },
   "cli-share-revoked": {
     "exit": 3,
     "files": {},
     "stdout": "",
-    "stderr": "PM-91024a5b3f8c9aaa is revoked, so it cannot be shared\n"
+    "stderr": "Receipt PM-91024a5b3f8c9aaa is revoked, so it cannot be shared. Use proofmemory show ID for details\n"
   },
   "cli-share-secret-datapack": {
     "exit": 3,
     "files": {},
     "stdout": "",
-    "stderr": "Possible secret in publication. Check the receipt and destination.\n"
+    "stderr": "Possible secret in publication for receipt PM-b7a5d26a8bf25480. Review it with proofmemory show ID and check MEKO_DATAPACK_ID.\n"
   },
   "cli-share-torn-tail": {
     "exit": 3,

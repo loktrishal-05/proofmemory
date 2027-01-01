@@ -183,11 +183,11 @@
   },
   "memoryText_and_publication/slice-publication/03": {
     "kind": "PolicyError",
-    "message": "PM-599c486787d3c661 is rejected, so it cannot be shared"
+    "message": "Receipt PM-599c486787d3c661 is rejected, so it cannot be shared. Use proofmemory show ID for details"
   },
   "memoryText_and_publication/slice-publication/04": {
     "kind": "PolicyError",
-    "message": "No such receipt in this project"
+    "message": "No receipt PM-0000000000000000 in this project. Use proofmemory list to find receipt IDs."
   },
   "memoryText_and_publication/slice-publication/05": {
     "kind": "InvalidInput",
@@ -195,7 +195,7 @@
   },
   "memoryText_and_publication/slice-publication/06": {
     "kind": "PolicyError",
-    "message": "Possible secret in publication. Check the receipt and destination."
+    "message": "Possible secret in publication for receipt PM-04a8ee0ab4a5af19. Review it with proofmemory show ID and check MEKO_DATAPACK_ID."
   },
   "recall__recallDecisions__and_recallFrom/slice-recall": {
     "kind": "InvalidInput",
@@ -1406,7 +1406,7 @@
     "result": {
       "error": {
         "kind": "PolicyError",
-        "message": "PM-04a8ee0ab4a5af19 is revoked, so it cannot be shared. conversation_create, artifact_put, memory_add may have occurred. Reconcile Meko and the ledger before retrying."
+        "message": "Receipt PM-04a8ee0ab4a5af19 is revoked, so it cannot be shared. Use proofmemory show ID for details. conversation_create, artifact_put, memory_add may have occurred. Reconcile Meko and the ledger before retrying."
       },
       "state": {
         "calls": [
@@ -1559,7 +1559,7 @@
     "result": {
       "error": {
         "kind": "PolicyError",
-        "message": "PM-04a8ee0ab4a5af19 is revoked, so it cannot be shared. conversation_create may have occurred. Reconcile Meko and the ledger before retrying."
+        "message": "Receipt PM-04a8ee0ab4a5af19 is revoked, so it cannot be shared. Use proofmemory show ID for details. conversation_create may have occurred. Reconcile Meko and the ledger before retrying."
       },
       "state": {
         "calls": [

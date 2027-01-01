@@ -2,6 +2,7 @@
 package counter
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -62,13 +63,8 @@ func Counter(repo, id string, patches []string, ref string) (Result, error) {
 }
 
 func hasTests(receipt *jsjson.Object) bool {
-	switch tests := receipt.Get("tests").(type) {
-	case []any:
-		return len(tests) > 0
-	case string:
-		return len(tests) > 0
-	}
-	return false
+	tests, _ := receipt.Get("tests").([]any)
+	return len(tests) > 0
 }
 
 func checkPatch(repo, commit, patch string, receipt *jsjson.Object) PatchResult {
@@ -84,23 +80,41 @@ func checkPatch(repo, commit, patch string, receipt *jsjson.Object) PatchResult 
 		if err != nil {
 			return PatchResult{}, err
 		}
-		outcome := "unchecked"
-		switch replay.Outcome {
-		case "pass":
-			outcome = "survived"
-		case "fail":
-			outcome = "caught"
-		}
-		why = replay.Detail
-		if why == "" {
-			why = "The proof test passed"
-		}
-		return PatchResult{patch, outcome, why}, nil
+		return replayedPatchResult(patch, replay.TestRun), nil
 	})
 	if err != nil {
-		return PatchResult{patch, "unchecked", "Could not safely check out the patch or run the proof test"}
+		return PatchResult{patch, "unchecked", checkError(err)}
 	}
 	return result
+}
+
+func replayedPatchResult(patch string, replay run.TestRun) PatchResult {
+	outcome, fallback := "unchecked", "Unchecked proof result"
+	switch replay.Outcome {
+	case "pass":
+		outcome, fallback = "survived", "The proof test passed"
+	case "fail":
+		outcome, fallback = "caught", "The proof test failed"
+	}
+	why := replay.Detail
+	if why == "" {
+		why = fallback
+	}
+	return PatchResult{patch, outcome, why}
+}
+
+func checkError(err error) string {
+	var commandErr *run.CommandError
+	switch {
+	case errors.Is(err, safepath.ErrSymlink), errors.Is(err, safepath.ErrHardLink):
+		return "A path is linked. Check the paths in the patch and saved proof test."
+	case errors.Is(err, os.ErrNotExist):
+		return "A required file is missing. Check the patch path and saved proof test."
+	case errors.As(err, &commandErr) && commandErr.Command == "git":
+		return "Git failed while checking the patch. Check the repository and patch path."
+	default:
+		return "Could not safely check out the patch or run the proof test. Check the patch path and saved proof test."
+	}
 }
 
 func regularMode(mode string) bool {
@@ -122,7 +136,15 @@ func applyCounterexample(dir, patch string, receipt *jsjson.Object) (string, err
 		return "", err
 	}
 	if err := gate.ApplyDiff(dir, path, "--cached", env); err != nil {
-		return "The patch could not be read or does not apply", nil
+		var pathErr *os.PathError
+		if errors.As(err, &pathErr) && pathErr.Path == path && (pathErr.Op == "open" || pathErr.Op == "read") {
+			return "The patch could not be read. Check the patch path and read permissions.", nil
+		}
+		var commandErr *run.CommandError
+		if errors.As(err, &commandErr) && commandErr.ExitCode > 0 {
+			return "The patch does not apply. Regenerate it with git diff --binary against the selected ref.", nil
+		}
+		return "", err
 	}
 	changes, err := gate.StagedChanges(dir, env)
 	if err != nil {

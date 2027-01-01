@@ -17,7 +17,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"unicode"
 
@@ -128,32 +127,10 @@ func Path(repo string) (string, error) {
 	// The same test as briefPath: the common directory must be outside the
 	// checkout, or reach it only through a normal .git directory. A custom Git
 	// directory inside the checkout could itself be staged.
-	if trackable(repo, common) {
+	if safepath.TrackableGitDir(repo, common) {
 		return "", errors.New("Refusing to store stats in a trackable directory")
 	}
 	return safepath.SafePath(common, "proofmemory/"+FileName)
-}
-
-// trackable reports whether dir lies inside the checkout without a .git
-// component. It compares resolved paths because Windows reports short names
-// for the same folder.
-func trackable(repo, dir string) bool {
-	repo, dir = resolve(repo), resolve(dir)
-	rel, err := filepath.Rel(repo, dir)
-	if err != nil || filepath.IsAbs(rel) {
-		return false
-	}
-	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return false
-	}
-	return !slices.Contains(strings.Split(rel, string(filepath.Separator)), ".git")
-}
-
-func resolve(dir string) string {
-	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
-		return resolved
-	}
-	return dir
 }
 
 // entry is the one stored JSON object. The keys are the whole contract of the file.

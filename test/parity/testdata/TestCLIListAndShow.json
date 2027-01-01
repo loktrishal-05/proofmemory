@@ -21,7 +21,7 @@
     "exit": 3,
     "files": {},
     "stdout": "",
-    "stderr": "No receipt PM-0000000000000000 in this project\n"
+    "stderr": "No receipt PM-0000000000000000 in this project. Use proofmemory list to find receipt IDs.\n"
   },
   "cli-show-missing-newline": {
     "exit": 1,
@@ -57,6 +57,6 @@
     "exit": 3,
     "files": {},
     "stdout": "",
-    "stderr": "No receipt PM-ffffffffffffffff in this project\n"
+    "stderr": "No receipt PM-ffffffffffffffff in this project. Use proofmemory list to find receipt IDs.\n"
   }
 }

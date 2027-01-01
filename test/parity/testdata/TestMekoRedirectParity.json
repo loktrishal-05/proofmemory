@@ -1,6 +1,6 @@
 {
   "slice-meko-url-search": {
     "kind": "MekoUnavailable",
-    "message": "Meko answered HTTP 307"
+    "message": "Meko answered HTTP 307. Check MEKO_API_KEY and MEKO_DATAPACK_ID. For OAuth recall, supply a fresh mekoAnswer."
   }
 }

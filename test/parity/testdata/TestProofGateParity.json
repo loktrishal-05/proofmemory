@@ -356,7 +356,7 @@
           "at": "<TIMESTAMP>",
           "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
           "claim": "Use the proven value",
-          "detail": "The patch does not apply to baseSha",
+          "detail": "The patch does not apply to baseSha. Regenerate it with git diff --binary against that commit.",
           "hash": "<HASH>",
           "id": "PM-f0c9081bdcd1ec42",
           "node": "<NODE>",
@@ -930,7 +930,7 @@
         {
           "patch": "<TMP>/missing file.patch",
           "outcome": "unchecked",
-          "why": "The patch could not be read or does not apply"
+          "why": "The patch could not be read. Check the patch path and read permissions."
         },
         {
           "patch": "<TMP>/proof-edit file.patch",
@@ -1135,7 +1135,7 @@
       "platform": "<PLATFORM>",
       "at": "<TIMESTAMP>",
       "verdict": "rejected",
-      "detail": "The patch does not apply to baseSha",
+      "detail": "The patch does not apply to baseSha. Regenerate it with git diff --binary against that commit.",
       "tests": [],
       "seq": 4,
       "prevHash": "<HASH>",

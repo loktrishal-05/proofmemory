@@ -283,9 +283,20 @@ func ReceiptDetails(repo, id string) (*store.State, error) {
 	}
 	state := found[id]
 	if state == nil {
-		return nil, &PolicyError{Message: fmt.Sprintf("No receipt %s in this project", id)}
+		return nil, &PolicyError{Message: "No receipt" + receiptIDSuffix(id) + " in this project. Use proofmemory list to find receipt IDs."}
 	}
 	return state, nil
+}
+
+func receiptIDSuffix(id string) string {
+	if id == "" || idPattern.FindString(id) != id {
+		return ""
+	}
+	safe, err := security.Redact(id, security.Options{})
+	if err != nil || safe != id {
+		return ""
+	}
+	return " " + id
 }
 
 func recordOrder(records []any) []string {
@@ -324,10 +335,10 @@ func Publication(repo, id string, datapackID, memoryID *string) (*jsjson.Object,
 	}
 	found := history[id]
 	if found == nil {
-		return nil, &PolicyError{Message: "No such receipt in this project"}
+		return nil, &PolicyError{Message: "No receipt" + receiptIDSuffix(id) + " in this project. Use proofmemory list to find receipt IDs."}
 	}
 	if found.Status != "verified" && found.Status != "shared" {
-		return nil, &PolicyError{Message: fmt.Sprintf("%s is %s, so it cannot be shared", id, found.Status)}
+		return nil, &PolicyError{Message: fmt.Sprintf("Receipt%s is %s, so it cannot be shared. Use proofmemory show ID for details", receiptIDSuffix(id), found.Status)}
 	}
 	receipt := found.Receipt
 	tests, _ := receipt.Get("tests").([]any)
@@ -395,7 +406,7 @@ func Publication(repo, id string, datapackID, memoryID *string) (*jsjson.Object,
 		return nil, err
 	}
 	if raw != jsjson.CanonicalJSON(redacted) {
-		return nil, &PolicyError{Message: "Possible secret in publication. Check the receipt and destination."}
+		return nil, &PolicyError{Message: "Possible secret in publication for receipt" + receiptIDSuffix(id) + ". Review it with proofmemory show ID and check MEKO_DATAPACK_ID."}
 	}
 	fields.Set("digest", gate.Digest(raw))
 	return fields, nil

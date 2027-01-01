@@ -2060,7 +2060,7 @@
         "at": "<TIMESTAMP>",
         "baseSha": "71a3eb1c309d998d0d532d92ed9a440af8a04cd3",
         "claim": "API handlers return errors as { error: { code, message } }, never as a plain string.",
-        "detail": "The patch does not apply to baseSha",
+        "detail": "The patch does not apply to baseSha. Regenerate it with git diff --binary against that commit.",
         "hash": "<HASH_16>",
         "id": "PM-36d0cdc48bca355f",
         "node": "<NODE>",
@@ -2106,7 +2106,7 @@
         "at": "<TIMESTAMP>",
         "baseSha": "71a3eb1c309d998d0d532d92ed9a440af8a04cd3",
         "claim": "API handlers return errors as { error: { code, message } }, never as a plain string.",
-        "detail": "The patch does not apply to baseSha",
+        "detail": "The patch does not apply to baseSha. Regenerate it with git diff --binary against that commit.",
         "hash": "<HASH_18>",
         "id": "PM-681fec0d38bbf92a",
         "node": "<NODE>",
@@ -2129,7 +2129,7 @@
   "rejections/does-not-apply/cli-does-not-apply": {
     "exit": 3,
     "files": {},
-    "stdout": "{\n  \"type\": \"receipt\",\n  \"id\": \"PM-681fec0d38bbf92a\",\n  \"baseSha\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"claim\": \"API handlers return errors as { error: { code, message } }, never as a plain string.\",\n  \"paths\": [\n    \"src/api\"\n  ],\n  \"reason\": \"Clients switch on error.code.\",\n  \"ruleKey\": \"api.error-envelope\",\n  \"agent\": \"claude_code\",\n  \"policy\": 1,\n  \"patchHash\": \"255af7fc5b41308a831e98b610235548d953f43317338766040786344fa2de90\",\n  \"node\": \"<NODE>\",\n  \"platform\": \"<PLATFORM>\",\n  \"at\": \"<TIMESTAMP>\",\n  \"verdict\": \"rejected\",\n  \"detail\": \"The patch does not apply to baseSha\",\n  \"seq\": 18,\n  \"prevHash\": \"<HASH_17>\",\n  \"hash\": \"<HASH_18>\",\n  \"tests\": []\n}\n",
+    "stdout": "{\n  \"type\": \"receipt\",\n  \"id\": \"PM-681fec0d38bbf92a\",\n  \"baseSha\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"claim\": \"API handlers return errors as { error: { code, message } }, never as a plain string.\",\n  \"paths\": [\n    \"src/api\"\n  ],\n  \"reason\": \"Clients switch on error.code.\",\n  \"ruleKey\": \"api.error-envelope\",\n  \"agent\": \"claude_code\",\n  \"policy\": 1,\n  \"patchHash\": \"255af7fc5b41308a831e98b610235548d953f43317338766040786344fa2de90\",\n  \"node\": \"<NODE>\",\n  \"platform\": \"<PLATFORM>\",\n  \"at\": \"<TIMESTAMP>\",\n  \"verdict\": \"rejected\",\n  \"detail\": \"The patch does not apply to baseSha. Regenerate it with git diff --binary against that commit.\",\n  \"seq\": 18,\n  \"prevHash\": \"<HASH_17>\",\n  \"hash\": \"<HASH_18>\",\n  \"tests\": []\n}\n",
     "stderr": ""
   },
   "rejections/escaping-patch/chain-escaping-patch-ledger": {
@@ -2485,7 +2485,7 @@
         "at": "<TIMESTAMP>",
         "baseSha": "71a3eb1c309d998d0d532d92ed9a440af8a04cd3",
         "claim": "API handlers return errors as { error: { code, message } }, never as a plain string.",
-        "detail": "The patch does not apply to baseSha",
+        "detail": "The patch does not apply to baseSha. Regenerate it with git diff --binary against that commit.",
         "hash": "<HASH_16>",
         "id": "PM-36d0cdc48bca355f",
         "node": "<NODE>",
@@ -2508,7 +2508,7 @@
   "rejections/escaping-patch/cli-escaping-patch": {
     "exit": 3,
     "files": {},
-    "stdout": "{\n  \"type\": \"receipt\",\n  \"id\": \"PM-36d0cdc48bca355f\",\n  \"baseSha\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"claim\": \"API handlers return errors as { error: { code, message } }, never as a plain string.\",\n  \"paths\": [\n    \".\"\n  ],\n  \"reason\": \"Clients switch on error.code.\",\n  \"ruleKey\": \"api.error-envelope\",\n  \"agent\": \"claude_code\",\n  \"policy\": 1,\n  \"patchHash\": \"842236e9caec1cb44e3e12635c649f47a2dbfac8dd08607139749e382387abff\",\n  \"node\": \"<NODE>\",\n  \"platform\": \"<PLATFORM>\",\n  \"at\": \"<TIMESTAMP>\",\n  \"verdict\": \"rejected\",\n  \"detail\": \"The patch does not apply to baseSha\",\n  \"seq\": 16,\n  \"prevHash\": \"<HASH_15>\",\n  \"hash\": \"<HASH_16>\",\n  \"tests\": []\n}\n",
+    "stdout": "{\n  \"type\": \"receipt\",\n  \"id\": \"PM-36d0cdc48bca355f\",\n  \"baseSha\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"claim\": \"API handlers return errors as { error: { code, message } }, never as a plain string.\",\n  \"paths\": [\n    \".\"\n  ],\n  \"reason\": \"Clients switch on error.code.\",\n  \"ruleKey\": \"api.error-envelope\",\n  \"agent\": \"claude_code\",\n  \"policy\": 1,\n  \"patchHash\": \"842236e9caec1cb44e3e12635c649f47a2dbfac8dd08607139749e382387abff\",\n  \"node\": \"<NODE>\",\n  \"platform\": \"<PLATFORM>\",\n  \"at\": \"<TIMESTAMP>\",\n  \"verdict\": \"rejected\",\n  \"detail\": \"The patch does not apply to baseSha. Regenerate it with git diff --binary against that commit.\",\n  \"seq\": 16,\n  \"prevHash\": \"<HASH_15>\",\n  \"hash\": \"<HASH_16>\",\n  \"tests\": []\n}\n",
     "stderr": ""
   },
   "rejections/jsx-not-test/chain-jsx-not-test-ledger": {
@@ -4266,7 +4266,7 @@
         "at": "<TIMESTAMP>",
         "baseSha": "71a3eb1c309d998d0d532d92ed9a440af8a04cd3",
         "claim": "API handlers return errors as { error: { code, message } }, never as a plain string.",
-        "detail": "The patch does not apply to baseSha",
+        "detail": "The patch does not apply to baseSha. Regenerate it with git diff --binary against that commit.",
         "hash": "<HASH_16>",
         "id": "PM-36d0cdc48bca355f",
         "node": "<NODE>",

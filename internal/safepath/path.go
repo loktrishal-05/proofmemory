@@ -6,12 +6,29 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 )
 
 var ErrHardLink = errors.New("refusing a hard-linked file")
 var ErrSymlink = errors.New("Symbolic link in path")
+
+// TrackableGitDir reports whether dir is inside the checkout without a .git
+// component. Resolve paths to account for links and Windows short names.
+func TrackableGitDir(repo, dir string) bool {
+	if resolved, err := filepath.EvalSymlinks(repo); err == nil {
+		repo = resolved
+	}
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = resolved
+	}
+	rel, err := filepath.Rel(repo, dir)
+	if err != nil || filepath.IsAbs(rel) || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return false
+	}
+	return !slices.Contains(strings.Split(rel, string(filepath.Separator)), ".git")
+}
 
 func SafePath(base, untrusted string) (string, error) {
 	trimmed := strings.TrimFunc(untrusted, func(r rune) bool {
