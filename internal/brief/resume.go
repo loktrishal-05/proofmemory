@@ -231,7 +231,7 @@ func (r *resumeReport) rulesAt(head string, active, current []*store.State, runs
 		proof := item.Receipt
 		id := proof.String("id")
 		displayID := id
-		if strings.ContainsAny(id, "\r\n\u0085\u2028\u2029") {
+		if !receiptID.MatchString(id) {
 			displayID = quoted(id)
 		}
 		key := quoted(proof.Get("ruleKey"))

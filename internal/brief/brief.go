@@ -250,12 +250,21 @@ func CloseNote(repo, id, agent string, goalID ...string) (string, error) {
 	return appendEntry(repo, "close", id, agent, nil, false, false, goalID...)
 }
 
+var noteID = regexp.MustCompile(`^B-[0-9a-f]{16}$`)
+
+var receiptID = regexp.MustCompile(`^PM-[0-9a-f]{16}$`)
+
 var lineBreaks = strings.NewReplacer("\u0085", "\\u0085", "\u2028", "\\u2028", "\u2029", "\\u2029")
 
 func formatLine(note *jsjson.Object) string {
 	idPart := ""
 	if isOpen(note) || note.Get("kind") == "goal" {
-		idPart = " " + note.String("id")
+		id := note.String("id")
+		// A hand-written ID must not forge another line.
+		if !noteID.MatchString(id) {
+			id = jsjson.Stringify(id, 0)
+		}
+		idPart = " " + id
 	}
 	row := fmt.Sprintf(
 		"[unproven] %s%s (%s) %s\n",
