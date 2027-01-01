@@ -85,9 +85,9 @@ The [protocol](https://github.com/loktrishal-05/proofmemory/blob/main/benchmark/
 | Followed the rule | No memory | Ordinary Meko | Gate only | Meko + ProofMemory |
 | --- | --- | --- | --- | --- |
 | Matched runs (primary) | 6/24 | 18/24 | 21/24 | 24/24 |
-| All recorded runs (added after seeing the results) | 10/30 | 18/30 | 21/30 | 30/30 |
+| All recorded runs (added after seeing the results) | 10/30 | 18/30 | 22/30 | 30/30 |
 
-Of 120 recorded runs, 108 finished. In the other 12, Codex wrote no target file, six times with ordinary Meko and six with gate only. The second row counts each as a failure to follow the rule. The runner did not save what Codex said, so the reasons are unknown.
+Of 120 recorded runs, 109 finished. In the other 11, Codex wrote no target file, six times with ordinary Meko and five with gate only. The 12 unfinished on 29 December were retried once on 2 January, and one finished. The second row counts each as a failure to follow the rule. The runner did not save what Codex said, so the reasons are unknown.
 
 ### Retrieval measurement (1 January 2027)
 

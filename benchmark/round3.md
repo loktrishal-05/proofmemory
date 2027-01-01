@@ -41,3 +41,7 @@ Codex wrote no target file in 12 runs, six with ordinary Meko and six with gate
 only. The runner did not save what the agent said. In one separate repeat of
 `retries` with ordinary Meko, Codex stopped to ask which of two conflicting notes
 to use. We do not know why the 12 recorded runs stopped.
+
+## Retry (2027-01-02)
+
+The 12 unfinished runs were retried once, with codex-cli 0.180.0 and the current Go code in place of the TypeScript program used on 29 December. One finished; 109 of 120 are now finished. The matched comparison did not change.
