@@ -11,12 +11,15 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/loktrishal-05/proofmemory/internal/brief"
 	contextfit "github.com/loktrishal-05/proofmemory/internal/context"
 	"github.com/loktrishal-05/proofmemory/internal/gate"
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
 	"github.com/loktrishal-05/proofmemory/internal/memory"
+	"github.com/loktrishal-05/proofmemory/internal/stats"
 	"github.com/loktrishal-05/proofmemory/internal/store"
 )
 
@@ -106,6 +109,18 @@ func toolsList() []any {
 					"text", textSchema("Working note, up to 1024 characters."),
 					"agent", textSchema("Name of the agent adding the note."),
 					"id", textSchema("Open entry ID to close."),
+				),
+			),
+		),
+		jsjson.New(
+			"name", "resume",
+			"description", "Resume offline with the task goal, open work, rules replayed at HEAD and changed paths.",
+			"inputSchema", jsjson.New(
+				"type", "object",
+				"additionalProperties", false,
+				"properties", jsjson.New(
+					"since", textSchema("Commit or ref for changed paths. Defaults to the goal commit or HEAD."),
+					"maxBytes", jsjson.New("type", "integer", "minimum", 0, "maximum", maxSafeInt, "default", brief.ResumeBytes),
 				),
 			),
 		),
@@ -278,6 +293,28 @@ func callTool(repo, name string, args *jsjson.Object) (string, error) {
 			return "", err
 		}
 		return jsjson.Stringify(formatReceiptState(state), 2), nil
+	case "resume":
+		if !allIn(args.Keys(false), []string{"since", "maxBytes"}) {
+			return "", errors.New("resume accepts only since and maxBytes")
+		}
+		var since *string
+		if raw := args.Get("since"); raw != jsjson.Undefined {
+			ref, ok := raw.(string)
+			if !ok {
+				return "", errors.New("since must be a string")
+			}
+			since = &ref
+		}
+		var maxBytes *int
+		if raw := args.Get("maxBytes"); raw != jsjson.Undefined {
+			n, ok := isSafeNonNegInt(raw)
+			if !ok {
+				return "", errors.New("maxBytes must be a non-negative safe integer")
+			}
+			maxBytes = &n
+		}
+		result, err := brief.Resume(repo, since, maxBytes)
+		return result.Text, err
 	case "get_brief":
 		for _, key := range args.Keys(false) {
 			if key != "maxBytes" {
@@ -338,7 +375,7 @@ func rpcError(code int, message string) *jsjson.Object {
 	return jsjson.New("error", jsjson.New("code", code, "message", message))
 }
 
-func handle(repo string, request *jsjson.Object) *jsjson.Object {
+func handle(repo string, request *jsjson.Object, loadEnv func() error) *jsjson.Object {
 	invalid := func() *jsjson.Object {
 		return rpcError(-32602, "Invalid params")
 	}
@@ -371,24 +408,44 @@ func handle(repo string, request *jsjson.Object) *jsjson.Object {
 		if !ok || name == "" {
 			return invalid()
 		}
+		started := time.Now()
+		var text string
+		var err error
 		args := jsjson.New()
 		if rawArgs := params.Get("arguments"); rawArgs != jsjson.Undefined {
 			obj, ok := rawArgs.(*jsjson.Object)
 			if !ok || obj == nil {
-				return invalid()
+				if name != "resume" {
+					return invalid()
+				}
+				err = errors.New("resume arguments must be an object")
 			}
 			args = obj
 		}
-		text, err := callTool(repo, name, args)
-		if err != nil {
-			return jsjson.New("result", jsjson.New(
-				"isError", true,
-				"content", []any{jsjson.New("type", "text", "text", err.Error())},
-			))
+		if name != "resume" && loadEnv != nil {
+			err = loadEnv()
 		}
-		return jsjson.New("result", jsjson.New(
-			"content", []any{jsjson.New("type", "text", "text", text)},
-		))
+		if err == nil {
+			text, err = callTool(repo, name, args)
+		}
+		if err != nil {
+			text = err.Error()
+		}
+		if stats.Enabled() {
+			// Unknown tool names are caller input and can contain arbitrary text.
+			switch name {
+			case "submit_decision", "recall_decisions", "get_receipt", "get_brief", "update_brief", "resume":
+			default:
+				name = "unknown"
+			}
+			_ = stats.Record(repo, stats.EventFor(name, []byte(text), time.Since(started).Milliseconds()))
+		}
+		result := jsjson.New()
+		if err != nil || name == "resume" {
+			result.Set("isError", err != nil)
+		}
+		result.Set("content", []any{jsjson.New("type", "text", "text", text)})
+		return jsjson.New("result", result)
 	default:
 		return rpcError(-32601, "Unknown method")
 	}
@@ -419,6 +476,15 @@ func Serve(repo string) error {
 }
 
 func ServeIO(repo string, in io.Reader, out io.Writer) error {
+	return ServeWithEnv(repo, in, out, nil)
+}
+
+// ServeWithEnv defers CLI environment loading until a tool other than resume
+// needs it. Listing tools and resuming offline must work without a readable .env.
+func ServeWithEnv(repo string, in io.Reader, out io.Writer, loadEnv func() error) error {
+	if loadEnv != nil {
+		loadEnv = sync.OnceValue(loadEnv)
+	}
 	write := func(fields *jsjson.Object) error {
 		msg := jsjson.New("jsonrpc", "2.0")
 		for _, key := range fields.Keys(false) {
@@ -463,7 +529,7 @@ func ServeIO(repo string, in io.Reader, out io.Writer) error {
 		}
 		if id != jsjson.Undefined {
 			reply := jsjson.New("id", id)
-			outcome := handle(repo, request)
+			outcome := handle(repo, request, loadEnv)
 			for _, key := range outcome.Keys(false) {
 				reply.Set(key, outcome.Get(key))
 			}

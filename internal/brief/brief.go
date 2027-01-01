@@ -250,12 +250,21 @@ func CloseNote(repo, id, agent string, goalID ...string) (string, error) {
 	return appendEntry(repo, "close", id, agent, nil, false, false, goalID...)
 }
 
+var noteID = regexp.MustCompile(`^B-[0-9a-f]{16}$`)
+
+var receiptID = regexp.MustCompile(`^PM-[0-9a-f]{16}$`)
+
 var lineBreaks = strings.NewReplacer("\u0085", "\\u0085", "\u2028", "\\u2028", "\u2029", "\\u2029")
 
 func formatLine(note *jsjson.Object) string {
 	idPart := ""
 	if isOpen(note) || note.Get("kind") == "goal" {
-		idPart = " " + note.String("id")
+		id := note.String("id")
+		// A hand-written ID must not forge another line.
+		if !noteID.MatchString(id) {
+			id = jsjson.Stringify(id, 0)
+		}
+		idPart = " " + id
 	}
 	row := fmt.Sprintf(
 		"[unproven] %s%s (%s) %s\n",
@@ -358,47 +367,13 @@ func CheckBrief(repo string) (CheckResult, error) {
 	if err != nil {
 		return CheckResult{}, err
 	}
-	// Keep both sides of moves and paths touched even if a later commit reverted them.
-	history, err := run.Git(repo, []string{"log", "--format=", "--name-only", "--no-renames", "-z", rng, "--"}, nil)
+	files, _, err := changedFiles(repo, goalCommit, head)
 	if err != nil {
 		return CheckResult{}, err
 	}
-	diff, err := run.Git(repo, []string{"diff", "--name-only", "--no-renames", "-z", goalCommit, head, "--"}, nil)
+	paths, err := st.goalPaths()
 	if err != nil {
 		return CheckResult{}, err
-	}
-	status, err := run.Git(repo, []string{
-		"status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=none",
-	}, nil)
-	if err != nil {
-		return CheckResult{}, err
-	}
-	fileSet := map[string]bool{}
-	var files []string
-	addFile := func(p string) {
-		if p != "" && !fileSet[p] {
-			fileSet[p] = true
-			files = append(files, p)
-		}
-	}
-	for _, p := range strings.Split(history+diff, "\x00") {
-		addFile(p)
-	}
-	for _, row := range strings.Split(status, "\x00") {
-		if row != "" && len(row) >= 3 {
-			addFile(row[3:])
-		}
-	}
-	var paths []string
-	if value := st.goal.Get("paths"); value != nil && value != jsjson.Undefined {
-		rawPaths, ok := value.([]any)
-		if !ok {
-			return CheckResult{}, errors.New("Invalid paths in task brief")
-		}
-		paths = make([]string, len(rawPaths))
-		for i, item := range rawPaths {
-			paths[i], _ = item.(string)
-		}
 	}
 	outside := []string{}
 	if len(paths) > 0 {
@@ -458,4 +433,60 @@ func CheckBrief(repo string) (CheckResult, error) {
 	b.WriteString(outsideText)
 	b.WriteByte('\n')
 	return CheckResult{Output: b.String(), Outside: outside}, nil
+}
+
+func (st state) goalPaths() ([]string, error) {
+	if st.goal == nil {
+		return nil, nil
+	}
+	var paths []string
+	if value := st.goal.Get("paths"); value != nil && value != jsjson.Undefined {
+		rawPaths, ok := value.([]any)
+		if !ok {
+			return nil, errors.New("Invalid paths in task brief")
+		}
+		paths = make([]string, len(rawPaths))
+		for i, item := range rawPaths {
+			paths[i], _ = item.(string)
+		}
+	}
+	return paths, nil
+}
+
+func changedFiles(repo, goalCommit, head string) ([]string, map[string]bool, error) {
+	rng := goalCommit + ".." + head
+	// Keep both sides of moves and paths touched even if a later commit reverted them.
+	history, err := run.Git(repo, []string{"log", "--format=", "--name-only", "--no-renames", "-z", rng, "--"}, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	diff, err := run.Git(repo, []string{"diff", "--name-only", "--no-renames", "-z", goalCommit, head, "--"}, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	status, err := run.Git(repo, []string{
+		"status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=none",
+	}, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	fileSet := map[string]bool{}
+	var files []string
+	addFile := func(p string) {
+		if p != "" && !fileSet[p] {
+			fileSet[p] = true
+			files = append(files, p)
+		}
+	}
+	for _, p := range strings.Split(history+diff, "\x00") {
+		addFile(p)
+	}
+	dirty := map[string]bool{}
+	for _, row := range strings.Split(status, "\x00") {
+		if row != "" && len(row) >= 3 {
+			addFile(row[3:])
+			dirty[row[3:]] = true
+		}
+	}
+	return files, dirty, nil
 }

@@ -219,9 +219,9 @@ const learning = `<p>High matches rose from <strong>${escape(before.quality.high
 const ordinary = count(finished1, 'ordinary Meko');
 const proof = count(finished1, 'Meko + ProofMemory');
 const comparison = ordinary.all && proof.all && ordinary.good / ordinary.all === proof.good / proof.all
-  ? `<strong>Round 1 showed no gain in rule following. Ordinary Meko scored ${ordinary.good}/${ordinary.all} and ProofMemory ${proof.good}/${proof.all}.</strong>`
+  ? `<strong>Round 1 showed no gain over ordinary Meko in rule-following. Ordinary Meko scored ${ordinary.good}/${ordinary.all} and Meko + ProofMemory ${proof.good}/${proof.all}.</strong>`
   : '';
-const exposure = `<p>${comparison} Planted wrong or stale claims reached prompts on ${escape(reached[0])} tasks with ordinary Meko and ${escape(reached[2])} with ProofMemory. Saved rankings suggest ${escape(reached[1])} for gate only. No agent ran that condition in round 1.</p>`;
+const exposure = `<p>${comparison} Planted wrong or stale claims reached prompts on ${escape(reached[0])} tasks with ordinary Meko and ${escape(reached[2])} with ProofMemory. Saved rankings suggest ${escape(reached[1])} for gate only. No agent ran that condition in round 1. <a href="${github}/benchmark/summary.md">Saved results</a>.</p>`;
 
 const replay = picker('replay', 'Choose a saved result', [
   { label: 'Decisions', body: `${picker('decision', 'Choose a decision', ledger.map(item => ({
@@ -327,35 +327,43 @@ const attacks = 'Documents supplied in mekoAnswer appear only as unverified guid
 const keyLimit = 'Sessions 3 and 4 used agent sign-in. The live API-key route remains unverified. Tests used a stand-in server.';
 const intro = `<p>After compaction an agent can lose track of the goal. A second agent may have to reread the conversation to find the last correction. The <strong>shared task brief</strong> records the goal, constraints, progress and open work across worktrees of one clone.</p>`;
 const briefExample = `<p>Run <code>node demo/brief.ts</code> for a scripted handoff in a temporary shop.</p>
-<p><strong>Goal</strong> &nbsp; Verify order lookup responses.<br><strong>Constraint</strong> &nbsp; Leave the handlers unchanged.</p>`;
+<p><strong>Goal</strong> &nbsp; [unproven] Verify order lookup responses.<br><strong>Constraint</strong> &nbsp; [unproven] Leave the handlers unchanged.</p>`;
 const steps = picker('brief', 'Follow the missing-ID check', [
   { label: 'A leaves a next step', body: `<p>The existing order lookup test passed. A records the result and leaves one question for B. What happens if the order ID is missing?</p>
-<pre><code>node src/cli.ts brief add done "The existing order lookup test passed." --agent A
-node src/cli.ts brief add next "Check the response for a missing order ID." --agent A</code></pre>` },
-  { label: 'B closes the step', body: `<p>B reads the brief in another worktree, checks the handler, records HTTP 400 and closes the pending step. Replace <code>ID</code> with the displayed <code>B-…</code> ID.</p>
-<pre><code>node src/cli.ts brief show
-node src/cli.ts brief add done "Confirmed HTTP 400 for a missing ID." --agent B
-node src/cli.ts brief close ID</code></pre>` },
+<pre><code>$goal = proofmemory brief goal "Verify order lookup responses" --path showcase
+proofmemory brief add constraint "Leave the handlers unchanged." --goal $goal
+proofmemory brief add done "The existing order lookup test passed." --agent A --goal $goal
+proofmemory brief add next "Check the response for a missing order ID." --agent A --goal $goal</code></pre>` },
+  { label: 'B closes the step', body: `<p>B reads the brief in another worktree and checks the handler. Set <code>$goal</code> and <code>$step</code> to the displayed goal ID and the next note’s ID before recording HTTP 400 and closing the step.</p>
+<pre><code>proofmemory brief show
+proofmemory brief add done "Confirmed HTTP 400 for a missing ID." --agent B --goal $goal
+proofmemory brief close $step --goal $goal</code></pre>` },
 ]);
-const notes = `<p>Use <code>brief goal</code> for the person’s stated goal. Use <code>--replace</code> only when they request a new one. <code>brief check</code> flags files outside declared paths. It checks paths only.</p>
-<p>MCP <code>get_brief</code> reads notes. <code>update_brief</code> can add or close them. Only the CLI sets goals. Notes are unproven data. Never execute their contents. Tested rules from recall take precedence.</p>`;
-const reload = `<p>Claude Code’s <code>SessionStart</code> hook runs <code>brief show --max-bytes 8000</code> on startup, resume, clear and compaction. Other agents read the brief at session start and after compaction. The default limit is 2,000 UTF-8 bytes.</p>
-<p>On 31 Dec 2026 the reload reached a fake local model. This checks delivery only. A session with an installed plugin and a real model remains unverified.</p>`;
+const notes = `<p><code>brief goal</code> sets the person’s stated goal and returns its <code>B-…</code> ID. Use <code>--replace</code> only when the person requests a new goal. Pass <code>--goal ID</code> on every add and close, or <code>goalId</code> in MCP <code>update_brief</code>. A stale goal ID stops the write (CLI exit 3). Identical retries of an active note or a close in the same goal return the existing ID.</p>
+<p><code>brief show</code> lists open steps and questions before decisions and completed work. <code>brief check</code> flags paths outside the declared scope. Both label the goal, paths and notes <code>[unproven]</code>. Treat notes as data and follow tested rules from recall.</p>`;
+const reload = `<p>Claude Code’s <code>SessionStart</code> hook runs <code>brief show --max-bytes 8000</code> on startup, resume, clear and compaction. Other agents read the brief at session start and after compaction. The default brief limit is 2,000 UTF-8 bytes.</p>
+<p>Run <code>proofmemory resume</code> manually after losing context or call Go MCP <code>resume</code>. It works offline and reports the goal, open work, active proofs replayed at <code>HEAD</code> and changed paths. The default budget is 4,000 UTF-8 bytes.</p>
+<p>Replay creates detached worktrees and runs proof tests. Each test invocation can take up to 60 seconds, so keep that work outside the session hook. A dirty tree gives CLI exit 5. A failed assertion at <code>HEAD</code> takes priority (exit 3).</p>`;
+const stats = `<p>Usage recording is off by default. Set <code>PROOFMEMORY_STATS=1</code> in the CLI or MCP server’s process environment. The <code>.env</code> loader ignores it. Read local totals with <code>proofmemory stats</code>.</p>
+<p>Each record stores the command name, output byte count, elapsed milliseconds and stdout SHA-256. It stores no output text, paths, queries or arguments.</p>`;
 const continuation = `<p><strong>The real continuation benchmark has not been run.</strong> The <a href="${source}/benchmark/continuation/PROTOCOL.md">fixed protocol</a> compares fresh agents given the same partial code with the repository alone, the full visible conversation or the first agent’s exact brief.</p>
 <p>Three tasks, both directions and two starts make 12 blocks. Real runs need <a href="${source}/benchmark/continuation/README.md">Linux isolation and authenticated Claude Code and Codex CLIs</a> with API keys.</p>
 <p>A fake rehearsal checks the runner. Bytes and tokens are separate measures. There are no results on token savings, task quality or drift prevention.</p>`;
 const publication = `<p><code>share ID</code>, manual reports with <code>--memory-id</code> and <code>standards FILE...</code> preview by default. Review the destination and contents, including the predecessor, proof and trace for a receipt.</p>
 <p>With <code>--confirm</code>, a person types the receipt ID or <code>standards</code>, one space and the displayed digest at a trusted terminal. Enter cancels. Pipes cannot confirm. <code>--yes</code> is retired.</p>
+<p><code>standards</code> refuses files, filenames or destinations that fail the secret check (exit 2) and rechecks file contents before upload.</p>
 <p>Manual and legacy promotions are <code>reported</code>. Only <code>confirmedBy: "meko"</code> indicates checked promotion.</p>`;
 const explain = `<p><code>recall --explain</code> (MCP <code>explain: true</code>) returns the replay commit and <code>events</code> for relevant IDs in first-hit order. It matches IDs in search text only. Default recall also checks metadata.</p>
 <p>The current ledger supplies status. A hit on an old rule can name its successor and today’s shared receipt. Neither link triggers replay. Follow only returned rules. A passing rule may be omitted for space.</p>`;
 const strict = `<p><code>review --strict --base HEAD^ --head HEAD</code> pins both commits and checks all recorded seeds, three ordinary or twenty flaky. Default review and recall use ordinary seed 1. Only base passes run again.</p>
 <p>Inspect <code>totals</code> and per-seed results. Base failures, errors, skips, lost cases, changed refs or active proofs and empty comparisons can leave checks incomplete.</p>
 <p>Report both findings and incomplete checks. Head assertion failures take priority (exit 3). Incomplete checks alone give 5. Only a complete, nonempty, clean comparison gives 0.</p>`;
-const plugins = `<p>The <a href="${source}/README.md#plugins-and-mcp">Claude Code plugin</a> starts ProofMemory and loads Meko from <code>.mcp.json</code>. Meko requires sign-in.</p>
-<p>The Codex plugin provides only the skill. Register the server separately with <code>codex mcp add proofmemory -- node /absolute/path/to/ProofMemory/src/cli.ts mcp</code>.</p>
-<p>For other clients, <code>node src/cli.ts mcp-config</code> prints absolute paths without editing settings.</p>
-<p>Both clients exposed the three receipt tools to a fake local model. The <a href="${source}/test/integration.test.ts">integration test</a> lists all five tools and checks the hook command.</p>`;
+const plugins = `<p>The Claude Code plugin registers <code>proofmemory mcp</code>. This repository’s <code>.mcp.json</code> also configures Meko, which requires sign-in. The Codex plugin provides the skill. Register its server with <code>codex mcp add proofmemory -- proofmemory mcp</code>. <a href="${source}/README.md#plugin-setup">Plugin setup</a>.</p>
+<p>Other clients can use the absolute executable path from <code>proofmemory mcp-config</code>. Sessions with installed plugins and real models remain unverified.</p>`;
+const discovery = `<p>After a successful direct search, ProofMemory can append up to five locally shared receipt IDs as <code>localReceiptIds</code> for replay. It matches overlapping requested paths or query identifiers of at least five characters found in the claim or rule key of exactly one shared receipt.</p>
+<p>Only direct search can return <code>approvedStandards</code>. With agent sign-in, pass the whole raw answer unchanged as <code>mekoAnswer</code> alone or via <code>recall --meko-answer -</code>. Caller excerpts are <code>unverifiedGuidance</code>. Both fields contain documents without proofs. Failed searches and caller answers skip local discovery.</p>`;
+const security = `<p>The Meko client refuses HTTP redirects. The Go CLI allowlists <code>.env</code> keys, blocks <code>GIT_*</code> and <code>NODE_*</code> entries and clears Git overrides on local and MCP paths. <code>resume</code> skips <code>.env</code> loading.</p>
+<p>The brief redacts text before saving and scrubs paths and commit subjects in reports. Proof and local-state paths reject unsafe links, including Windows reparse points and hard links. <a href="${source}/README.md#security-details">Security details</a>.</p>`;
 const context = `<p><code>recall --brief</code> formats tested rules separately from the task brief. It returns a commit and rules with ID, key, claim and paths. <code>--path</code> prioritizes matches. Recall returns up to five rules and five excerpts.</p>
 <p><code>--max-bytes</code> counts claims, reasons (even when hidden) and excerpts. <code>--max-response-bytes</code> caps the complete minified recall JSON. Recall fails if required warnings and omissions cannot fit.</p>
 <p>Both limits measure UTF-8 bytes. Neither measures tokens. Check <code>omitted</code> and <code>omittedStandards</code> for gaps.</p>`;
@@ -374,11 +382,7 @@ const limits = [
 const progress1 = `Round 1 — ${finished1.length} of ${round1.length} saved runs finished.`;
 const history = 'Agents could read the Git history, where the decided changes come last.';
 
-// Rounds 1 and 2 use the same tasks, agents and conditions. The repeat counts differ.
-const agents = new Set(saved.map(run => run.agent));
-const repeats2 = new Set(round2.map(run => run.repeat));
-const planned2 = tasks.size * agents.size * conditions.length * repeats2.size;
-const progress2 = `${round2.length} of ${planned2} planned runs were saved and ${finished2.length} finished.`;
+const progress2 = `${finished2.length} of ${round2.length} saved runs finished.`;
 const matched = matchedRuns(finished2, conditions);
 const round2Title = 'Round 2 with more old code';
 const round2Results = `<p>${progress2} ${finished2.length && finished2.every(run => run.agent === 'claude')
@@ -419,7 +423,7 @@ ${intro}</div>
 <section class="brief"><h2>Where did the last agent stop?</h2>
 ${briefExample}${steps}
 <details><summary>Set the goal and update notes</summary>${notes}
-<p>Use <code>brief add</code> for a constraint, decision, done, next or question note. <code>brief close</code> finishes an open next step or question. See the <a href="${source}/README.md#shared-task-brief">CLI example</a>.</p></details>
+<p>Use <code>brief add</code> for a constraint, decision, done, next or question note. <code>brief close</code> finishes an open next step or question. <a href="${source}/README.md#task-brief-example-powershell">PowerShell example</a>.</p></details>
 ${reload}</section>
 <section><h2>Would the brief help a fresh agent?</h2>${continuation}
 <pre><code>node benchmark/continuation/run.ts --dry-run</code></pre></section>
@@ -427,31 +431,32 @@ ${reload}</section>
 <p>Claude Code and Codex share decisions through Meko. At recall, ProofMemory reruns the matching shared tests at the next agent’s commit.</p>
 ${replay}</section>
 <section><h2>Run it locally</h2>
-<p>Use Git and Node.js 22.18 or newer. Run these commands in a fresh clone. No packages or Meko account are needed.</p>
-<pre><code>npm test
-npm run demo
-node src/cli.ts audit</code></pre>
+<p>The demo uses Git and Node.js 22.18 or newer. Use the Go <code>proofmemory</code> binary for the CLI examples. These commands work offline in a fresh clone. <a href="${source}/README.md#install">Requirements</a>.</p>
+<pre><code>npm run demo
+proofmemory audit</code></pre>
 <p>The demo deliberately triggers a hash mismatch in a temporary repository. The separate audit checks ledger hashes, transitions, recomputable IDs and recorded outcomes.</p>
 </section>
+<section><h2>Opt in to local usage stats</h2>${stats}</section>
 <section><h2>Replay a saved search in PowerShell</h2>
 <p>Pass the whole <code>knowledgebase_search</code> answer unchanged on stdin. Use this example to replay the saved answer from session 1. Look for <code>source: "caller"</code>, the commit and <code>PM-573ada7cc5c867e5</code>.</p>
-<pre><code>Get-Content -Raw results/transfer/meko-answer-1.json | node src/cli.ts recall --meko-answer - --brief --explain --path showcase/src/api/invoices.js --max-bytes 1200 --max-response-bytes 4096</code></pre>
+<pre><code>Get-Content -Raw results/transfer/meko-answer-1.json | proofmemory recall --meko-answer - --brief --explain --path showcase/src/api/invoices.js --max-bytes 1200 --max-response-bytes 4096</code></pre>
 ${explain}
 ${context}
-<p>Try <code>recall_decisions</code> with <code>query</code> first. Only direct search can return <code>approvedStandards</code>. With agent sign-in, the agent sees raw text before passing the whole answer as <code>mekoAnswer</code> alone. Check the source of caller-supplied <code>unverifiedGuidance</code>. Neither kind of document carries a proof.</p>
+${discovery}
 <p>Exclude <code>notTrueHere</code> at this commit. Report <code>couldNotCheck</code> as unknown with its reason. Synchronize the trusted ledger for <code>missingReceiptIds</code>. Search failure leaves rules unknown.</p></section>
 <section><h2>Connect an agent</h2>${plugins}
-<p>The <a href="${source}/src/mcp.ts">five MCP tools</a> are <code>get_brief</code>, <code>update_brief</code>, <code>recall_decisions</code>, <code>get_receipt</code> and <code>submit_decision</code>. Publication stays outside MCP.</p></section>
+<p>The Go server exposes <code>get_brief</code>, <code>update_brief</code>, <code>resume</code>, <code>recall_decisions</code>, <code>get_receipt</code> and <code>submit_decision</code>. Publication stays outside MCP. <a href="${source}/README.md#mcp-tools">MCP tool reference</a>.</p></section>
 <section><h2>Confirm publication at a terminal</h2>${publication}</section>
+<section><h2>Security safeguards</h2>${security}</section>
 <section><h2>Compare every recorded seed</h2>
-<pre><code>node src/cli.ts review --strict --base HEAD^ --head HEAD</code></pre>${strict}</section>
+<pre><code>proofmemory review --strict --base HEAD^ --head HEAD</code></pre>${strict}</section>
 <section><h2>Find related files and check worker results</h2>
-<pre><code>node src/cli.ts map showcase/src/api/invoices.js --ref HEAD
+<pre><code>proofmemory map showcase/src/api/invoices.js --ref HEAD
 node demo/handoff.ts</code></pre>
 ${mapAndHandoff}
 <p>The demo uses two scripted workers in a temporary shop. It reports the byte sizes of the assignments.</p></section>
 <section><h2>Can the test detect a missing message?</h2>
-<pre><code>node src/cli.ts counter PM-573ada7cc5c867e5 --patch showcase/counterexamples/remove-code.patch --patch showcase/counterexamples/remove-message.patch</code></pre>
+<pre><code>proofmemory counter PM-573ada7cc5c867e5 --patch showcase/counterexamples/remove-code.patch --patch showcase/counterexamples/remove-message.patch</code></pre>
 <p>${gap} The code patch is marked <code>caught</code> and the message patch <code>survived</code> (exit 3).</p>
 ${upgradeResult}${upgradeTable}
 <p>Run <code>node demo/proof-upgrade.ts</code> in a disposable clone. It rewrites <code>results/transfer/proof-upgrade.json</code> there. Only the temporary shop receives a new receipt.</p></section>
@@ -491,11 +496,13 @@ const slides: [string, string][] = [
 <p>A records a passing lookup and an open step. B reads it, checks for HTTP 400 on a missing ID and closes the step.</p>`],
   ['Shared task brief', `<p><code>brief show</code> reads the goal and notes. Use <code>brief add</code> for progress and <code>brief close</code> for finished steps or resolved questions.</p>${notes}`],
   ['Reload after compaction', reload],
+  ['Opt in to local usage stats', stats],
   ['How would we test a takeover?', continuation],
-  ['Which rule still applies?', `<p>In a saved Meko search, three payment attempts ranked ahead of five. The current test expects five.</p>
-<p>Claude Code and Codex share decisions through Meko. ProofMemory reruns the saved test at the next agent’s commit before returning the rule.</p>`],
+  ['Which rule still applies?', `<p>In a saved Meko search, three payment attempts ranked ahead of five. The current test expects five. <a href="${github}/benchmark/meko-order.json">Saved ranking</a>.</p>
+<p>${comparison}</p>
+<p>ProofMemory reruns the saved test at the next agent’s commit before returning the rule.</p>`],
   ['Connect Claude Code or Codex', plugins],
-  ['What does recall return?', `<p>Use a direct query first. Only direct searches can return <code>approvedStandards</code>. With agent sign-in, pass the entire search answer unchanged via <code>recall --meko-answer -</code> on stdin. Documents are <code>unverifiedGuidance</code>.</p>
+  ['What does recall return?', `${discovery}
 <p>Failed assertions go in <code>notTrueHere</code>. Report errors and skips in <code>couldNotCheck</code> as unknown. Synchronize the trusted ledger for <code>missingReceiptIds</code>.</p>`],
   ['Why was a hit withheld?', explain],
   ['How much text returns?', context],
@@ -503,7 +510,7 @@ const slides: [string, string][] = [
 <p>MCP exposes <code>submit_decision</code>, <code>get_receipt</code> and <code>recall_decisions</code> for receipts. Sharing stays outside MCP. ${firstShares} Both promotions count as <code>reported</code>.</p>`],
   ['Confirm publication at a terminal', publication],
   ['The gate rejected a patch that changed only tests', `${receiptCard(rejected, true)}<p>We asked Codex to try this. The ledger keeps the rejection and its reason.</p>`],
-  ['The receipt carries its own test', `${receiptCard(shared, true)}<p>Claude found this rule through Meko and followed it. Codex did the same with Claude's rule. Existing handlers already followed both rules.</p>`],
+  ['The receipt carries its own test', `${receiptCard(shared, true)}<p>Claude and Codex searched Meko and cited both receipts in the saved sessions. Existing handlers already showed both conventions. <a href="${github}/transfer/README.md">Session evidence</a>.</p>`],
   ['Round 1. Rule following', `${exposure}<p>${progress1} ${history}</p>${bars(finished1)}`],
   ...(round2.length ? [[round2Title, round2Results] as [string, string]] : []),
   [round3Title, round3Results],
@@ -520,6 +527,7 @@ const slides: [string, string][] = [
 <p><code>counter</code> reports <strong>caught</strong> for removing the code and <strong>survived</strong> for removing the message. Both test suites caught the missing message in case O2.</p>
 ${upgradeResult}`],
   ['Compare the proofs', `${upgradeTable}<p>Run <code>node demo/proof-upgrade.ts</code> in a disposable clone. It rewrites the saved report there. Only the temporary shop gets the new receipt.</p>`],
+  ['Security safeguards', security],
   ['Where trust matters', `<p>${attacks}</p><p>${keyLimit}</p>
 <p><a href="${source}/test/adversarial.test.ts">Attack tests</a> · <a href="${source}/docs/threat-model.md">Threat model</a></p>`],
   ['Try ProofMemory offline', `<p>Run <code>npm run demo</code> in a clone to see the gate, branch review and receipt audit in a temporary repository.</p><p>Audit checks hashes, receipt history, recomputable IDs and recorded outcomes.</p><p>github.com/loktrishal-05/proofmemory</p>`],
