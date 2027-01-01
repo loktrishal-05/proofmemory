@@ -338,6 +338,7 @@ func (r *resumeReport) fit(limit int) (string, error) {
 		}
 	}
 	trim := func(s *section, keep int) {
+		before, lines, omitted := size, s.lines, s.omitted
 		for size > limit && len(s.lines) > keep {
 			last := len(s.lines) - 1
 			size -= len(jsjson.UTF8(s.lines[last]))
@@ -345,6 +346,10 @@ func (r *resumeReport) fit(limit int) (string, error) {
 			s.lines = s.lines[:last]
 			s.omitted++
 			size += len(s.footer())
+		}
+		// Short lines can be smaller than the counter that replaces them.
+		if size > before {
+			size, s.lines, s.omitted = before, lines, omitted
 		}
 	}
 	trim(&r.paths, 0)
