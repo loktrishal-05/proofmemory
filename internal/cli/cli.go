@@ -5,8 +5,10 @@ import (
 	"bufio"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"os"
 	"os/exec"
@@ -15,6 +17,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/loktrishal-05/proofmemory/internal/brief"
 	"github.com/loktrishal-05/proofmemory/internal/codemap"
@@ -28,6 +31,7 @@ import (
 	"github.com/loktrishal-05/proofmemory/internal/memory"
 	"github.com/loktrishal-05/proofmemory/internal/run"
 	"github.com/loktrishal-05/proofmemory/internal/security"
+	"github.com/loktrishal-05/proofmemory/internal/stats"
 	"github.com/loktrishal-05/proofmemory/internal/store"
 )
 
@@ -43,6 +47,9 @@ const usage = `Usage: proofmemory <command>
   brief close ID [--goal ID]      Finish an open next or question
   brief show [--max-bytes N]      Print the active task brief (default 2000 bytes)
   brief check                     List commits and changed files, exit 3 for changes outside scope
+  resume [--since REF] [--max-bytes N]
+                                  Show the goal, open work, rules replayed at HEAD and changed paths (default 4000 bytes)
+  stats                           Print local usage totals as JSON
   map FILE [--ref REF]            Map static imports, importers, tests and ledger receipts (default HEAD)
   counter ID --patch FILE [--patch FILE...] [--ref REF]
                                   Check which changes the saved test catches (default HEAD)
@@ -119,6 +126,9 @@ func isReaderTTY(r io.Reader) bool {
 }
 
 func isWriterTTY(w io.Writer) bool {
+	if measured, ok := w.(*measuredOutput); ok {
+		w = measured.out
+	}
 	f, ok := w.(*os.File)
 	return ok && isTTY(f)
 }
@@ -374,24 +384,28 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	return code
 }
 
+type measuredOutput struct {
+	out    io.Writer
+	digest hash.Hash
+	count  int64
+}
+
+func (w *measuredOutput) Write(p []byte) (int, error) {
+	n, err := w.out.Write(p)
+	_, _ = w.digest.Write(p[:n])
+	w.count += int64(n)
+	return n, err
+}
+
 func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
-	values, err := parseArgs(args)
-	if err != nil {
-		return 0, err
-	}
+	started := time.Now()
+	values, parseErr := parseArgs(args)
 	var command, id string
 	if len(values.positionals) > 0 {
 		command = values.positionals[0]
 	}
 	if len(values.positionals) > 1 {
 		id = values.positionals[1]
-	}
-	if values.help || command == "" {
-		_, _ = fmt.Fprintln(stdout, usage)
-		if values.help {
-			return 0, nil
-		}
-		return 2, nil
 	}
 	var hasBrief bool
 	var briefSpecVal briefSpec
@@ -415,6 +429,8 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, err
 		"list":       {},
 		"show":       {},
 		"brief":      briefFlags,
+		"resume":     {"since", "max-bytes"},
+		"stats":      {},
 		"map":        {"ref"},
 		"counter":    {"patch", "ref"},
 		"share":      {"confirm", "memory-id"},
@@ -430,6 +446,44 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, err
 		"mcp":        {},
 	}
 	cmdAllowed, known := allowed[command]
+	var repo string
+	if command != "mcp" && stats.Enabled() {
+		name := command
+		switch {
+		case values.help || command == "":
+			name = "help"
+		case !known:
+			name = "unknown"
+		case hasBrief, command == "handoff" && (id == "create" || id == "check"), command == "hook" && id == "install":
+			name += " " + id
+		}
+		output := &measuredOutput{out: stdout, digest: sha256.New()}
+		stdout = output
+		defer func() {
+			event := stats.Event{
+				Command:    name,
+				Bytes:      output.count,
+				Millis:     time.Since(started).Milliseconds(),
+				OutputHash: hex.EncodeToString(output.digest.Sum(nil)),
+			}
+			if repo == "" {
+				repo, _ = run.RepoRoot(".")
+			}
+			if repo != "" {
+				_ = stats.Record(repo, event)
+			}
+		}()
+	}
+	if parseErr != nil {
+		return 0, parseErr
+	}
+	if values.help || command == "" {
+		_, _ = fmt.Fprintln(stdout, usage)
+		if values.help {
+			return 0, nil
+		}
+		return 2, nil
+	}
 	if !known {
 		return 0, &gate.InvalidInput{Message: fmt.Sprintf("Unknown command: %s\n\n%s", command, usage)}
 	}
@@ -467,7 +521,7 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, err
 		printJSON(stdout, jsjson.New("mcpServers", jsjson.New("proofmemory", proofmemory)))
 		return 0, nil
 	}
-	local := command == "counter" || command == "map" || command == "handoff" || command == "brief"
+	local := slices.Contains([]string{"counter", "map", "handoff", "brief", "resume", "stats"}, command)
 	if local || command == "mcp" {
 		clearGitOverrides()
 	}
@@ -475,7 +529,7 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, err
 	if err != nil {
 		return 0, err
 	}
-	repo, err := run.RepoRoot(cwd)
+	repo, err = run.RepoRoot(cwd)
 	if err != nil {
 		if command == "brief" && id == "show" && notGitRepoRE.MatchString(err.Error()) {
 			return 0, nil
@@ -487,18 +541,41 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, err
 	writingBrief := hasBrief && id != "show" && id != "check"
 	loadEnv := !local || search || writingBrief
 	envFile := filepath.Join(repo, ".env")
-	if command != "hook" && loadEnv && !values.staged && !values.rules {
+	loadRepoEnv := func() error {
 		if info, statErr := os.Stat(envFile); statErr == nil && !info.IsDir() {
 			if err := loadEnvFile(envFile); err != nil {
-				return 0, err
+				return err
 			}
 			if writingBrief || command == "mcp" {
 				clearGitOverrides()
 			}
 		}
+		return nil
+	}
+	if command != "hook" && command != "mcp" && loadEnv && !values.staged && !values.rules {
+		if err := loadRepoEnv(); err != nil {
+			return 0, err
+		}
 	}
 
 	switch command {
+	case "stats":
+		summary, err := stats.Show(repo)
+		if err != nil {
+			return 0, err
+		}
+		return 0, json.NewEncoder(stdout).Encode(summary)
+	case "resume":
+		budget, err := byteBudget("max-bytes", values.maxBytes, values.hasMaxBytes)
+		if err != nil {
+			return 0, err
+		}
+		result, err := brief.Resume(repo, values.since, budget)
+		if err != nil {
+			return 0, err
+		}
+		_, err = io.WriteString(stdout, result.Text)
+		return result.Code, err
 	case "brief":
 		var value, text string
 		if len(values.positionals) > 2 {
@@ -1065,15 +1142,8 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, err
 		if err != nil {
 			return 0, err
 		}
-		var active []*store.State
-		var activeReceipts []*jsjson.Object
-		for _, state := range states {
-			if state.Status == "verified" || state.Status == "shared" {
-				active = append(active, state)
-				activeReceipts = append(activeReceipts, state.Receipt)
-			}
-		}
-		runs, err := memory.Replay(repo, ref, activeReceipts, false)
+		active := memory.ActiveProofs(states)
+		runs, err := memory.ReplayProofs(repo, ref, active)
 		if err != nil {
 			return 0, err
 		}
@@ -1113,10 +1183,7 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, err
 		return 0, nil
 
 	case "mcp":
-		if err := mcp.ServeIO(repo, stdin, stdout); err != nil {
-			return 0, err
-		}
-		return 0, nil
+		return 0, mcp.ServeWithEnv(repo, stdin, stdout, loadRepoEnv)
 	}
 	return 1, fmt.Errorf("Unknown command: %s", command)
 }

@@ -49,6 +49,7 @@ var cliOptions = map[string]optionKind{
 	"goal":               optString,
 	"explain":            optBool,
 	"max-response-bytes": optString,
+	"since":              optString,
 	"ref":                optString,
 	"rules":              optBool,
 	"base":               optString,
@@ -87,6 +88,7 @@ type parsedArgs struct {
 	explain          bool
 	maxResponseBytes string
 	hasMaxRespBytes  bool
+	since            *string
 	ref              string
 	hasRef           bool
 	rules            bool
@@ -131,6 +133,8 @@ func (p *parsedArgs) setString(name, value string) {
 	case "max-response-bytes":
 		p.maxResponseBytes = value
 		p.hasMaxRespBytes = true
+	case "since":
+		p.since = &value
 	case "ref":
 		p.ref = value
 		p.hasRef = true
@@ -211,7 +215,7 @@ func parseArgs(args []string) (parsedArgs, error) {
 			return parsed, &parseError{message: fmt.Sprintf("Option '--%s <value>' argument missing", name)}
 		}
 		next := args[i+1]
-		if len(next) > 1 && strings.HasPrefix(next, "-") {
+		if (len(next) > 1 || name == "since") && strings.HasPrefix(next, "-") {
 			return parsed, &parseError{message: fmt.Sprintf(
 				"Option '--%s <value>' argument is ambiguous.\n"+
 					"Did you forget to specify the option argument for '--%s'?\n"+
