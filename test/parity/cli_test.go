@@ -1212,7 +1212,7 @@ func TestCLIMCPConfigAndNonGit(t *testing.T) {
 
 	for _, args := range [][]string{{"list"}, {"brief", "goal", "x"}, {"mcp"}} {
 		res := cliParityDir(t, cfg, dir, false, strings.Join(args, "-"), args, cliCompareOpts{skipStderr: true})
-		if res.code != 1 || !cliContainsFold(res.stderr, "not a git repository") {
+		if res.code != 1 || !cliContainsFold(res.stderr, "not a git repository") || !strings.Contains(res.stderr, "Run inside a Git repository.") {
 			t.Errorf("%v outside Git: exit %d, stderr %q", args, res.code, res.stderr)
 		}
 	}

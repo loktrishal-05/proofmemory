@@ -22,7 +22,7 @@
         {
           "patch": "<TMP>/empty.patch",
           "outcome": "unchecked",
-          "why": "The patch could not be read or does not apply"
+          "why": "The patch does not apply. Regenerate it with git diff --binary against the selected ref."
         }
       ],
       "note": "Caught patches do not prove the whole claim."
@@ -331,7 +331,7 @@
       "platform": "<PLATFORM>",
       "at": "<TIMESTAMP>",
       "verdict": "rejected",
-      "detail": "The patch does not apply to baseSha",
+      "detail": "The patch does not apply to baseSha. Regenerate it with git diff --binary against that commit.",
       "tests": [],
       "seq": 10,
       "prevHash": "<HASH>",

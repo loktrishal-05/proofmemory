@@ -60,7 +60,7 @@
   },
   "checkTools_and_auth/slice-meko-check-tools/02": {
     "kind": "MekoUnavailable",
-    "message": "Meko refused the key (HTTP 401)"
+    "message": "Meko refused the key (HTTP 401). Check MEKO_API_KEY and MEKO_DATAPACK_ID. For OAuth recall, supply a fresh mekoAnswer."
   },
   "checkTools_and_auth/slice-meko-check-tools/03": {
     "result": {
@@ -164,15 +164,15 @@
   },
   "http_errors_and_unreadable_replies/bad-json/slice-meko-url-search": {
     "kind": "MekoUnavailable",
-    "message": "Meko sent a reply that could not be read"
+    "message": "Meko sent a reply that could not be read. Check MEKO_API_KEY and MEKO_DATAPACK_ID. For OAuth recall, supply a fresh mekoAnswer."
   },
   "http_errors_and_unreadable_replies/http-500/slice-meko-url-search": {
     "kind": "MekoUnavailable",
-    "message": "Meko answered HTTP 500"
+    "message": "Meko answered HTTP 500. Check MEKO_API_KEY and MEKO_DATAPACK_ID. For OAuth recall, supply a fresh mekoAnswer."
   },
   "http_errors_and_unreadable_replies/missing-id/slice-meko-url-search": {
     "kind": "MekoUnavailable",
-    "message": "Meko sent a reply that could not be read"
+    "message": "Meko sent a reply that could not be read. Check MEKO_API_KEY and MEKO_DATAPACK_ID. For OAuth recall, supply a fresh mekoAnswer."
   },
   "http_errors_and_unreadable_replies/rpc-error/slice-meko-url-search": {
     "kind": "MekoUnavailable",

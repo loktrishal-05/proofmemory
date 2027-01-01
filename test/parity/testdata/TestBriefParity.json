@@ -287,7 +287,7 @@
   },
   "slice-brief-close": {
     "kind": "InvalidInput",
-    "message": "Expected the ID of an open next or question"
+    "message": "Expected the ID of an open next or question. Use proofmemory brief show or get_brief to find it."
   },
   "slice-brief-close/02": {
     "result": "<BRIEF_ID_7>"
@@ -320,7 +320,7 @@
   },
   "slice-brief-show/05": {
     "kind": "InvalidInput",
-    "message": "maxBytes is too small for the goal, constraints and mandatory notices"
+    "message": "maxBytes is too small for the goal, constraints and mandatory notices. Use at least 250 bytes."
   },
   "slice-brief-show/06": {
     "kind": "InvalidInput",
@@ -328,6 +328,6 @@
   },
   "slice-brief-show/07": {
     "kind": "Error",
-    "message": "Incomplete or damaged task brief"
+    "message": "Incomplete or damaged task brief at line 3 of proofmemory/brief.jsonl in Git's common directory. Restore the file from a known-good backup."
   }
 }
