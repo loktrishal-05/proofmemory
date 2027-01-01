@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/loktrishal-05/proofmemory/internal/brief"
 	"github.com/loktrishal-05/proofmemory/internal/codemap"
@@ -185,14 +186,7 @@ func byteBudget(name, value string, hasValue bool) (*int, error) {
 	}
 	n, err := strconv.ParseUint(value, 10, 64)
 	if err != nil || n > maxSafeInt {
-		camel := name
-		switch name {
-		case "max-bytes":
-			camel = "maxBytes"
-		case "max-response-bytes":
-			camel = "maxResponseBytes"
-		}
-		return nil, &gate.InvalidInput{Message: fmt.Sprintf("%s must be a non-negative integer", camel)}
+		return nil, &gate.InvalidInput{Message: fmt.Sprintf("--%s must be a non-negative integer", name)}
 	}
 	v := int(n)
 	return &v, nil
@@ -201,6 +195,9 @@ func byteBudget(name, value string, hasValue bool) (*int, error) {
 // standardsSecret reports whether redacting the text would change it. The
 // message names the file and never includes the secret.
 func standardsSecret(file string, data []byte) error {
+	if !utf8.Valid(data) {
+		return &gate.InvalidInput{Message: "Standards must be valid UTF-8 text. Save the document as UTF-8 and retry."}
+	}
 	text := string(data)
 	redacted, err := security.Redact(text, security.Options{})
 	if err != nil {
@@ -322,22 +319,45 @@ func checkLimits() (string, error) {
 	return "failed: " + result.Detail, nil
 }
 
+const nodeInstallHint = "Install Node.js 22.18+ and make sure it is on PATH."
+
+var nodeVersionPattern = regexp.MustCompile(`^v([0-9]+)\.([0-9]+)\.[0-9]+(?:[-+].*)?$`)
+
+func supportedNodeVersion(version string) bool {
+	parts := nodeVersionPattern.FindStringSubmatch(version)
+	if parts == nil {
+		return false
+	}
+	major, majorErr := strconv.Atoi(parts[1])
+	minor, minorErr := strconv.Atoi(parts[2])
+	return majorErr == nil && minorErr == nil && (major > 22 || major == 22 && minor >= 18)
+}
+
 func runDoctor(repo string, out io.Writer) (int, error) {
 	chain, err := store.Audit(repo, nil)
 	if err != nil {
 		return 0, err
 	}
 	nodeVer, nodeErr := run.NodeVersion()
+	nodeOK := nodeErr == nil && supportedNodeVersion(nodeVer)
 	if nodeErr != nil {
-		nodeVer = "failed: " + nodeErr.Error()
+		nodeVer = "failed: Could not run node --version. " + nodeInstallHint
+	} else if !nodeOK {
+		nodeVer = "failed: Node.js version is unsupported or could not be determined. " + nodeInstallHint
 	}
 	ledgerText := fmt.Sprintf("ok, %d records", len(chain.Records))
 	if !chain.OK {
 		ledgerText = fmt.Sprintf("failed at line %d: %s", chain.FirstBadSeq, chain.Reason)
 	}
-	limits, err := checkLimits()
-	if err != nil {
-		return 0, err
+	limits := "not checked"
+	if nodeOK {
+		limits, err = checkLimits()
+		if err != nil {
+			return 0, err
+		}
+		if limits != "ok" {
+			limits += ". " + nodeInstallHint
+		}
 	}
 	report := jsjson.New(
 		"node", nodeVer,
@@ -346,7 +366,7 @@ func runDoctor(repo string, out io.Writer) (int, error) {
 		"testLimits", limits,
 	)
 	code := 0
-	if nodeErr != nil || !chain.OK || limits != "ok" {
+	if !nodeOK || !chain.OK || limits != "ok" {
 		code = 1
 	}
 	mekoText := "ok"
@@ -415,6 +435,20 @@ func (w *measuredOutput) Write(p []byte) (int, error) {
 	return n, err
 }
 
+// go run can execute from a temporary build directory or from the evictable Go build cache.
+var goRunExecutable = regexp.MustCompile(`/(?:go-build[0-9]+/b[0-9]+/exe|[0-9a-f]{2}/[0-9a-f]{64}-d)/[^/]+$`)
+
+func persistentExecutable() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	if goRunExecutable.MatchString(filepath.ToSlash(exe)) {
+		return "", &gate.InvalidInput{Message: "This command needs a persistent ProofMemory executable. Run go install ./cmd/proofmemory, then retry with proofmemory."}
+	}
+	return exe, nil
+}
+
 func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
 	started := time.Now()
 	values, parseErr := parseArgs(args)
@@ -465,13 +499,9 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 	}
 	cmdAllowed, known := allowed[command]
 	var repo string
-	if command != "mcp" && parseErr == nil && stats.Enabled() {
+	if known && !values.help && command != "mcp" && command != "mcp-config" && parseErr == nil && stats.Enabled() {
 		name := command
 		switch {
-		case values.help || command == "":
-			name = "help"
-		case !known:
-			name = "unknown"
 		case hasBrief, command == "handoff" && (id == "create" || id == "check"), command == "hook" && id == "install":
 			name += " " + id
 		}
@@ -516,6 +546,9 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 	seen := map[string]bool{}
 	for _, tok := range values.tokens {
 		if !slices.Contains(cmdAllowed, tok.name) {
+			if command == "doctor" && tok.name == "ref" {
+				return 0, &gate.InvalidInput{Message: "Unexpected --ref for doctor. Use doctor --rules --ref REF."}
+			}
 			return 0, &gate.InvalidInput{Message: fmt.Sprintf("Unexpected --%s for %s", tok.name, command)}
 		}
 		repeatable := tok.name == "patch" || tok.name == "path" || tok.name == "resolve" || (tok.name == "head" && command == "handoff")
@@ -528,7 +561,7 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		seen[tok.name] = true
 	}
 	if command == "mcp-config" {
-		exe, err := os.Executable()
+		exe, err := persistentExecutable()
 		if err != nil {
 			return 0, err
 		}
@@ -549,8 +582,11 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 	}
 	repo, err = run.RepoRoot(cwd)
 	if err != nil {
-		if command == "brief" && id == "show" && notGitRepoRE.MatchString(err.Error()) {
-			return 0, nil
+		if notGitRepoRE.MatchString(err.Error()) {
+			if command == "brief" && id == "show" {
+				return 0, nil
+			}
+			return 0, errors.New("Not a Git repository. Run inside a Git repository.")
 		}
 		return 0, err
 	}
@@ -911,7 +947,7 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 			filename := filepath.Base(file)
 			status, err := client.UploadDocument(filename, contents[i])
 			if err != nil {
-				return 0, &meko.MekoUnavailable{Message: "Document upload or indexing interrupted. Reconcile the datapack before retrying."}
+				return 0, &meko.MekoUnavailable{Message: err.Error() + " Check the destination in the Meko portal and reconcile the datapack before retrying."}
 			}
 			printJSON(stdout, jsjson.New("filename", filename, "status", status))
 		}
@@ -1085,7 +1121,7 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 			return 0, err
 		}
 		hook := jsjson.TrimSpace(jsjson.DecodeBytes(out))
-		exe, err := os.Executable()
+		exe, err := persistentExecutable()
 		if err != nil {
 			return 0, err
 		}

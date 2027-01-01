@@ -197,7 +197,10 @@ func parseArgs(args []string) (parsedArgs, error) {
 		name, inlineValue, hasInline := strings.Cut(arg[2:], "=")
 		kind, known := cliOptions[name]
 		if !known {
-			return parsed, &parseError{message: fmt.Sprintf("Unknown option '--%s'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- \"--%s\"", name, name)}
+			if name == "yes" {
+				return parsed, &parseError{message: "--yes is retired. Run without it to preview, then re-run with --confirm at an interactive terminal."}
+			}
+			return parsed, &parseError{message: fmt.Sprintf("Unknown option '--%s'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- \"--%s\"'", name, name)}
 		}
 		if hasInline {
 			if kind == optBool {

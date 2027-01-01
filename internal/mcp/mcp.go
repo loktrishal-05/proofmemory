@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -286,7 +285,7 @@ func callTool(repo, name string, args *jsjson.Object) (string, error) {
 		keys := args.Keys(false)
 		id, ok := args.Get("id").(string)
 		if !ok || jsjson.TrimSpace(id) == "" || len(keys) != 1 {
-			return "", errors.New("get_receipt requires only a string id")
+			return "", errors.New("get_receipt requires only a string id. Use proofmemory list to find receipt IDs.")
 		}
 		state, err := memory.ReceiptDetails(repo, id)
 		if err != nil {
@@ -360,12 +359,12 @@ func callTool(repo, name string, args *jsjson.Object) (string, error) {
 		}
 		if action == "close" && allIn(keys, closeAllowedKeys) {
 			rawID := args.Get("id")
-			if err := gate.RequireText(rawID, "text", 1024); err != nil {
+			if err := gate.RequireText(rawID, "id", 1024); err != nil {
 				return "", err
 			}
 			return brief.CloseNote(repo, rawID.(string), "mcp", goalID)
 		}
-		return "", errors.New("Use add with kind, text and optional agent, or close with id")
+		return "", errors.New("Use add with kind, text and optional agent, or close with id. Both actions accept an optional goalId.")
 	default:
 		return "", fmt.Errorf("Unknown tool: %s", name)
 	}
@@ -469,14 +468,6 @@ func readLine(r *bufio.Reader) (string, bool, error) {
 		}
 		buf = append(buf, b)
 	}
-}
-
-func Serve(repo string) error {
-	return ServeIO(repo, os.Stdin, os.Stdout)
-}
-
-func ServeIO(repo string, in io.Reader, out io.Writer) error {
-	return ServeWithEnv(repo, in, out, nil)
 }
 
 // ServeWithEnv defers CLI environment loading until a tool other than resume

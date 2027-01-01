@@ -29,6 +29,7 @@ var (
 )
 
 type benchFlags struct {
+	help       bool
 	round      string
 	hasRound   bool
 	repeats    string
@@ -49,7 +50,7 @@ func parseBenchFlags(args []string) (benchFlags, error) {
 		"round": true, "repeats": true, "only": true, "agent": true,
 	}
 	boolOpts := map[string]bool{
-		"report": true, "dry-run": true, "execute": true,
+		"report": true, "dry-run": true, "execute": true, "help": true,
 	}
 	setString := func(name, val string) {
 		f.count++
@@ -71,6 +72,8 @@ func parseBenchFlags(args []string) (benchFlags, error) {
 	setBool := func(name string) {
 		f.count++
 		switch name {
+		case "help":
+			f.help = true
 		case "report":
 			f.report = true
 		case "dry-run":
@@ -89,6 +92,10 @@ func parseBenchFlags(args []string) (benchFlags, error) {
 		}
 		if arg == "-" || !strings.HasPrefix(arg, "-") {
 			return f, fmt.Errorf("Unexpected argument '%s'", arg)
+		}
+		if arg == "-h" {
+			setBool("help")
+			continue
 		}
 		if !strings.HasPrefix(arg, "--") {
 			r, _ := utf8.DecodeRuneInString(arg[1:])
@@ -938,6 +945,13 @@ func writeReportRound3(resultsDir, round3File string, order savedOrder) error {
 func runBenchmark(repoRoot string, args []string, stdout io.Writer) error {
 	values, err := parseBenchFlags(args)
 	if err != nil {
+		return err
+	}
+	if values.help {
+		_, err := fmt.Fprintln(stdout, `Usage: proofmemory-bench [--round 3] --dry-run
+       proofmemory-bench --round 3 --execute
+       proofmemory-bench --round 1|2 [--repeats N] [--only TASK] [--agent AGENT] [--report]
+       proofmemory-bench continuation | context | timing`)
 		return err
 	}
 	if values.count == 0 {
