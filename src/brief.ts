@@ -117,13 +117,15 @@ export function closeNote(repo: string, id: string, agent = 'cli', goalId?: stri
 }
 
 function quoted(value: unknown) {
-  return JSON.stringify(value)
+  return (JSON.stringify(value) ?? 'null')
     .replaceAll('\u0085', '\\u0085').replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
 }
 
 function line(note: Entry) {
-  const id = open(note) || note.kind === 'goal' ? ' ' + note.id : '';
-  return `[unproven] ${note.kind}${id} (${quoted(note.agent)}) ${quoted(note.text)}\n`;
+  const kind = note.kind === 'goal' || noteKinds.includes(note.kind) ? note.kind : quoted(note.kind);
+  const id = typeof note.id === 'string' && /^B-[0-9a-f]{16}$/.test(note.id) ? note.id : quoted(note.id);
+  const idPart = open(note) || note.kind === 'goal' ? ' ' + id : '';
+  return `[unproven] ${kind}${idPart} (${quoted(note.agent)}) ${quoted(note.text)}\n`;
 }
 
 function mandatory(goal: Entry, active: Entry[]) {
