@@ -65,7 +65,7 @@ func Submit(repo string, input any) (*jsjson.Object, error) {
 	facts.Set("platform", run.NodePlatform())
 	facts.Set("at", time.Now().UTC().Format("2006-01-02T15:04:05.000Z"))
 
-	proof, err := prove(repo, decision, id)
+	proof, warning, err := prove(repo, decision, id)
 	var rejected *Rejected
 	var inconclusive *Inconclusive
 	switch {
@@ -84,6 +84,9 @@ func Submit(repo string, input any) (*jsjson.Object, error) {
 		facts.Set("tests", []any{})
 	default:
 		return nil, err
+	}
+	if warning != "" {
+		facts.Set("detail", strings.TrimSpace(facts.String("detail")+"\n"+warning))
 	}
 	return save(repo, id, facts, known)
 }
@@ -243,19 +246,22 @@ func previousProof(repo string, decision Decision, id, after string) (any, error
 	return jsjson.New("id", old.Get("id"), "base", base, "changed", changed), nil
 }
 
-func prove(repo string, decision Decision, id string) (*jsjson.Object, error) {
-	return run.WithWorktree(repo, decision.BaseSHA, func(before string) (*jsjson.Object, error) {
+func prove(repo string, decision Decision, id string) (*jsjson.Object, string, error) {
+	var warning string
+	result, err := run.WithWorktree(repo, decision.BaseSHA, func(before string) (*jsjson.Object, error) {
 		return run.WithWorktree(repo, decision.BaseSHA, func(after string) (*jsjson.Object, error) {
-			return compareProof(repo, decision, id, before, after)
+			changes, err := applyPatch(after, decision.Patch)
+			if err != nil {
+				return nil, err
+			}
+			warning = dependencyWarnings(after, changes)
+			return compareProof(repo, decision, id, before, after, changes)
 		})
 	})
+	return result, warning, err
 }
 
-func compareProof(repo string, decision Decision, id, before, after string) (*jsjson.Object, error) {
-	changes, err := applyPatch(after, decision.Patch)
-	if err != nil {
-		return nil, err
-	}
+func compareProof(repo string, decision Decision, id, before, after string, changes []Change) (*jsjson.Object, error) {
 	proof, err := checkChanges(after, changes, decision.Paths)
 	if err != nil {
 		return nil, err

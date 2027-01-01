@@ -202,7 +202,7 @@ Run `proofmemory --help` for the exact flag list.
 | `stats` | Print local usage totals as JSON. Recording requires `PROOFMEMORY_STATS=1` in the process environment. Lines without a trailing newline are skipped; `null` hashes never count as repeated. |
 | `export --out FILE` | Write a redacted JSON bundle of receipts and their current status to a new file. |
 | `dashboard --out FILE.html [--repo PATH]...` | Write a static HTML report with receipt counts, receipt tables, and available local usage stats. Defaults to the current repository. |
-| `submit --file decision.json` | Run the admission gate and write a receipt. |
+| `submit --file decision.json` | Run the admission gate and write a receipt. Its `detail` warns when a new `package.json` dependency is one insertion, deletion, substitution or adjacent swap from a popular name such as `react` or `lodash`. Legitimate names can match, so the warning leaves the verdict to the proof. |
 | `list` · `show ID` | List receipt statuses or inspect one receipt with evidence and test. |
 | `recall (--query TEXT \| --meko-answer -) [...]` | Replay matching shared receipts at `--ref` (default `HEAD`). Flags: `--path`, `--brief`, `--explain`, `--max-bytes`, `--max-response-bytes`. |
 | `review --base REF --head REF [--strict]` | Offline replay of active (`verified` + `shared`) receipts. Default uses seed `1` for steady proofs; `--strict` checks all `3`/`20` seeds, `totals`, `incomplete`, and `inconclusive`. |
