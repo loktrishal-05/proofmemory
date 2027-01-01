@@ -1114,7 +1114,7 @@ func cliParityDirs(t *testing.T, cfg cliEnvConfig, tsDir, goDir string, isGit bo
 	}
 
 	if !opts.skipStdout {
-		tsOut := norm(tsRes.stdout, tsDir, tsMaps)
+		tsOut := cliGoUsage(norm(tsRes.stdout, tsDir, tsMaps))
 		if opts.normalizeDoctorHint {
 			tsOut = strings.ReplaceAll(tsOut, "node src/cli.ts revoke ", "proofmemory revoke ")
 			tsOut = strings.ReplaceAll(tsOut, "For a replacement, run node src/cli.ts submit ", "For a replacement, run proofmemory submit ")
@@ -1125,7 +1125,7 @@ func cliParityDirs(t *testing.T, cfg cliEnvConfig, tsDir, goDir string, isGit bo
 		}
 	}
 	if !opts.skipStderr {
-		tsErr := norm(tsRes.stderr, tsDir, tsMaps)
+		tsErr := cliGoUsage(norm(tsRes.stderr, tsDir, tsMaps))
 		goErr := norm(goRes.stderr, goDir, goMaps)
 		if tsErr != goErr {
 			t.Errorf("%s stderr mismatch:\n  ts: %q\n  go: %q", label, tsErr, goErr)
@@ -1209,6 +1209,18 @@ func cliMCPExchange(t *testing.T, p *cliPair, label string, requests []string, e
 		t.Fatalf("%s mcp reply count mismatch: ts=%d go=%d\n  ts: %s\n  go: %s", label, len(tsReplies), len(goReplies), tsRes.stdout, goRes.stdout)
 	}
 	return tsReplies, goReplies
+}
+
+// The Go CLI has two extra commands. Compare the entire usage block, including
+// their wording and placement, on both the help and error paths.
+func cliGoUsage(output string) string {
+	if !strings.Contains(output, "Usage: proofmemory <command>") {
+		return output
+	}
+	const additions = "  resume [--since REF] [--max-bytes N]\n" +
+		"                                  Show the goal, open work, rules replayed at HEAD and changed paths (default 4000 bytes)\n" +
+		"  stats                           Print local usage totals as JSON\n"
+	return strings.Replace(output, "  map FILE [--ref REF]", additions+"  map FILE [--ref REF]", 1)
 }
 
 func cliAssertMCPTextEqual(t *testing.T, label string, tsReply, goReply map[string]any, tsRepo, goRepo string, tsMap, goMap map[string]string) {
@@ -3043,6 +3055,22 @@ func TestCLIMCP(t *testing.T) {
 		}
 		tsReplies, goReplies := cliMCPExchange(t, p, "mcp-malformed", reqs, nil)
 		for i := range tsReplies {
+			if tsReplies[i]["id"] == "list" {
+				result := tsReplies[i]["result"].(map[string]any)
+				resume := cliDecodeJSONObject(t, `{
+					"name": "resume",
+					"description": "Resume offline with the task goal, open work, rules replayed at HEAD and changed paths.",
+					"inputSchema": {
+						"type": "object",
+						"additionalProperties": false,
+						"properties": {
+							"since": {"type":"string","description":"Commit or ref for changed paths. Defaults to the goal commit or HEAD."},
+							"maxBytes": {"type":"integer","minimum":0,"maximum":9007199254740991,"default":4000}
+						}
+					}
+				}`)
+				result["tools"] = append(result["tools"].([]any), resume)
+			}
 			cliAssertMCPTextEqual(t, fmt.Sprintf("reply-%d", i), tsReplies[i], goReplies[i], p.tsRepo, p.goRepo, nil, nil)
 		}
 
