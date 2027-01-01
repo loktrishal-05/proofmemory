@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/loktrishal-05/proofmemory/internal/cli"
 	"github.com/loktrishal-05/proofmemory/internal/gate"
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
 	"github.com/loktrishal-05/proofmemory/internal/memory"
@@ -220,31 +222,27 @@ type reviewReport struct {
 
 func reviewHead(repo string) (Check, error) {
 	start := time.Now()
-	result, err := memory.Review(repo, "HEAD^", "HEAD", false)
+	var stdout, stderr bytes.Buffer
+	code := cli.RunInDir(repo, []string{"review", "--base", "HEAD^", "--head", "HEAD"}, strings.NewReader(""), &stdout, &stderr)
 	check := Check{
 		Status:   inconclusive,
+		Exit:     intPtr(code),
 		MS:       int(time.Since(start).Round(time.Millisecond) / time.Millisecond),
 		Receipts: []string{},
 	}
-	if err != nil {
-		if epERM.MatchString(err.Error()) {
-			return Check{}, errors.New("Sandbox blocked a subprocess (spawn EPERM)")
-		}
-		check.Exit = intPtr(1)
+	if epERM.MatchString(stderr.String() + stdout.String()) {
+		return Check{}, errors.New("Sandbox blocked a subprocess (spawn EPERM)")
+	}
+	if !json.Valid(stdout.Bytes()) {
 		check.Detail = "No review report"
 		return check, nil
 	}
 	var report reviewReport
-	if err := json.Unmarshal([]byte(jsjson.Stringify(result, 0)), &report); err != nil {
+	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
 		return check, fmt.Errorf("review report: %w", err)
 	}
-	switch {
-	case report.Inconclusive:
-		check.Exit = intPtr(5)
-	case len(report.Findings) > 0:
-		check.Exit = intPtr(3)
-	default:
-		check.Exit = intPtr(0)
+	if report.Findings == nil || report.CouldNotCheck == nil || report.NotTrueAtBase == nil {
+		return check, errors.New("Review report must include findings, couldNotCheck and notTrueAtBase arrays")
 	}
 	unchecked := append(append([]reviewItem{}, report.CouldNotCheck...), report.NotTrueAtBase...)
 	details := []string{}

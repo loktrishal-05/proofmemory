@@ -389,7 +389,12 @@ func exitCode(err error) int {
 // Run executes the ProofMemory CLI with the given arguments and streams,
 // returning the process exit code.
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	code, err := execute(args, stdin, stdout, stderr)
+	return RunInDir("", args, stdin, stdout, stderr)
+}
+
+// RunInDir uses dir to locate the repository. An empty dir uses the process working directory.
+func RunInDir(dir string, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	code, err := execute(dir, args, stdin, stdout, stderr)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err.Error())
 		return exitCode(err)
@@ -410,7 +415,7 @@ func (w *measuredOutput) Write(p []byte) (int, error) {
 	return n, err
 }
 
-func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
+func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
 	started := time.Now()
 	values, parseErr := parseArgs(args)
 	var command, id string
@@ -535,9 +540,12 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, err
 	if local || command == "mcp" {
 		clearGitOverrides()
 	}
-	cwd, err := os.Getwd()
-	if err != nil {
-		return 0, err
+	var err error
+	if cwd == "" {
+		cwd, err = os.Getwd()
+		if err != nil {
+			return 0, err
+		}
 	}
 	repo, err = run.RepoRoot(cwd)
 	if err != nil {
