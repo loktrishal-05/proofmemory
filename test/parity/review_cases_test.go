@@ -9,6 +9,7 @@ import (
 
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
 	"github.com/loktrishal-05/proofmemory/internal/memory"
+	"github.com/loktrishal-05/proofmemory/internal/run"
 )
 
 func TestReviewUsesSavedProofAfterBranchDeletesTest(t *testing.T) {
@@ -226,7 +227,11 @@ func changeDuringReplay(t *testing.T, repo string, replay func() (*jsjson.Object
 		case <-deadline:
 			t.Fatal("timed out waiting for proof replay")
 		case <-tick.C:
-			items := gitFixture(t, repo, "worktree", "list", "--porcelain", "-z")
+			// Listing can fail while a worktree is being added or removed, so try again on the next tick.
+			items, err := run.Git(repo, []string{"worktree", "list", "--porcelain", "-z"}, nil)
+			if err != nil {
+				continue
+			}
 			for _, row := range strings.Split(items, "\x00") {
 				dir, ok := strings.CutPrefix(row, "worktree ")
 				if !ok || released[dir] {
