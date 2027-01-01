@@ -16,7 +16,7 @@ import { Meko, MekoUnavailable } from './meko.ts';
 import { PolicyError, publication, recallDecisions, receiptDetails, replay, review, revoke, share } from './memory.ts';
 import { repoRoot, resolveCommit, runTests, stagedCommit } from './run.ts';
 import { audit, receipts } from './store.ts';
-import { redact } from './vendor/security/redact.ts';
+import { environmentSecrets, redact } from './vendor/security/redact.ts';
 
 const usage = `Usage: proofmemory <command>
 
@@ -66,6 +66,18 @@ const briefCommands: Record<string, { args: number; flags: string[] }> = {
   show: { args: 2, flags: ['max-bytes'] },
   check: { args: 2, flags: [] },
 };
+
+// A repository's .env may set Meko settings and secret-named values, which are then
+// redacted. Nothing else, so it cannot steer Git, Node, proxies or certificates.
+function allowedEnv(key: string) {
+  if (key.startsWith('MEKO_')) {
+    return true;
+  }
+  if (key.startsWith('GIT_') || key.startsWith('NODE_')) {
+    return false;
+  }
+  return environmentSecrets({ [key]: process.env[key] }).length > 0;
+}
 
 function clearGitOverrides() {
   delete process.env.GIT_INDEX_FILE;
@@ -281,7 +293,13 @@ async function main() {
   const writingBrief = brief && id !== 'show' && id !== 'check';
   const loadEnv = !local || search || writingBrief;
   if (command !== 'hook' && loadEnv && !values.staged && !values.rules && existsSync(join(repo, '.env'))) {
+    const inherited = new Set(Object.keys(process.env));
     process.loadEnvFile(join(repo, '.env'));
+    for (const key of Object.keys(process.env)) {
+      if (!inherited.has(key) && !allowedEnv(key)) {
+        delete process.env[key];
+      }
+    }
     if (writingBrief || command === 'mcp') {
       clearGitOverrides();
     }

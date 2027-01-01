@@ -10,3 +10,6 @@ It includes files from FlakeLedger, Copyright 2026 Loktrishal k, Apache License 
   src/vendor/security/entropy.ts
 Source: https://github.com/loktrishal-05/flakeledger
 Commit: 8b18ea0e1cf1e5013eef312578b6496c168b67a9
+
+Changed here: src/vendor/security/redact.ts redacts quoted and nested literals
+and no longer treats a root home folder as a path to redact.

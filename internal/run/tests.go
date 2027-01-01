@@ -27,7 +27,6 @@ var (
 	caseRow        = regexp.MustCompile("^((?:    )*)(# Subtest: |ok [0-9]+ - )([^\r\n]*)$")
 	suiteType      = regexp.MustCompile("^ *type: 'suite'$")
 	unescapeCase   = strings.NewReplacer("\\\\", "\\", "\\#", "#")
-	assertion      = regexp.MustCompile("(?m)^ *code: 'ERR_ASSERTION'$")
 	inlineError    = regexp.MustCompile("error: ([^\r\n\u2028\u2029]+)")
 )
 
@@ -150,7 +149,9 @@ func failureDetails(norm string) (int, int, string) {
 					} else {
 						pos = len(norm)
 					}
-					if strings.Contains(details, "failureType: 'subtestsFailed'") {
+					own := "\n" + indent + "  "
+					lines := "\n" + lineBreak.Replace(details) + "\n"
+					if strings.Contains(lines, own+"failureType: 'subtestsFailed'\n") {
 						break
 					}
 					failures++
@@ -158,7 +159,7 @@ func failureDetails(norm string) (int, int, string) {
 						first = details
 						hasFirst = true
 					}
-					if assertion.MatchString(lineBreak.Replace(details)) {
+					if strings.Contains(lines, own+"code: 'ERR_ASSERTION'\n") {
 						assertions++
 						if !hasFirstAssertion {
 							firstAssertion = details

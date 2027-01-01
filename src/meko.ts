@@ -94,7 +94,8 @@ export class Meko {
     let text: string;
     let type: string;
     try {
-      const options = { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) };
+      // Never follow a redirect. A 307 or 308 would send the request body elsewhere.
+      const options = { method: 'POST', redirect: 'manual' as const, headers, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) };
       const response = await fetch(this.#url, options);
       this.#session = response.headers.get('mcp-session-id') ?? this.#session;
       status = response.status;
@@ -258,7 +259,7 @@ export class Meko {
       form.append(name, String(value));
     }
     form.append('file', new Blob([new Uint8Array(bytes)]), filename);
-    const response = await fetch(ticket.url, { method: 'POST', body: form, signal: AbortSignal.timeout(timeoutMs) });
+    const response = await fetch(ticket.url, { method: 'POST', redirect: 'manual', body: form, signal: AbortSignal.timeout(timeoutMs) });
     if (!response.ok) {
       throw new MekoUnavailable(`Uploading ${filename} failed with HTTP ${response.status}`);
     }

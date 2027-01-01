@@ -153,7 +153,8 @@ func worktree(repo, lock string, args ...string) (err error) {
 		time.Sleep(25 * time.Millisecond)
 	}
 	defer func() {
-		if removeErr := syscall.Rmdir(lock); removeErr != nil {
+		// os.Remove handles long Windows paths. Keep the first error.
+		if removeErr := os.Remove(lock); removeErr != nil && err == nil {
 			err = removeErr
 		}
 	}()
