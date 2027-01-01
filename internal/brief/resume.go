@@ -44,7 +44,7 @@ func Resume(repo string, since *string, maxBytes *int) (ResumeResult, error) {
 		return ResumeResult{}, err
 	}
 	cursor := head
-	if st.goal != nil {
+	if st.goal != nil && since == nil {
 		cursor, err = run.ResolveCommit(repo, st.goal.String("commit"))
 		if err != nil {
 			return ResumeResult{}, err
