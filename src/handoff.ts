@@ -1,5 +1,5 @@
 import { digest, InvalidInput, isProtected, matchesPath, normalPath } from './gate.ts';
-import { PolicyError, recallDecisions, review } from './memory.ts';
+import { PolicyError, recallDecisions, receiptPathsOverlap, review } from './memory.ts';
 import { git, resolveCommit } from './run.ts';
 import { receipts } from './store.ts';
 import { canonicalJson } from './vendor/ledger.ts';
@@ -100,7 +100,7 @@ function activeProofs(repo: string, assignments: Assignment[]) {
 export async function createHandoff(repo: string, input: unknown, base = 'HEAD', query?: string) {
   const baseSha = await resolveCommit(repo, base);
   const tasks = scope(input, baseSha, false);
-  const suggested: string[] = [];
+  let rules: { id: string; paths: unknown }[] = [];
   if (query !== undefined) {
     // One search and one base replay for the entire batch. Workers only need their assignment.
     const paths = tasks.flatMap(({ task }) => task.paths);
@@ -110,9 +110,13 @@ export async function createHandoff(repo: string, input: unknown, base = 'HEAD',
         missingReceiptIds: answer.missingReceiptIds, couldNotCheck: answer.couldNotCheck, nextSteps: answer.nextSteps,
       })}`);
     }
-    suggested.push(...answer.rules.map(rule => rule.id));
+    rules = answer.rules;
   }
-  const assignments = tasks.map(({ task }) => seal(task, suggested));
+  const assignments = tasks.map(({ task }) => {
+    const suggested = rules.filter(({ paths }) => Array.isArray(paths)
+      && (paths.length === 0 || receiptPathsOverlap(paths, task.paths, true)));
+    return seal(task, suggested.map(rule => rule.id));
+  });
   activeProofs(repo, assignments);
   return assignments;
 }

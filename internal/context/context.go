@@ -54,6 +54,7 @@ type Diagnostics struct {
 	Ref                   string
 	Commit                string // "" omits commit from the answer.
 	Source                string // "meko" or "caller".
+	LocalReceiptIDs       []string
 	NotTrueHere           []Warning
 	CouldNotCheck         []Warning
 	MissingReceiptIds     []string
@@ -220,6 +221,7 @@ func PackRecall(
 	couldNotJSON := warningsToJSON(diagnostics.CouldNotCheck)
 	missingJSON := stringsToJSON(diagnostics.MissingReceiptIds)
 	nextStepsJSON := stringsToJSON(diagnostics.NextSteps)
+	localJSON := stringsToJSON(diagnostics.LocalReceiptIDs)
 
 	excludedRule := make([]bool, len(candidates))
 	excludedStd := make([]bool, len(standards))
@@ -266,6 +268,9 @@ func PackRecall(
 		answer.Set("couldNotCheck", couldNotJSON)
 		answer.Set("missingReceiptIds", missingJSON)
 		answer.Set("nextSteps", nextStepsJSON)
+		if len(localJSON) > 0 {
+			answer.Set("localReceiptIds", localJSON)
+		}
 		if diagnostics.Events != nil {
 			explained := make([]any, len(diagnostics.Events))
 			for i, ev := range diagnostics.Events {
@@ -355,6 +360,9 @@ func PackRecall(
 	base.Set("couldNotCheck", couldNotJSON)
 	base.Set("missingReceiptIds", missingJSON)
 	base.Set("nextSteps", nextStepsJSON)
+	if len(localJSON) > 0 {
+		base.Set("localReceiptIds", localJSON)
+	}
 	base.Set("ignoredWithoutReceipt", float64(diagnostics.IgnoredWithoutReceipt))
 	base.Set("omitted", omitted)
 

@@ -8,6 +8,9 @@ import { memoryText, publication, recall, recallDecisions, review, revoke, share
 import { startFakeMeko } from '../fake-meko.ts';
 
 const request = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+if (Object.hasOwn(request, 'searchAnswer')) {
+  Meko.fromEnvironment = () => ({ search: async () => request.searchAnswer });
+}
 if (request.at) {
   const RealDate = Date;
   globalThis.Date = class extends RealDate {

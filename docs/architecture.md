@@ -76,7 +76,7 @@ In [sessions 3 and 4](../results/transfer/README.md), Claude Code and Codex sear
 1. **API key and datapack ID in the environment or `.env`.** With `query` alone, ProofMemory searches Meko and filters the answer before the agent sees it. No raw memories reach the agent through this call. Direct CLI recall uses `--query`. Set `MEKO_API_KEY` and `MEKO_DATAPACK_ID` for the target repository. We tested this path only against a stand-in server.
 2. **Agent sign-in (OAuth).** If recall reports missing credentials, the agent calls `knowledgebase_search`. It reads Meko's raw answer first and passes the whole answer as `mekoAnswer` to `recall_decisions`. The CLI accepts the same JSON on stdin with `recall --meko-answer -`. Only direct searches return `approvedStandards`. Caller-supplied documents appear in `unverifiedGuidance`.
 
-A failed search leaves the rules unknown. There is no local search fallback. For an offline example, replay the [complete session 1 answer](../results/transfer/meko-answer-1.json) in PowerShell from the repository root.
+A failed search leaves the rules unknown. After a successful direct search, recall can append up to five locally shared IDs for replay, prioritizing overlapping path scopes ahead of rare identifiers in the rule key or claim. The response lists these additional candidates in `localReceiptIds`. For an offline example, replay the [complete session 1 answer](../results/transfer/meko-answer-1.json) in PowerShell from the repository root.
 
 ```powershell
 Get-Content -Raw results/transfer/meko-answer-1.json | node src/cli.ts recall --meko-answer - --brief --explain --path showcase/src/api/invoices.js --max-bytes 1200 --max-response-bytes 4096
@@ -90,7 +90,7 @@ Recall tests each distinct suggested shared receipt at the requested commit (def
 
 ### Explaining recall
 
-`recall --explain` or MCP `explain: true` returns the replay `commit` and `events` in first-hit order, once per relevant ID. This mode takes IDs only from `chunk_text`. Default recall also matches metadata. Path priority can change the order of `rules` independently.
+`recall --explain` or MCP `explain: true` returns the replay `commit` and `events` once per relevant ID. Search hits appear in first-hit order, followed by any local candidates. This mode takes search hits only from `chunk_text`. Default recall also matches metadata. Path priority can change the order of `rules` independently.
 
 - Missing IDs get `missing`. Currently shared hits can be `passed`, `failed`, `unknown` or `untested`. A pass excluded by output limits becomes `omitted`. Only returned `rules` are actionable.
 - For a previously shared hit, `successor` identifies the next replacement recorded by sharing. `current` identifies the currently shared receipt for that key or is null. With A → B → C, a hit on A can show B and C. `currentCheck` stays `untested` unless C independently qualified for replay. Recall never follows the link. Never-shared local proposals have no lifecycle event here.
@@ -145,7 +145,7 @@ The [pull request workflow](../.github/workflows/test.yml) uses the base revisio
 
 [Handoff](../src/handoff.ts) checks a batch of worker reports. Run `node demo/handoff.ts` for two scripted workers in a temporary shop. Each copies an existing handler. The reported sizes measure serialized assignment bytes only.
 
-1. **Create.** Supply a nonempty JSON array of tasks with a goal, disjoint relative paths, acceptance criteria and receipt IDs (possibly empty). `handoff create` resolves the common base, validates active citations and adds a digest over each normalized assignment. Save that output independently. Optional `--query` performs one direct recall for the batch and adds its passing IDs to every assignment. Missing or unchecked receipts stop creation.
+1. **Create.** Supply a nonempty JSON array of tasks with a goal, disjoint relative paths, acceptance criteria and receipt IDs (possibly empty). `handoff create` resolves the common base, validates active citations and adds a digest over each normalized assignment. Save that output independently. Optional `--query` performs one direct recall for the batch and adds passing IDs with overlapping scopes or empty path lists to each assignment. Missing or unchecked receipts stop creation.
 2. **Check.** Pass the original assignments, worker reports and the same base to `handoff check`. Repeat `--head` in assignment order. Reports match by digest and require exact citations, an empty `outstanding` list and the full candidate SHA. Each head must descend from the base with a nonempty diff inside its scope. The checker rechecks base, heads and active proofs after review.
 3. **Interpret.** Each candidate gets a full offline review, including uncited rules. Any finding or cited base assertion failure rejects it (exit 3). Zero checks or a cited unknown makes it inconclusive (exit 5). Other base errors or lost cases require inspection. Repeat the check with `--resolve` and the returned resolution value to acknowledge that candidate and warning set. A rejection takes precedence over an inconclusive result in the batch.
 

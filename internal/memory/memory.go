@@ -4,6 +4,7 @@ package memory
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -21,8 +22,10 @@ import (
 )
 
 const maxSafeInt = 9007199254740991
+const maxLocalReplays = 5
 
 var idPattern = regexp.MustCompile(`PM-[0-9a-f]{16}`)
+var identifierPattern = regexp.MustCompile(`\b[A-Za-z_][A-Za-z0-9_]{4,}\b`)
 
 // PolicyError reports a decision or ledger state that blocks the requested action.
 type PolicyError struct {
@@ -660,12 +663,12 @@ func RecallFrom(repo string, client Searcher, req RecallRequest) (*jsjson.Object
 	if err != nil {
 		return nil, err
 	}
-	return replayAnswer(repo, answer, ref, opts, "meko")
+	return replayAnswer(repo, answer, ref, opts, "meko", *req.Query)
 }
 
 // Recall replays caller-supplied search results; caller JSON cannot attest to its origin.
 func Recall(repo string, answer any, ref string, opts RecallOpts) (*jsjson.Object, error) {
-	return replayAnswer(repo, answer, ref, opts, "caller")
+	return replayAnswer(repo, answer, ref, opts, "caller", "")
 }
 
 func sameCount(v any, n int) bool {
@@ -700,7 +703,78 @@ func makeRuleKeyTag(v any) (ruleKeyTag, bool) {
 	return ruleKeyTag{kind: 2, str: jsjson.CanonicalJSON(v)}, true
 }
 
-func replayAnswer(repo string, answer any, ref string, opts RecallOpts, source string) (*jsjson.Object, error) {
+// ReceiptPathsOverlap checks declared scopes against normalized task paths.
+func ReceiptPathsOverlap(raw any, paths []string, ignoreCase bool) bool {
+	scopes, _ := raw.([]any)
+	for _, value := range scopes {
+		scope, ok := value.(string)
+		if !ok || jsjson.TrimSpace(scope) == "" || strings.ContainsRune(scope, 0) {
+			continue
+		}
+		scope, err := gate.NormalPath(scope)
+		if err != nil {
+			continue
+		}
+		if ignoreCase {
+			scope = gate.LowerPath(scope)
+		}
+		for _, target := range paths {
+			if scope == "." && target != "." {
+				continue
+			}
+			if ignoreCase {
+				target = gate.LowerPath(target)
+			}
+			if gate.MatchesPath([]string{scope}, target) || gate.MatchesPath([]string{target}, scope) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func discoverLocal(known store.History, hits map[string]bool, paths []string, query string) []string {
+	terms := map[string]bool{}
+	for _, term := range identifierPattern.FindAllString(query, -1) {
+		terms[strings.ToLower(term)] = true
+	}
+	owners := map[string]string{}
+	byPath := map[string]bool{}
+	for id, item := range known {
+		if item.Status != "shared" {
+			continue
+		}
+		receipt := item.Receipt
+		if len(paths) > 0 && !hits[id] && ReceiptPathsOverlap(receipt.Get("paths"), paths, false) {
+			byPath[id] = true
+		}
+		if len(terms) == 0 {
+			continue
+		}
+		for _, term := range identifierPattern.FindAllString(receipt.String("ruleKey")+" "+receipt.String("claim"), -1) {
+			term = strings.ToLower(term)
+			if !terms[term] {
+				continue
+			}
+			// An identifier is rare when it occurs in exactly one shared receipt.
+			if owner, exists := owners[term]; !exists {
+				owners[term] = id
+			} else if owner != id {
+				owners[term] = ""
+			}
+		}
+	}
+	byIdentifier := map[string]bool{}
+	for _, id := range owners {
+		if id != "" && !hits[id] && !byPath[id] {
+			byIdentifier[id] = true
+		}
+	}
+	ids := append(slices.SortedFunc(maps.Keys(byPath), jsjson.Compare), slices.SortedFunc(maps.Keys(byIdentifier), jsjson.Compare)...)
+	return ids[:min(maxLocalReplays, len(ids))]
+}
+
+func replayAnswer(repo string, answer any, ref string, opts RecallOpts, source, query string) (*jsjson.Object, error) {
 	invalidAnswer := func(msg string) error {
 		if source == "meko" {
 			return &meko.MekoUnavailable{Message: msg}
@@ -773,6 +847,11 @@ func replayAnswer(repo string, answer any, ref string, opts RecallOpts, source s
 		}) {
 			ignored++
 		}
+	}
+	var localIDs []string
+	if source == "meko" {
+		localIDs = discoverLocal(known, idSet, opts.Paths, query)
+		idOrder = append(idOrder, localIDs...)
 	}
 	var suggested []*jsjson.Object
 	for _, id := range idOrder {
@@ -880,11 +959,19 @@ func replayAnswer(repo string, answer any, ref string, opts RecallOpts, source s
 	}
 
 	if len(opts.Paths) > 0 && len(eligible) > 1 {
-		rank := make(map[*jsjson.Object]int, len(eligible))
+		// Stable sorting keeps Meko hits first when path relevance is equal.
+		matches := make(map[*jsjson.Object]bool, len(eligible))
 		for _, receipt := range eligible {
+			if len(localIDs) > 0 {
+				matches[receipt] = ReceiptPathsOverlap(receipt.Get("paths"), opts.Paths, false)
+				continue
+			}
 			rawPaths, ok := receipt.Get("paths").([]any)
 			if !ok {
-				return nil, errors.New("Expected a paths array for recall ranking")
+				if source == "caller" {
+					return nil, errors.New("Expected a paths array for recall ranking")
+				}
+				continue
 			}
 			rPaths := make([]string, 0, len(rawPaths))
 			for _, p := range rawPaths {
@@ -892,15 +979,18 @@ func replayAnswer(repo string, answer any, ref string, opts RecallOpts, source s
 					rPaths = append(rPaths, s)
 				}
 			}
-			for _, target := range opts.Paths {
-				if gate.MatchesPath(rPaths, target) {
-					rank[receipt] = 1
-					break
-				}
-			}
+			matches[receipt] = slices.ContainsFunc(opts.Paths, func(target string) bool {
+				return gate.MatchesPath(rPaths, target)
+			})
 		}
 		slices.SortStableFunc(eligible, func(a, b *jsjson.Object) int {
-			return rank[b] - rank[a]
+			if matches[a] == matches[b] {
+				return 0
+			}
+			if matches[a] {
+				return -1
+			}
+			return 1
 		})
 	}
 
@@ -945,6 +1035,7 @@ func replayAnswer(repo string, answer any, ref string, opts RecallOpts, source s
 		Commit:                pinCommit,
 		Events:                events,
 		Source:                source,
+		LocalReceiptIDs:       localIDs,
 		NotTrueHere:           notTrueHere,
 		CouldNotCheck:         couldNotCheck,
 		MissingReceiptIds:     missing,

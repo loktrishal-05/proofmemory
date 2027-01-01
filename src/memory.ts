@@ -10,6 +10,8 @@ import { canonicalJson } from './vendor/ledger.ts';
 import { redact } from './vendor/security/redact.ts';
 
 const idPattern = /PM-[0-9a-f]{16}(?![0-9a-f])/g;
+const identifierPattern = /\b[A-Za-z_][A-Za-z0-9_]{4,}\b/g;
+const maxLocalReplays = 5;
 
 export class PolicyError extends Error {}
 
@@ -250,7 +252,7 @@ export async function recallDecisions(repo: string, request: RecallRequest) {
     throw new InvalidInput('query must be non-empty text');
   }
   const answer = await Meko.fromEnvironment().search(query, 20);
-  return replayAnswer(repo, answer, ref, options, 'meko');
+  return replayAnswer(repo, answer, ref, options, 'meko', query);
 }
 
 // Caller-supplied JSON cannot attest to its own origin.
@@ -262,7 +264,70 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-async function replayAnswer(repo: string, answer: unknown, ref: string, options: RecallOptions, source: 'meko' | 'caller') {
+export function receiptPathsOverlap(raw: unknown, paths: string[], ignoreCase: boolean) {
+  if (!Array.isArray(raw)) {
+    return false;
+  }
+  return raw.some(value => {
+    if (typeof value !== 'string' || !value.trim() || value.includes('\0')) {
+      return false;
+    }
+    let scope: string;
+    try {
+      scope = normalPath(value);
+    } catch (error) {
+      if (error instanceof InvalidInput) {
+        return false;
+      }
+      throw error;
+    }
+    if (ignoreCase) {
+      scope = scope.toLowerCase();
+    }
+    return paths.some(path => {
+      if (scope === '.' && path !== '.') {
+        return false;
+      }
+      const target = ignoreCase ? path.toLowerCase() : path;
+      return matchesPath([scope], target) || matchesPath([target], scope);
+    });
+  });
+}
+
+function discoverLocal(known: ReturnType<typeof receipts>, hits: Set<string>, paths: string[], query: string) {
+  const terms = new Set((query.match(identifierPattern) ?? []).map(term => term.toLowerCase()));
+  const owners = new Map<string, string>();
+  const byPath = new Set<string>();
+  for (const [id, { status, receipt }] of known) {
+    if (status !== 'shared') {
+      continue;
+    }
+    if (paths.length && !hits.has(id) && receiptPathsOverlap(receipt.paths, paths, false)) {
+      byPath.add(id);
+    }
+    if (terms.size === 0) {
+      continue;
+    }
+    const text = [receipt.ruleKey, receipt.claim].filter(value => typeof value === 'string').join(' ');
+    for (const token of text.match(identifierPattern) ?? []) {
+      const term = token.toLowerCase();
+      if (terms.has(term)) {
+        // An identifier is rare when it occurs in exactly one shared receipt.
+        const owner = owners.get(term);
+        owners.set(term, owner === undefined || owner === id ? id : '');
+      }
+    }
+  }
+  const byIdentifier = new Set<string>();
+  for (const id of owners.values()) {
+    if (id && !hits.has(id) && !byPath.has(id)) {
+      byIdentifier.add(id);
+    }
+  }
+  return [...[...byPath].sort(), ...[...byIdentifier].sort()].slice(0, maxLocalReplays);
+}
+
+async function replayAnswer(repo: string, answer: unknown, ref: string, options: RecallOptions, source: 'meko' | 'caller', query = '') {
   const { paths = [], brief, maxResponseBytes } = options;
   const InvalidAnswer = source === 'meko' ? MekoUnavailable : InvalidInput;
   if (!isObject(answer)) {
@@ -299,6 +364,10 @@ async function replayAnswer(repo: string, answer: unknown, ref: string, options:
     } else if (!mentioned.some(id => known.get(id)?.status === 'shared')) {
       ignored++;
     }
+  }
+  const localReceiptIds = source === 'meko' ? discoverLocal(known, ids, paths, query) : [];
+  for (const id of localReceiptIds) {
+    ids.add(id);
   }
   const suggested = [...ids].filter(id => known.get(id)?.status === 'shared').map(id => known.get(id)!.receipt);
   const commit = await resolveCommit(repo, ref);
@@ -358,7 +427,19 @@ async function replayAnswer(repo: string, answer: unknown, ref: string, options:
   }
 
   if (paths.length) {
-    const matches = (receipt: Receipt) => paths.some(path => matchesPath(receipt.paths, path));
+    const matches = (receipt: Receipt) => {
+      if (localReceiptIds.length) {
+        return receiptPathsOverlap(receipt.paths, paths, false);
+      }
+      if (!Array.isArray(receipt.paths)) {
+        if (source === 'caller') {
+          throw new TypeError('Expected a paths array for recall ranking');
+        }
+        return false;
+      }
+      const scopes = receipt.paths.filter(path => typeof path === 'string');
+      return paths.some(path => matchesPath(scopes, path));
+    };
     eligible.sort((a, b) => Number(matches(b)) - Number(matches(a)));
   }
 
@@ -377,6 +458,7 @@ async function replayAnswer(repo: string, answer: unknown, ref: string, options:
     couldNotCheck,
     missingReceiptIds: missing,
     nextSteps: missing.length ? ['Synchronise the trusted ledger for this project and retry recall.'] : [],
+    ...(localReceiptIds.length > 0 && { localReceiptIds }),
     ignoredWithoutReceipt: ignored,
   }, rules, standards, withheld, options);
 }

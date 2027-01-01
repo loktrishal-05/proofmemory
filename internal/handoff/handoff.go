@@ -217,7 +217,7 @@ func CreateHandoffWith(repo string, client memory.Searcher, input any, base stri
 	if err != nil {
 		return nil, err
 	}
-	var suggested []string
+	var rules []any
 	if query != nil {
 		// One search and one base replay for the entire batch. Workers only need their assignment.
 		var paths []string
@@ -243,15 +243,21 @@ func CreateHandoffWith(repo string, client memory.Searcher, input any, base stri
 			)
 			return nil, &memory.PolicyError{Message: "Resolve recall before assigning work: " + jsjson.Stringify(detail, 0)}
 		}
-		rules, _ := answer.Get("rules").([]any)
-		for _, raw := range rules {
-			if rule, ok := raw.(*jsjson.Object); ok && rule != nil {
-				suggested = append(suggested, rule.String("id"))
-			}
-		}
+		rules, _ = answer.Get("rules").([]any)
 	}
 	assignments := make([]*jsjson.Object, len(tasks))
 	for i, st := range tasks {
+		var suggested []string
+		for _, raw := range rules {
+			rule, ok := raw.(*jsjson.Object)
+			if !ok || rule == nil {
+				continue
+			}
+			paths, ok := rule.Get("paths").([]any)
+			if ok && (len(paths) == 0 || memory.ReceiptPathsOverlap(paths, st.task.paths, true)) {
+				suggested = append(suggested, rule.String("id"))
+			}
+		}
 		assignments[i] = seal(st.task, suggested)
 	}
 	if _, err := activeProofs(repo, assignments); err != nil {
