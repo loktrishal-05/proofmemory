@@ -143,7 +143,9 @@ func TestDocsParity(t *testing.T) {
 
 	want := make(map[string][]byte)
 	for _, name := range []string{"index.html", "slides.html"} {
-		want[name] = []byte(recordedText(t, name))
+		// The recording predates the removal of the TypeScript attack tests.
+		page := strings.ReplaceAll(recordedText(t, name), "/test/adversarial.test.ts\">Attack tests", "/test/parity\">Attack tests")
+		want[name] = []byte(page)
 	}
 	got := outputFiles(t, filepath.Join(repo, "docs", "site"))
 	if len(want) != len(got) {
