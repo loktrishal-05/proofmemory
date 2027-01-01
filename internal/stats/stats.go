@@ -24,7 +24,6 @@ import (
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
 	"github.com/loktrishal-05/proofmemory/internal/run"
 	"github.com/loktrishal-05/proofmemory/internal/safepath"
-	"github.com/loktrishal-05/proofmemory/internal/store"
 )
 
 // EnvVar turns recording on when its value is 1.
@@ -182,15 +181,20 @@ func Record(repoDir string, event Event) error {
 		return err
 	}
 	line := jsjson.CanonicalJSON(entry(event)) + "\n"
-	return store.WithFileLock(file, func() error {
-		f, err := safepath.Open(file, os.O_CREATE|os.O_APPEND|os.O_WRONLY)
-		if err != nil {
-			return err
-		}
-		_, writeErr := f.WriteString(line)
-		closeErr := f.Close()
-		return errors.Join(writeErr, closeErr)
-	})
+	// One appended line needs no lock, so a stale lock can never stall a command.
+	if err := safepath.Check(file); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0777); err != nil {
+		return err
+	}
+	f, err := safepath.Open(file, os.O_CREATE|os.O_APPEND|os.O_WRONLY)
+	if err != nil {
+		return err
+	}
+	_, writeErr := f.WriteString(line)
+	closeErr := f.Close()
+	return errors.Join(writeErr, closeErr)
 }
 
 // Summarize counts calls, bytes, milliseconds and repeated reads from the

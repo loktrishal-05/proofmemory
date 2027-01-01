@@ -455,7 +455,7 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, err
 	}
 	cmdAllowed, known := allowed[command]
 	var repo string
-	if command != "mcp" && stats.Enabled() {
+	if command != "mcp" && parseErr == nil && stats.Enabled() {
 		name := command
 		switch {
 		case values.help || command == "":
@@ -473,9 +473,6 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, err
 				Bytes:      output.count,
 				Millis:     time.Since(started).Milliseconds(),
 				OutputHash: hex.EncodeToString(output.digest.Sum(nil)),
-			}
-			if repo == "" {
-				repo, _ = run.RepoRoot(".")
 			}
 			if repo != "" {
 				_ = stats.Record(repo, event)
