@@ -55,9 +55,13 @@ var (
 // request, returned an unreadable or error response, or lacked configuration.
 type MekoUnavailable struct {
 	Message string
+	status  int
 }
 
 func (e *MekoUnavailable) Error() string { return e.Message }
+
+const checkMekoConfig = " Check MEKO_API_KEY and MEKO_DATAPACK_ID. For OAuth recall, supply a fresh mekoAnswer."
+const unreadableReply = "Meko sent a reply that could not be read." + checkMekoConfig
 
 func isNullish(v any) bool {
 	return v == nil || v == jsjson.Undefined
@@ -316,10 +320,10 @@ func (c *Client) send(body *jsjson.Object) (*jsjson.Object, error) {
 	}
 	text := strings.TrimPrefix(jsjson.DecodeBytes(raw), "\ufeff")
 	if status == 401 || status == 403 {
-		return nil, &MekoUnavailable{Message: fmt.Sprintf("Meko refused the key (HTTP %d)", status)}
+		return nil, &MekoUnavailable{Message: fmt.Sprintf("Meko refused the key (HTTP %d).", status) + checkMekoConfig, status: status}
 	}
 	if status < 200 || status > 299 {
-		return nil, &MekoUnavailable{Message: fmt.Sprintf("Meko answered HTTP %d", status)}
+		return nil, &MekoUnavailable{Message: fmt.Sprintf("Meko answered HTTP %d.", status) + checkMekoConfig, status: status}
 	}
 	reqID := body.Get("id")
 	if reqID == jsjson.Undefined {
@@ -342,7 +346,7 @@ func (c *Client) send(body *jsjson.Object) (*jsjson.Object, error) {
 			}
 		}
 	}
-	return nil, &MekoUnavailable{Message: "Meko sent a reply that could not be read"}
+	return nil, &MekoUnavailable{Message: unreadableReply}
 }
 
 func (c *Client) request(method string, params *jsjson.Object) (*jsjson.Object, error) {
@@ -358,7 +362,7 @@ func (c *Client) request(method string, params *jsjson.Object) (*jsjson.Object, 
 	}
 	result, ok := reply.Get("result").(*jsjson.Object)
 	if !ok || result == nil {
-		return nil, &MekoUnavailable{Message: "Meko sent a reply that could not be read"}
+		return nil, &MekoUnavailable{Message: unreadableReply}
 	}
 	return result, nil
 }
@@ -407,11 +411,11 @@ func (c *Client) call(name string, args *jsjson.Object, beforeSend func() error)
 	if raw := result.Get("content"); !isNullish(raw) {
 		content, ok := raw.([]any)
 		if !ok {
-			return nil, &MekoUnavailable{Message: "Meko sent a reply that could not be read"}
+			return nil, &MekoUnavailable{Message: unreadableReply}
 		}
 		for _, part := range content {
 			if part == nil {
-				return nil, &MekoUnavailable{Message: "Meko sent a reply that could not be read"}
+				return nil, &MekoUnavailable{Message: unreadableReply}
 			}
 			if objGet(part, "type") == "text" {
 				if raw := objGet(part, "text"); !isNullish(raw) {
@@ -476,7 +480,7 @@ func (c *Client) CheckTools() ([]string, error) {
 		}
 		list, ok := page.Get("tools").([]any)
 		if !ok {
-			return nil, &MekoUnavailable{Message: "Meko sent a reply that could not be read"}
+			return nil, &MekoUnavailable{Message: unreadableReply}
 		}
 		tools = append(tools, list...)
 		next := page.Get("nextCursor")
@@ -599,10 +603,20 @@ func (c *Client) AddTrace(seed, input, output, reasoning string) error {
 	return err
 }
 
+// Upload errors may contain signed URLs, document names or messages supplied by
+// the server. Report the failed stage and any HTTP status without that data.
+func uploadError(stage string, err error) error {
+	message := "Could not " + stage
+	if unavailable, ok := err.(*MekoUnavailable); ok && unavailable.status != 0 {
+		message += fmt.Sprintf(" (HTTP %d)", unavailable.status)
+	}
+	return &MekoUnavailable{Message: message + "."}
+}
+
 func (c *Client) UploadDocument(filename string, data []byte) (string, error) {
 	conversation, err := c.conversationID(nil)
 	if err != nil {
-		return "", err
+		return "", uploadError("start the Meko upload session", err)
 	}
 	sum := sha256.Sum256(data)
 	head := data
@@ -618,7 +632,7 @@ func (c *Client) UploadDocument(filename string, data []byte) (string, error) {
 	)
 	ticket, err := c.call("knowledgebase_upload_document", ticketArgs, nil)
 	if err != nil {
-		return "", err
+		return "", uploadError("request a Meko upload ticket", err)
 	}
 	if truthy(objGet(ticket, "already_uploaded")) {
 		return "already uploaded", nil
@@ -631,46 +645,46 @@ func (c *Client) UploadDocument(filename string, data []byte) (string, error) {
 	writer := multipart.NewWriter(&body)
 	for _, name := range fields.Keys(false) {
 		if err := writer.WriteField(name, jsString(fields.Get(name))); err != nil {
-			return "", err
+			return "", uploadError("prepare the upload", err)
 		}
 	}
 	part, err := writer.CreateFormFile("file", filename)
 	if err != nil {
-		return "", err
+		return "", uploadError("prepare the upload", err)
 	}
 	if _, err := part.Write(data); err != nil {
-		return "", err
+		return "", uploadError("prepare the upload", err)
 	}
 	if err := writer.Close(); err != nil {
-		return "", err
+		return "", uploadError("prepare the upload", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, jsString(objGet(ticket, "url")), &body)
 	if err != nil {
-		return "", err
+		return "", uploadError("read the Meko upload URL", err)
 	}
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return "", err
+		return "", uploadError("send the document to Meko", err)
 	}
 	resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return "", &MekoUnavailable{Message: fmt.Sprintf("Uploading %s failed with HTTP %d", filename, resp.StatusCode)}
+		return "", &MekoUnavailable{Message: fmt.Sprintf("Document upload failed with HTTP %d.", resp.StatusCode)}
 	}
 	key := objGet(ticket, "key")
 	for range 30 {
 		status, err := c.call("knowledgebase_document_status", jsjson.New("document_key", key, "conversation_id", conversation), nil)
 		if err != nil {
-			return "", err
+			return "", uploadError("check Meko indexing status", err)
 		}
 		state := objGet(status, "state")
 		if state == "completed" {
 			return "indexed", nil
 		}
 		if state == "failed" || state == "abandoned" || state == "oversized" {
-			return "", &MekoUnavailable{Message: fmt.Sprintf("%s was not indexed: %s", filename, jsString(objGet(status, "message")))}
+			return "", &MekoUnavailable{Message: fmt.Sprintf("Meko indexing ended with status %s.", state)}
 		}
 		time.Sleep(2 * time.Second)
 	}
