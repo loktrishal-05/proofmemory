@@ -295,7 +295,7 @@ proofmemory-demo handoff</code></pre>
 <h3>` + round3Title + `</h3>` + round3Results + `
 <p>All tasks were small and synthetic. We planted the bad claims, so we cannot say how often they occur in real projects. Agents did not search Meko themselves in this benchmark. Usage figures exclude search and proof replay costs. See the results for <a href="` + GitHubURL + `/benchmark/summary.md">rounds 1 and 2</a> and <a href="` + GitHubURL + `/benchmark/round3-summary.md">round 3</a>.</p></section>
 <section><h2>Limits</h2><ul>` + limitsHTML.String() + `</ul>
-<a href="` + SourceURL + `/test/adversarial.test.ts">Attack tests</a> · <a href="` + SourceURL + `/docs/threat-model.md">Threat model</a></section>
+<a href="` + SourceURL + `/test/parity">Attack tests</a> · <a href="` + SourceURL + `/docs/threat-model.md">Threat model</a></section>
 </main><footer>Built from saved files by <code>proofmemory-docs</code>. <a href="slides.html">Slides</a>. <a href="https://github.com/loktrishal-05/proofmemory">Source code</a>.</footer>
 <script>
 for (const test of document.querySelectorAll('.receipt details')) test.open = false;
@@ -364,7 +364,7 @@ for (const controls of document.querySelectorAll('.picker > fieldset')) {
 		slide{"Compare the proofs", upgradeTable + `<p>Run <code>proofmemory-demo upgrade</code> in a disposable clone. It rewrites the saved report there. Only the temporary shop gets the new receipt.</p>`},
 		slide{"Security safeguards", Security},
 		slide{"Where trust matters", `<p>` + Attacks + `</p><p>` + KeyLimit + `</p>
-<p><a href="` + SourceURL + `/test/adversarial.test.ts">Attack tests</a> · <a href="` + SourceURL + `/docs/threat-model.md">Threat model</a></p>`},
+<p><a href="` + SourceURL + `/test/parity">Attack tests</a> · <a href="` + SourceURL + `/docs/threat-model.md">Threat model</a></p>`},
 		slide{"Try ProofMemory offline", `<p>Run <code>proofmemory-demo gate</code> in a clone to see the gate, branch review and receipt audit in a temporary repository.</p><p>Audit checks hashes, receipt history, recomputable IDs and recorded outcomes.</p><p>github.com/loktrishal-05/proofmemory</p>`},
 	)
 	var slideHTML []string

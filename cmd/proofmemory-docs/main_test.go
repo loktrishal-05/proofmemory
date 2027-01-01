@@ -43,6 +43,7 @@ func TestSavedPagesUseGoCommands(t *testing.T) {
 			"node benchmark/continuation/run.ts --dry-run", "proofmemory-bench continuation --dry-run",
 			"npm run demo", "proofmemory-demo gate",
 			"node docs/build.ts", "proofmemory-docs",
+			"/test/adversarial.test.ts\">Attack tests", "/test/parity\">Attack tests",
 		)
 		if got, want := sample.html, commands.Replace(strings.ReplaceAll(string(old), "\r\n", "\n")); got != want {
 			t.Errorf("%s differs from the saved page after command substitutions", sample.name)
