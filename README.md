@@ -125,7 +125,7 @@ proofmemory mcp-config
 
 Copy the printed `mcpServers.proofmemory` entry into your client’s stdio settings. It contains the absolute path to the `proofmemory` executable and `["mcp"]`. The command leaves your settings alone. A shell-only agent can run `proofmemory` from the target repository (see [Usage and command reference](#usage-and-command-reference)).
 
-The [integration test](test/integration.test.ts) checks the hook and Claude plugin manifest entries; when `proofmemory` is on `PATH` it runs them directly, otherwise it checks the hook arguments and MCP behavior with `src/cli.ts` and reports a diagnostic. It checks MCP `2025-06-18`, lists all five tools and calls recall.
+The [integration test](test/integration.test.ts) checks the hook and Claude plugin manifest entries; when `proofmemory` is on `PATH` it runs them directly, otherwise it checks the hook arguments and MCP behavior with `src/cli.ts` and reports a diagnostic. It checks MCP `2025-06-18`, lists the five TypeScript tools and calls recall.
 
 In throwaway configurations, Claude Code 2.1.358 and Codex CLI 0.180.0 exposed the three receipt tools to a fake local model. On **31 Dec 2026**, the Claude Code brief reload also reached a fake local model. These checks establish delivery. A session with an installed plugin and a real model remains unverified.
 
@@ -220,7 +220,7 @@ The [ledger](src/store.ts) keeps rejected and inconclusive verdicts. Verifying a
 
 ## Usage and command reference
 
-Run `node src/cli.ts --help` for the full [CLI](src/cli.ts). Prefix the commands below with `node src/cli.ts`. Replace uppercase placeholders and supply your own input files.
+Run `proofmemory --help` for the Go CLI. Prefix the short commands below with `proofmemory` or `node src/cli.ts`. Replace uppercase placeholders and supply your own input files.
 
 | Shared task brief | Result |
 | --- | --- |
@@ -229,6 +229,8 @@ Run `node src/cli.ts --help` for the full [CLI](src/cli.ts). Prefix the commands
 | `brief show [--max-bytes N]` | Read up to 2,000 UTF-8 bytes by default. Silent without a goal. Keeps goal, paths, constraints and required notices, then newest notes that fit. Raise the limit if mandatory text cannot fit. |
 | `brief close ID` | Close an open `next` or `question` by ID. |
 | `brief check` | List open work, commits and changed files since the goal, including uncommitted changes. Exit 3 for paths outside declared scope. Without paths, scope is unrestricted. CLI only. |
+| `proofmemory resume [--since REF] [--max-bytes N]` (Go) | Show the goal, open work, rules replayed at `HEAD` and changed paths offline. Changes start at the goal commit or `HEAD`. The default limit is 4,000 UTF-8 bytes. Exit 3 means a rule failed. Exit 5 means the tree is dirty or verification was inconclusive. The Go MCP tool `resume` accepts `since` and `maxBytes` and returns the same text. |
+| `proofmemory stats` (Go) | Print local usage totals as JSON. Set `PROOFMEMORY_STATS=1` in the environment to record command and tool names, elapsed milliseconds, output sizes and SHA-256 hashes in `<git-common-dir>/proofmemory/stats.jsonl`. |
 
 | Inspect and review | Result |
 | --- | --- |
@@ -457,7 +459,7 @@ Read the [threat model](docs/threat-model.md) before running branch code or shar
 | [Git](src/run.ts) | Resolve commits and create temporary worktrees for replay. |
 | [Meko](src/meko.ts) | Search a project datapack, store promoted decisions and host standards. |
 | [Claude Code and Codex](results/transfer/README.md) | Produce and use receipts in recorded sessions. |
-| [Model Context Protocol](src/mcp.ts) | Expose the same five tools over stdio to different clients. |
+| [Model Context Protocol](src/mcp.ts) | Expose five tools over stdio. The Go server also provides `resume`. |
 | [GitHub Actions](.github/workflows/) | Run tests, review changes and publish the demo site. |
 
 ## Claims and non-claims
