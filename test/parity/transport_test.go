@@ -22,8 +22,8 @@ func TestMekoRedirectParity(t *testing.T) {
 	ts := s3Bridge(t, "meko-url-search", "", "url", origin.URL, "query", "q", "limit", 1)
 	_, err := meko.New("test-key", "d1", origin.URL).Search("q", 1)
 	s3CompareErr(t, err, ts)
-	if len(seen) != 2 || <-seen || <-seen {
-		t.Fatal("both clients must drop authorization when the redirect changes port")
+	if len(seen) != 0 {
+		t.Fatal("neither client may follow a redirect")
 	}
 }
 
