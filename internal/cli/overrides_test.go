@@ -17,3 +17,11 @@ func TestClearGitOverridesDropsInjectedConfig(t *testing.T) {
 		}
 	}
 }
+
+func TestEnvBlocksMixedCaseGitAndNodeSecrets(t *testing.T) {
+	for _, name := range []string{"git_api_key", "Node_Token", "PROOFMEMORY_STATS"} {
+		if allowedEnv(name, "1") {
+			t.Errorf("unexpected .env permission for %s", name)
+		}
+	}
+}

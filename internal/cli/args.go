@@ -30,7 +30,8 @@ func allowedEnv(key, value string) bool {
 	if strings.HasPrefix(key, "MEKO_") {
 		return true
 	}
-	if strings.HasPrefix(key, "GIT_") || strings.HasPrefix(key, "NODE_") {
+	upper := strings.ToUpper(key)
+	if strings.HasPrefix(upper, "GIT_") || strings.HasPrefix(upper, "NODE_") {
 		return false
 	}
 	return len(security.EnvironmentSecrets([]string{key + "=" + value})) > 0
