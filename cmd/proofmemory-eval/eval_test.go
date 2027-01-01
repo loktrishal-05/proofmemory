@@ -200,7 +200,7 @@ func TestOutputReportsChecksBothTargetsBeforeReplacing(t *testing.T) {
 	}
 }
 
-func TestEvalClassifierParity(t *testing.T) {
+func TestEvalClassifier(t *testing.T) {
 	p := run.TestRun{Outcome: "pass", Tests: 1}
 	f := run.TestRun{Outcome: "fail", Tests: 1}
 	e := run.TestRun{Outcome: "error", Tests: 1}
@@ -226,37 +226,48 @@ func TestEvalClassifierParity(t *testing.T) {
 		{intPtr(1), []run.TestRun{f, p}, 1, inconclusive},
 		{intPtr(0), []run.TestRun{{Outcome: "pass"}}, 1, inconclusive},
 	}
-	data, err := json.Marshal(cases)
-	if err != nil {
-		t.Fatal(err)
-	}
-	const probe = `import { readFileSync } from 'node:fs';
-import { classify } from './evaluation/run.ts';
-const cases = JSON.parse(readFileSync(0, 'utf8'));
-console.log(JSON.stringify(cases.map(({ Exit, Runs, FailureExit }) =>
-  classify(Exit, Runs.map(({ Outcome, Tests, Skipped }) => ({
-    outcome: Outcome, tests: Tests, skipped: Skipped,
-  })), FailureExit))));`
-	cmd := exec.Command("node", "--input-type=module", "-e", probe)
-	cmd.Dir = filepath.Join("..", "..")
-	cmd.Env = evalGitEnv()
-	cmd.Stdin = bytes.NewReader(data)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("TypeScript classifier: %v: %s", err, out)
-	}
-	var actual []string
-	if err := json.Unmarshal(out, &actual); err != nil {
-		t.Fatal(err)
-	}
-	if len(actual) != len(cases) {
-		t.Fatalf("TypeScript returned %d outcomes, want %d", len(actual), len(cases))
-	}
 	for i, tc := range cases {
 		got := Classify(tc.Exit, tc.Runs, tc.FailureExit)
-		if got != tc.Want || actual[i] != tc.Want {
-			t.Errorf("case %d: Go = %q, TypeScript = %q, want %q", i, got, actual[i], tc.Want)
+		if got != tc.Want {
+			t.Errorf("case %d: got %q, want %q", i, got, tc.Want)
 		}
+	}
+}
+
+func TestReviewWithoutTypeScriptSources(t *testing.T) {
+	root := filepath.Join("..", "..")
+	repo := t.TempDir()
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	if err := git(repo, "init", "-q", "--template="); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range copyPaths {
+		from := filepath.Join(root, filepath.FromSlash(path))
+		to := filepath.Join(repo, filepath.FromSlash(path))
+		if err := copyTree(from, to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(repo, "src")); !os.IsNotExist(err) {
+		t.Fatalf("unexpected copy of the CLI source tree: %v", err)
+	}
+	if err := commit(repo, "Base shop"); err != nil {
+		t.Fatal(err)
+	}
+	if err := apply(repo, changes[0].edits); err != nil {
+		t.Fatal(err)
+	}
+	if err := commit(repo, "Trimming regression"); err != nil {
+		t.Fatal(err)
+	}
+	check, err := reviewHead(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if check.Status != assertion || check.Exit == nil || *check.Exit != 3 ||
+		!reflect.DeepEqual(check.Receipts, []string{"PM-8906035620947ef7"}) {
+		t.Fatalf("Go review = %+v", check)
 	}
 }
 

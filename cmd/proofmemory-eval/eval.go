@@ -219,29 +219,32 @@ type reviewReport struct {
 }
 
 func reviewHead(repo string) (Check, error) {
-	check, stdout, err := node(repo, []string{"src/cli.ts", "review", "--base", "HEAD^", "--head", "HEAD"})
+	start := time.Now()
+	result, err := memory.Review(repo, "HEAD^", "HEAD", false)
+	check := Check{
+		Status:   inconclusive,
+		MS:       int(time.Since(start).Round(time.Millisecond) / time.Millisecond),
+		Receipts: []string{},
+	}
 	if err != nil {
-		return check, err
-	}
-	if check.Exit == nil {
-		return check, nil
-	}
-	raw, err := jsjson.Parse(stdout)
-	object, isObject := raw.(*jsjson.Object)
-	if err != nil || !isObject {
+		if epERM.MatchString(err.Error()) {
+			return Check{}, errors.New("Sandbox blocked a subprocess (spawn EPERM)")
+		}
+		check.Exit = intPtr(1)
 		check.Detail = "No review report"
 		return check, nil
 	}
-	// The TypeScript throws on a report without these three arrays; treat that
-	// as an exceptional run rather than a classification.
-	for _, key := range []string{"findings", "couldNotCheck", "notTrueAtBase"} {
-		if object.Get(key) == nil {
-			return check, fmt.Errorf("review report has no %s list", key)
-		}
-	}
 	var report reviewReport
-	if err := json.Unmarshal([]byte(stdout), &report); err != nil {
+	if err := json.Unmarshal([]byte(jsjson.Stringify(result, 0)), &report); err != nil {
 		return check, fmt.Errorf("review report: %w", err)
+	}
+	switch {
+	case report.Inconclusive:
+		check.Exit = intPtr(5)
+	case len(report.Findings) > 0:
+		check.Exit = intPtr(3)
+	default:
+		check.Exit = intPtr(0)
 	}
 	unchecked := append(append([]reviewItem{}, report.CouldNotCheck...), report.NotTrueAtBase...)
 	details := []string{}
@@ -329,7 +332,7 @@ func commit(repo, message string) error {
 	return git(repo, "-c", "user.name=Evaluation", "-c", "user.email=shop@example.invalid", "commit", "-qm", message)
 }
 
-var copyPaths = []string{"package.json", "src", "showcase", ".proofmemory/ledger.jsonl"}
+var copyPaths = []string{"package.json", "showcase", ".proofmemory/ledger.jsonl"}
 
 func apply(repo string, edits []edit) error {
 	for _, e := range edits {
