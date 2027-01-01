@@ -154,8 +154,8 @@ export function readTap(output: string): TestRun {
   }
   // A missing import also "fails". Only a failed assertion shows the behaviour is wrong.
   const failures = [...output.matchAll(/^( *)not ok .*\r?\n\1  ---\r?\n([\s\S]*?)^\1  \.\.\.\r?$/gm)];
-  const real = failures.filter(match => !/failureType: 'subtestsFailed'/.test(match[2]!));
-  const assertions = real.filter(match => /^ *code: 'ERR_ASSERTION'\r?$/m.test(match[2]!));
+  const real = failures.filter(match => !new RegExp(`^${match[1]}  failureType: 'subtestsFailed'\r?$`, 'm').test(match[2]!));
+  const assertions = real.filter(match => new RegExp(`^${match[1]}  code: 'ERR_ASSERTION'\r?$`, 'm').test(match[2]!));
   const shown = assertions[0] ?? real[0];
   const details = shown?.[2] ?? '';
   // A literal block ends when the indentation returns to the level of the error key.
