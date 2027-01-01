@@ -28,7 +28,7 @@ The Go CLI (`cmd/proofmemory/main.go`, `internal/`) is the ProofMemory binary. L
 
 | Area | Go source | What it does |
 | --- | --- | --- |
-| CLI & env loading | `cmd/proofmemory/main.go`, `internal/cli/cli.go`, `internal/cli/args.go` | Routes commands, enforces interactive TTY confirmation for publishing, loads only allowlisted `.env` entries, and clears `GIT_*` override variables on local and MCP paths. |
+| CLI & env loading | `cmd/proofmemory/main.go`, `internal/cli/cli.go`, `internal/cli/args.go` | Routes commands, enforces interactive TTY confirmation for publishing, loads only allowlisted `.env` entries, and clears the Git override variables listed below on local and MCP paths. |
 | Task brief | `internal/brief/brief.go` | Append-only, hash-chained `<git-common-dir>/proofmemory/brief.jsonl`. Prefixes goal, paths, and displayed notes with `[unproven]`. Supports `--goal ID` / `goalId` guards and retry-safe deduplication after redaction. |
 | Offline resume | `internal/brief/resume.go` | `proofmemory resume` and MCP `resume` show the goal, open work, rules replayed at `HEAD`, and changed paths offline (`4,000` UTF-8 bytes default). |
 | Opt-in usage stats | `internal/stats/stats.go` | Recording is off unless `PROOFMEMORY_STATS=1` is set in the process environment. Writes command name, byte count, elapsed ms, and SHA-256 of CLI stdout or MCP tool text to `<git-common-dir>/proofmemory/stats.jsonl`. Never stores text, paths, queries, or arguments. |
@@ -36,7 +36,7 @@ The Go CLI (`cmd/proofmemory/main.go`, `internal/`) is the ProofMemory binary. L
 | Receipt ledger | `internal/store/store.go`, `internal/store/lock.go`, `internal/ledger/ledger.go` | Hash-chained `.proofmemory/ledger.jsonl` with `PM-` + 16-hex SHA-256 IDs, exclusive locking (stale after `30s`, `os.SameFile` check before unlink), and `audit` checks. Only `confirmedBy: "meko"` means verified promotion; manual and legacy `"person"` records read as `"reported"`. |
 | Meko client | `internal/meko/meko.go` | HTTP(S) MCP client (`2025-06-18`) for `https://mcp.mekodata.ai/mcp` with `30s` timeout, SSE/JSON parsing, pagination, and tool schema checks (`CheckTools`). Refuses all HTTP redirects (`http.ErrUseLastResponse`). No local search fallback. |
 | Recall, review, share, revoke | `internal/memory/memory.go`, `internal/gate/replay.go` | Replays shared proofs at the target commit and rechecks status afterward. Supports direct `query` (plus local discovery), caller `mekoAnswer`, `--explain`, default and `--strict` review, `share`, `share --memory-id`, and local `revoke`. |
-| Context packing | `internal/context/context.go` | Ranks path matches first, caps output at `5` rules and `5` document excerpts, splits `approvedStandards` (`source: "meko"`) from `unverifiedGuidance` (`source: "caller"`), hides excerpts quoting withheld rules verbatim, and enforces `--max-bytes` and `--max-response-bytes`. |
+| Context packing | `internal/context/context.go` | Caps output at `5` rules and `5` document excerpts, splits `approvedStandards` (`source: "meko"`) from `unverifiedGuidance` (`source: "caller"`), hides excerpts quoting withheld rules verbatim, and enforces `--max-bytes` and `--max-response-bytes` (path ranking is in `internal/memory/memory.go`). |
 | Test runner | `internal/run/git.go`, `internal/run/tests.go`, `internal/run/process.go`, `internal/run/limit.go` | Detached Git worktrees, `node --permission --allow-fs-read=<dir> --test --test-isolation=none --test-reporter=tap`, filtered env (`FLAKE_SEED`, `NO_COLOR=1`, `PATH`/`Path`, `SystemRoot`, `TEMP`, `TMP`), `60s` timeout, `8 MiB` output cap, batch parallelism `4`, and process-tree kill (Windows Job Objects, Unix process groups). |
 | Counterexamples | `internal/counter/counter.go` | Stages each patch in an isolated temporary Git object directory (`GIT_OBJECT_DIRECTORY` + `GIT_ALTERNATE_OBJECT_DIRECTORIES`), rejects unsafe/protected paths and proof-test edits, and reports `caught`, `survived`, or `unchecked`. |
 | Static map | `internal/codemap/map.go` | Reads JS/TS blobs at `--ref` to list static relative imports, importers, direct test importers, and ledger receipts by path (no replay). |
@@ -61,7 +61,7 @@ No local fallback runs when Meko is unreachable or credentials are missing.
 ### Security details
 
 - **Redaction:** `submit` rejects decisions that change under redaction (including home paths). `share` rejects publications whose canonical fields change under redaction. `standards` checks every file's UTF-8 text (exit `2`, prints the basename only when it passes redaction) plus `mode`, `datapackId`, and filenames during preview, and rechecks the re-read file contents before upload. `brief` redacts entries before saving and scrubs commit subjects and file paths in `brief check` and `resume`.
-- **`.env` allowlist:** Only keys starting with `MEKO_` or matching secret-named variables (`security.EnvironmentSecrets`) are loaded from repo `.env` (`internal/cli/args.go`). `GIT_*` and `NODE_*` are blocked, and all other keys (including `PROOFMEMORY_STATS`) are ignored. Existing environment variables win. `hook`, `--staged`, `doctor --rules`, `resume`, `stats`, `counter`, `map`, `brief show`, `brief check`, and `handoff` without `create --query` skip `.env`. On `mcp`, `.env` loading is deferred until a tool other than `resume` runs.
+- **`.env` allowlist:** Only keys starting with `MEKO_` or matching secret-named variables (`security.EnvironmentSecrets`) are loaded from repo `.env` (`internal/cli/args.go`). `GIT_*` and `NODE_*` are blocked, and all other keys (including `PROOFMEMORY_STATS`) are ignored. Existing environment variables win. `hook`, `--staged`, `doctor --rules`, `mcp-config`, `resume`, `stats`, `counter`, `map`, `brief show`, `brief check`, and `handoff` without `create --query` skip `.env`. On `mcp`, `.env` loading is deferred until a tool other than `resume` runs.
 - **Git overrides:** `clearGitOverrides()` unsets `GIT_INDEX_FILE`, `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_CONFIG*`, `GIT_OBJECT_DIRECTORY`, and `GIT_ALTERNATE_OBJECT_DIRECTORIES` on local commands and `mcp` (and again after loading `.env` for brief writes and `mcp`).
 - **No redirects:** The Meko HTTP client sets `CheckRedirect` to `http.ErrUseLastResponse`, refusing all redirects so bodies and headers are never forwarded.
 - **Safer proof and local paths:** `brief.jsonl` and `stats.jsonl` sit inside `<git-common-dir>/proofmemory/` and refuse trackable checkout directories (unless under `.git`), symlinks, Windows reparse points, and hard links. Admission checks changed entries for symlinks and submodules. The Go proof writer uses `safepath.SafePath` and rejects protected paths (`.proofmemory`, `.git*`, `node_modules`), backslashes and leading-dash segments.
@@ -198,7 +198,7 @@ Run `proofmemory --help` for the exact flag list.
 | `brief close ID [--goal ID]` | Close an open `next` or `question`. `--goal ID` fails (exit `3`) if the goal changed. Identical retries in the same goal return the existing close ID. |
 | `brief show [--max-bytes N]` | Default `2,000` UTF-8 bytes. Silent with no goal or outside Git. Labels goal, paths, and notes `[unproven]`. Keeps notices, goal, paths, and constraints, then open `next`/`question`, then `decision`/`done` (newest first in each group), skipping oversized notes so smaller ones fit. |
 | `brief check` | Show `[unproven]` goal, paths, constraints, open work, commits, and changed files (including uncommitted and reverted paths). Exit `3` for paths outside declared scope. CLI only. |
-| `resume [--since REF] [--max-bytes N]` | Offline summary of goal, open work, rules replayed at `HEAD`, and changed paths (default `4,000` UTF-8 bytes). `--since` changes the diff cursor and turns off scope tags. Dirty tree gives exit `5` (`3` if a rule also failed at `HEAD`). |
+| `resume [--since REF] [--max-bytes N]` | Offline summary of goal, open work, rules replayed at `HEAD`, and changed paths (default `4,000` UTF-8 bytes). `--since` changes the diff cursor and turns off scope tags. Dirty tree, no active proofs, unknown proof result, or ledger/`HEAD` drift gives exit `5` (`3` if a rule also failed at `HEAD`). |
 | `stats` | Print local usage totals as JSON. Recording requires `PROOFMEMORY_STATS=1` in the process environment. Lines without a trailing newline are skipped; `null` hashes never count as repeated. |
 | `submit --file decision.json` | Run the admission gate and write a receipt. |
 | `list` · `show ID` | List receipt statuses or inspect one receipt with evidence and test. |
@@ -225,7 +225,7 @@ Run `proofmemory --help` for the exact flag list.
 | `2` | Invalid input, publication preview, or cancelled confirmation. |
 | `3` | Rejected decision, broken rule, goal mismatch, review finding (takes priority over `5` in `--strict` and `resume`), surviving patch, or path outside brief scope. |
 | `4` | Meko unavailable or credentials missing. |
-| `5` | Inconclusive (test errors/skips, dirty tree in `resume`, empty eligible set in `--strict` or `resume`, or unchecked patch when none survived). |
+| `5` | Inconclusive (test errors/skips, dirty tree/no active proofs/unknown result/drift in `resume`, empty eligible set in `--strict`, or unchecked patch when none survived). |
 
 ## Install
 
@@ -237,7 +237,7 @@ go install github.com/loktrishal-05/proofmemory/cmd/proofmemory@latest
 
 From a local clone, run `go install ./cmd/proofmemory` instead. Make sure Go's bin directory (`go env GOBIN`, or `bin` inside `go env GOPATH`) is on `PATH`. On Windows this creates `proofmemory.exe`.
 
-The scripted demos in the video are a second program, run from a clone with `go run ./cmd/proofmemory-demo gate` (or `brief`, `handoff`, `upgrade`). `go install ./cmd/proofmemory-demo` installs it as `proofmemory-demo`.
+The scripted demos in the video are a second program, run from a clone with `go run ./cmd/proofmemory-demo gate` (or `brief`, `handoff`, `upgrade`, `story`). `go install ./cmd/proofmemory-demo` installs it as `proofmemory-demo`. The offline shop evaluation is a third program: `go run ./cmd/proofmemory-eval [--write]` (`go test ./cmd/proofmemory-eval`).
 
 ### Offline checks (no Meko credentials needed)
 
@@ -318,7 +318,7 @@ proofmemory mcp-config
 
 Copy the printed `mcpServers.proofmemory` entry (absolute executable path and `["mcp"]`) into your client's stdio MCP config.
 
-> A Go test (`test/parity/plugin_test.go`) checks the plugin manifests, shared skill, hook command and MCP servers together. A full session with an installed plugin and a real model is unverified.
+> A Go test (`test/parity/plugin_test.go`) checks the plugin manifests, shared skill, hook command and the `proofmemory` MCP server launch together (not the `meko` entry). A full session with an installed plugin and a real model is unverified.
 
 ## MCP tools
 
@@ -333,7 +333,7 @@ Copy the printed `mcpServers.proofmemory` entry (absolute executable path and `[
 | `update_brief` | `action: "add"` (`kind`, `text`, optional `agent`, optional `goalId`) or `action: "close"` (`id`, optional `goalId`) | Adds or closes a note, returning the `B-...` ID (existing ID on identical retry of an active note or close in the current goal). Fails with `isError: true` if `goalId` does not match. |
 | `resume` | optional `since`, optional `maxBytes` (default `4000`) | Offline goal, open work, rules replayed at `HEAD`, and changed paths. Skips `.env` loading. Returns `isError: false` even when the report says `broken`, `unverified`, or `inconclusive` (errors return `isError: true`). |
 
-CLI-only operations (not exposed via MCP): `brief goal`, `brief check`, `stats`, `share`, `standards`, `revoke`, `review`, `map`, `counter`, `handoff`, `audit`, `doctor`, `hook install`, and `mcp-config`.
+CLI-only operations (not exposed via MCP): `list`, `brief goal`, `brief check`, `stats`, `share`, `standards`, `revoke`, `review`, `map`, `counter`, `handoff`, `audit`, `doctor`, `hook install`, and `mcp-config`.
 
 ## Test proof
 
@@ -436,7 +436,7 @@ Review caught two regressions after the branch weakened its tests. **Review caug
 - **Ledger & revocation:** `audit` cannot detect truncation of whole trailing records or a rebuilt chain, and `checkChain` tolerates an incomplete trailing `{` line (`internal/store/store.go`). `revoke` is local only.
 - **Scope:** Replay requires dependency-free `node:test` tests. `map` misses dynamic imports, computed paths, aliases, and non-JS/TS files. `brief.jsonl` and `stats.jsonl` stay local to one clone; `brief check` checks file scope only.
 - **Unverified paths:** Live hosted API-key Meko calls, real-model sessions with installed plugins, and the continuation benchmark have no results under `results/`. OAuth callers see raw Meko text before filtering.
-- **CI:** `.github/workflows/test.yml` runs the Go tests on Ubuntu and Windows, the showcase tests, the demo, the ledger audit and, on pull requests, `proofmemory review` built from the base commit.
+- **CI:** `.github/workflows/test.yml` runs the showcase tests, `proofmemory-demo gate`, the ledger audit, `gofmt`, `go vet`, and Go tests on Ubuntu, Windows, and macOS, plus `proofmemory review` built from the base commit on pull requests (Ubuntu).
 
 ## License
 
