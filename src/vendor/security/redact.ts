@@ -1,6 +1,6 @@
 // Copied from FlakeLedger (github.com/loktrishal-05/flakeledger), src/security/redact.ts
 // Commit 8b18ea0e1cf1e5013eef312578b6496c168b67a9. Apache-2.0, Copyright 2026 Loktrishal k.
-// Changes in ProofMemory: this header only.
+// Changes in ProofMemory: this header, quoted and nested literals are redacted, and a root home folder is not.
 import { entropy } from './entropy.ts';
 import { homedir } from 'node:os';
 
@@ -14,7 +14,9 @@ interface Options {
 const sensitive = /(?:^|[_-])(?:password|passwd|secret|api[_-]?key|token|authorization|auth|credentials?|cookie|(?:database|mongodb|redis|postgres|mysql)_(?:url|uri)|aws_secret_access_key)$/i;
 const provider = /(?:gh[pousr]_|github_pat_|glpat-|hf_(?=[\w-]{16})|AKIA|ASIA(?=[a-zA-Z0-9]{12})|squ_|sqp_|AIza|xox[a-z]-|[sr]k_live_|gsk_|npm_)[\w-]+|\bsk-[\w-]{16,}|\beyJ[\w-]+\.[\w-]+\.[\w-]+/g;
 const marker = /^\[REDACTED(?::[\w-]+)?\]$/;
-const home = homedir().split(/[\\/]/).map(part => part.replace(/[.*+?^{}()|[\]\\$]/g, '\\$&')).join('[/\\\\]+');
+// A home of "/" or a bare drive would redact every path separator.
+const homeDir = homedir().replace(/[\\/]+$/, '');
+const home = /^(?:[a-z]:)?$/i.test(homeDir) ? '(?!)' : homeDir.split(/[\\/]/).map(part => part.replace(/[.*+?^{}()|[\]\\$]/g, '\\$&')).join('[/\\\\]+');
 
 export function environmentSecrets(env = process.env) {
   return Object.entries(env).flatMap(([key, value]) => value && (sensitive.test(key)
@@ -36,10 +38,12 @@ function context(key: string, value: string) {
 }
 
 // Distinguish source declarations and type annotations from data assignments.
-function sourceExpression(text: string, match: RegExpExecArray, value: string) {
+function sourceExpression(text: string, match: RegExpExecArray, value: string, quoted: boolean) {
   if (match[1] || match[0].includes('"')) return false;
   const before = text.slice(Math.max(0, match.index - 8), match.index);
   if (/\btype$/.test(before)) return true;
+  // A quoted value is a literal, never code, unless it is a schema word or a route.
+  if (quoted) return /^(?:string|Token|plain|omit|include|same-origin)$/.test(value) || /^\/[A-Za-z_./-]*$/.test(value);
   if (/^(?:[=>]|\(\)|process\.env\.|undefined\))/.test(value)) return true;
   if (match[0].endsWith(': ') && /^(?:(?:string|Token|plain|omit)\b|`)/.test(value)) return true;
   return match[0].endsWith(' = ') && (/^(?:typeof|`|\/|[\w.]+\()/.test(value)
@@ -65,9 +69,18 @@ function assignments(text: string, mask: (kind: string) => string) {
     const value = found[1] ?? found[2] ?? found[3]!;
     prefix.lastIndex = field.lastIndex;
     const start = field.lastIndex - found[0].length + Number(found[3] === undefined);
-    if (sourceExpression(text, match, value)) continue;
+    const quoted = found[3] === undefined;
+    if (sourceExpression(text, match, value, quoted)) continue;
     const kind = context(key, value);
-    if (!kind) continue;
+    if (!kind) {
+      // An ordinary name can hold text such as "failed: password=...".
+      const inner = quoted && value.includes('=') ? assignments(value, mask) : value;
+      if (inner !== value) {
+        parts.push(text.slice(offset, start), inner);
+        offset = start + value.length;
+      }
+      continue;
+    }
     parts.push(text.slice(offset, start), mask(kind));
     offset = start + value.length;
   }
