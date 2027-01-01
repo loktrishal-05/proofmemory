@@ -25,9 +25,9 @@ const usage = `Usage: proofmemory <command>
   show ID                         Print one receipt with its evidence and test
   brief goal TEXT [--path P]... [--replace]
                                   Set the shared task goal and optional file scope
-  brief add constraint|decision|done|next|question TEXT [--agent NAME]
+  brief add constraint|decision|done|next|question TEXT [--agent NAME] [--goal ID]
                                   Append an unproven working note
-  brief close ID                  Finish an open next or question
+  brief close ID [--goal ID]      Finish an open next or question
   brief show [--max-bytes N]      Print the active task brief (default 2000 bytes)
   brief check                     List commits and changed files, exit 3 for changes outside scope
   map FILE [--ref REF]            Map static imports, importers, tests and ledger receipts (default HEAD)
@@ -61,8 +61,8 @@ const verdictCodes = { verified: 0, rejected: 3, inconclusive: 5 };
 
 const briefCommands: Record<string, { args: number; flags: string[] }> = {
   goal: { args: 3, flags: ['path', 'replace'] },
-  add: { args: 4, flags: ['agent'] },
-  close: { args: 3, flags: [] },
+  add: { args: 4, flags: ['agent', 'goal'] },
+  close: { args: 3, flags: ['goal'] },
   show: { args: 2, flags: ['max-bytes'] },
   check: { args: 2, flags: [] },
 };
@@ -190,6 +190,7 @@ async function main() {
       brief: { type: 'boolean' },
       replace: { type: 'boolean' },
       agent: { type: 'string' },
+      goal: { type: 'string' },
       explain: { type: 'boolean' },
       'max-response-bytes': { type: 'string' },
       ref: { type: 'string' },
@@ -293,10 +294,10 @@ async function main() {
           console.log(await setGoal(repo, required(value, 'TEXT'), values.path, values.replace));
           return 0;
         case 'add':
-          console.log(await addNote(repo, required(value, 'KIND'), required(text, 'TEXT'), values.agent));
+          console.log(await addNote(repo, required(value, 'KIND'), required(text, 'TEXT'), values.agent, values.goal));
           return 0;
         case 'close':
-          console.log(await closeNote(repo, required(value, 'ID')));
+          console.log(await closeNote(repo, required(value, 'ID'), 'cli', values.goal));
           return 0;
         case 'show':
           process.stdout.write(await showBrief(repo, byteBudget('max-bytes', values['max-bytes'])));

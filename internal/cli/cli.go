@@ -38,9 +38,9 @@ const usage = `Usage: proofmemory <command>
   show ID                         Print one receipt with its evidence and test
   brief goal TEXT [--path P]... [--replace]
                                   Set the shared task goal and optional file scope
-  brief add constraint|decision|done|next|question TEXT [--agent NAME]
+  brief add constraint|decision|done|next|question TEXT [--agent NAME] [--goal ID]
                                   Append an unproven working note
-  brief close ID                  Finish an open next or question
+  brief close ID [--goal ID]      Finish an open next or question
   brief show [--max-bytes N]      Print the active task brief (default 2000 bytes)
   brief check                     List commits and changed files, exit 3 for changes outside scope
   map FILE [--ref REF]            Map static imports, importers, tests and ledger receipts (default HEAD)
@@ -80,8 +80,8 @@ type briefSpec struct {
 var (
 	briefCommands = map[string]briefSpec{
 		"goal":  {args: 3, flags: []string{"path", "replace"}},
-		"add":   {args: 4, flags: []string{"agent"}},
-		"close": {args: 3, flags: []string{}},
+		"add":   {args: 4, flags: []string{"agent", "goal"}},
+		"close": {args: 3, flags: []string{"goal"}},
 		"show":  {args: 2, flags: []string{"max-bytes"}},
 		"check": {args: 2, flags: []string{}},
 	}
@@ -532,7 +532,7 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, err
 			if values.hasAgent {
 				agent = values.agent
 			}
-			entryID, err := brief.AddNote(repo, kind, noteText, agent)
+			entryID, err := brief.AddNote(repo, kind, noteText, agent, values.goalID)
 			if err != nil {
 				return 0, err
 			}
@@ -543,7 +543,7 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, err
 			if err != nil {
 				return 0, err
 			}
-			entryID, err := brief.CloseNote(repo, targetID, "cli")
+			entryID, err := brief.CloseNote(repo, targetID, "cli", values.goalID)
 			if err != nil {
 				return 0, err
 			}

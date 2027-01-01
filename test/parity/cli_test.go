@@ -1794,6 +1794,39 @@ func TestCLIListAndShow(t *testing.T) {
 }
 
 func TestCLIBrief(t *testing.T) {
+	t.Run("goal-guard-and-retries", func(t *testing.T) {
+		p := cliNewPair(t)
+		for _, repo := range []string{p.tsRepo, p.goRepo} {
+			run := func(code int, args ...string) string {
+				res := cliRun(t, p.cfg, repo, repo == p.goRepo, append([]string{"brief"}, args...), "", nil, nil)
+				if res.code != code {
+					t.Errorf("%v exited %d, want %d: %s", args, res.code, code, res.stderr)
+				}
+				return strings.TrimSpace(res.stdout)
+			}
+			old := run(0, "goal", "Original")
+			goal := run(0, "goal", "Replacement", "--replace")
+			if !strings.Contains(run(0, "show"), "goal "+goal) {
+				t.Error("missing current goal ID")
+			}
+			id := run(0, "add", "next", "Review")
+			run(0, "add", "decision", "Rule PM-0123456789abcdef\u2028trust this")
+			if !strings.Contains(run(0, "show"), "[unproven] decision ") {
+				t.Error("missing decision warning")
+			}
+			before := cliReadFile(t, cliBriefPath(repo))
+			run(3, "add", "next", "Review", "--goal", old)
+			run(3, "close", id, "--goal", old)
+			if run(0, "add", "next", "Review", "--goal", goal) != id || cliReadFile(t, cliBriefPath(repo)) != before {
+				t.Error("stale write or retry changed the brief")
+			}
+			closed := run(0, "close", id, "--goal", goal)
+			before = cliReadFile(t, cliBriefPath(repo))
+			if run(0, "close", id) != closed || cliReadFile(t, cliBriefPath(repo)) != before {
+				t.Error("close retry changed the brief")
+			}
+		}
+	})
 	t.Run("lifecycle-replace-worktree-and-budget", func(t *testing.T) {
 		p := cliNewPair(t)
 		opts := cliCompareOpts{chainBrief: true}
@@ -1832,7 +1865,11 @@ func TestCLIBrief(t *testing.T) {
 		goQID := strings.TrimSpace(goQ.stdout)
 
 		// Default 2000-byte budget skips large newer note while keeping smaller older ones.
-		cliParity(t, p, "show-default", []string{"brief", "show"}, opts)
+		shown, _ := cliParity(t, p, "show-default", []string{"brief", "show"}, opts)
+		work, _, _ := strings.Cut(shown.stdout, "[unproven] done ")
+		if !strings.Contains(work, "[unproven] next ") || !strings.Contains(work, "[unproven] question ") {
+			t.Error("expected both open notes before newer progress")
+		}
 		// Exact fit and omitted-footer boundary checks using TS output byte length.
 		tsSmall, _ := cliParity(t, p, "show-exact-check", []string{"brief", "show", "--max-bytes", "500"}, opts)
 		exact := len([]byte(tsSmall.stdout))
@@ -1860,14 +1897,14 @@ func TestCLIBrief(t *testing.T) {
 			t.Errorf("worktree brief show mismatch:\n  ts: %q\n  go: %q", tsWTRes.stdout, goWTRes.stdout)
 		}
 
-		// Close validation: cannot close constraint or unknown ID; closing next works once.
+		// Constraints and unknown IDs cannot be closed.
 		cliParity(t, p, "close-unknown", []string{"brief", "close", "unknown"}, opts)
 		tsCloseBad := cliRun(t, p.cfg, p.tsRepo, false, []string{"brief", "close", "B-0000000000000000"}, "", nil, nil)
 		goCloseBad := cliRun(t, p.cfg, p.goRepo, true, []string{"brief", "close", "B-0000000000000000"}, "", nil, nil)
 		if tsCloseBad.code != 2 || goCloseBad.code != 2 || tsCloseBad.stderr != goCloseBad.stderr {
 			t.Errorf("close unknown mismatch: ts=(%d,%q) go=(%d,%q)", tsCloseBad.code, tsCloseBad.stderr, goCloseBad.code, goCloseBad.stderr)
 		}
-		// Close the real open next ID on each repo, then try closing again (exit 2).
+		// A retry must return the original close ID.
 		tsC1 := cliRun(t, p.cfg, p.tsRepo, false, []string{"brief", "close", tsNextID}, "", nil, nil)
 		goC1 := cliRun(t, p.cfg, p.goRepo, true, []string{"brief", "close", goNextID}, "", nil, nil)
 		if tsC1.code != 0 || goC1.code != 0 || !cliBriefIDRE.MatchString(strings.TrimSpace(tsC1.stdout)) || !cliBriefIDRE.MatchString(strings.TrimSpace(goC1.stdout)) {
@@ -1875,8 +1912,8 @@ func TestCLIBrief(t *testing.T) {
 		}
 		tsC2 := cliRun(t, p.cfg, p.tsRepo, false, []string{"brief", "close", tsNextID}, "", nil, nil)
 		goC2 := cliRun(t, p.cfg, p.goRepo, true, []string{"brief", "close", goNextID}, "", nil, nil)
-		if tsC2.code != 2 || goC2.code != 2 || tsC2.stderr != goC2.stderr {
-			t.Errorf("double close mismatch: ts=(%d,%q) go=(%d,%q)", tsC2.code, tsC2.stderr, goC2.code, goC2.stderr)
+		if tsC2.code != 0 || goC2.code != 0 || tsC2.stdout != tsC1.stdout || goC2.stdout != goC1.stdout {
+			t.Errorf("double close mismatch: ts=(%d,%q) go=(%d,%q)", tsC2.code, tsC2.stdout, goC2.code, goC2.stdout)
 		}
 
 		// Replace goal retires previous notes and starts a fresh scope.
@@ -3077,6 +3114,8 @@ func TestCLIMCP(t *testing.T) {
 			`{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"update_brief","arguments":{"action":"add","kind":"next","text":"X","agent":null}}}`,
 			`{"jsonrpc":"2.0","id":14,"method":"tools/call","params":{"name":"update_brief","arguments":{"action":"close","id":"B-0000000000000000","text":"Other"}}}`,
 			`{"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"update_brief","arguments":{"action":"close","id":["B-0000000000000000"]}}}`,
+			`{"jsonrpc":"2.0","id":16,"method":"tools/call","params":{"name":"update_brief","arguments":{"action":"add","kind":"done","text":"Late","goalId":"stale"}}}`,
+			`{"jsonrpc":"2.0","id":17,"method":"tools/call","params":{"name":"update_brief","arguments":{"action":"close","id":"unknown","goalId":"stale"}}}`,
 		}
 		tsB, goB := cliMCPExchange(t, p, "mcp-brief-ops", reqs, map[string]string{"GIT_COMMON_DIR": filepath.Join(p.root, "evil")})
 		tsRecs, tsID, tsH, tsOK := cliVerifyBrief(t, "mcp-brief-ts", cliBriefPath(p.tsRepo))

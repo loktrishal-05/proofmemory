@@ -118,20 +118,23 @@ test('MCP reads the same brief, adds and closes notes, and cannot change the goa
   const get = (args = {}) => call('get_brief', args);
   const update = (args: object) => call('update_brief', args);
   assert.equal(run(get())[0].content[0].text, '');
-  execFileSync(process.execPath, [cli, 'brief', 'goal', 'Original'], { cwd: repo });
-  const note = { action: 'add', kind: 'next', text: 'Review orders', agent: 'B' };
+  const goalId = execFileSync(process.execPath, [cli, 'brief', 'goal', 'Original'], { cwd: repo, encoding: 'utf8' }).trim();
+  const note = { action: 'add', kind: 'next', text: 'Review orders', agent: 'B', goalId };
   const [added, read] = run(update(note), get());
   const id = added.content[0].text;
   const output = execFileSync(process.execPath, [cli, 'brief', 'show'], { cwd: repo, encoding: 'utf8' });
   assert.equal(read.content[0].text, output);
   assert.ok(output.includes(id));
-  assert.match(output, /Review orders/);
+  assert.ok(output.includes(goalId));
+  assert.match(output, /^\[unproven\] next .*Review orders/m);
   const replies = run(
     get({ maxBytes: -1 }), get({ maxBytes: '1' }), get({ maxBytes: 1 }), get({ goal: 'Other' }),
     update({ action: 'goal', text: 'Other' }), update({ ...note, kind: 'goal' }), update({ ...note, replace: true }),
     update({ ...note, kind: 'close' }), update({ ...note, text: [] }), update({ ...note, agent: null }),
     update({ action: 'close', id, text: 'Other' }), update({ action: 'close', id: [id] }),
-    update({ action: 'close', id }), get({ maxBytes: 500 }),
+    update({ ...note, goalId: null }), update({ ...note, goalId: 'stale', text: 'Late' }),
+    update({ action: 'close', id, goalId: 'stale' }),
+    update({ action: 'close', id, goalId }), get({ maxBytes: 500 }),
   );
   const final = replies.pop().content[0].text;
   assert.equal(replies.pop().isError, undefined);

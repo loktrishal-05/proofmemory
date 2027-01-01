@@ -21,7 +21,7 @@ async function secondAgent(repo: string) {
   const notes = brief(repo, 'show');
   console.log(`Agent B received ${Buffer.byteLength(notes)} UTF-8 bytes from brief show`);
   process.stdout.write(notes);
-  const task = /^next (\S+) .*"Check the response for a missing order ID\."$/m.exec(notes);
+  const task = /^\[unproven\] next (\S+) .*"Check the response for a missing order ID\."$/m.exec(notes);
   assert.ok(task);
   // Only the demo chooses executable code. The brief supplies the pending entry ID.
   const { handler } = await import(pathToFileURL(join(repo, 'src/api/orders.js')).href);
