@@ -27,6 +27,7 @@ var goalCommitPattern = regexp.MustCompile(`^(?:[a-f0-9]{40}|[a-f0-9]{64})$`)
 
 type state struct {
 	goal     *jsjson.Object
+	notes    []any
 	active   []*jsjson.Object
 	previous string
 }
@@ -101,7 +102,7 @@ func read(file string) (state, error) {
 	if len(lines.Records) > 0 {
 		previous = lines.Records[len(lines.Records)-1].(*jsjson.Object).String("hash")
 	}
-	return state{goal: goal, active: active, previous: previous}, nil
+	return state{goal: goal, notes: notes, active: active, previous: previous}, nil
 }
 
 func isOpen(note *jsjson.Object) bool {
@@ -109,7 +110,33 @@ func isOpen(note *jsjson.Object) bool {
 	return kind == "next" || kind == "question"
 }
 
-func appendEntry(repo, kind, text, agent string, paths []string, hasPaths, replace bool) (string, error) {
+// Compare the redacted fields as stored. A closed note may be added again.
+func (st state) retryID(kind, content string) (string, error) {
+	parsed, err := jsjson.Parse(content)
+	if err != nil {
+		return "", err
+	}
+	saved := parsed.(*jsjson.Object)
+	candidates := st.notes
+	if kind != "close" {
+		candidates = nil
+		for _, note := range st.active {
+			candidates = append(candidates, note)
+		}
+	}
+	for _, raw := range candidates {
+		note, ok := raw.(*jsjson.Object)
+		if !ok || note.Get("kind") != kind || note.Get("text") != saved.Get("text") {
+			continue
+		}
+		if kind == "close" || note.Get("agent") == saved.Get("agent") {
+			return note.String("id"), nil
+		}
+	}
+	return "", nil
+}
+
+func appendEntry(repo, kind, text, agent string, paths []string, hasPaths, replace bool, goalID ...string) (string, error) {
 	if err := gate.RequireText(text, "text", 1024); err != nil {
 		return "", err
 	}
@@ -157,6 +184,15 @@ func appendEntry(repo, kind, text, agent string, paths []string, hasPaths, repla
 		if kind != "goal" && st.goal == nil {
 			return &memory.PolicyError{Message: "Set a goal with brief goal first"}
 		}
+		if len(goalID) > 0 && goalID[0] != "" && st.goal.Get("id") != goalID[0] {
+			return &memory.PolicyError{Message: "Task goal changed. Read brief show again"}
+		}
+		if kind != "goal" {
+			id, err = st.retryID(kind, content)
+			if err != nil || id != "" {
+				return err
+			}
+		}
 		if kind == "close" {
 			found := false
 			for _, note := range st.active {
@@ -203,29 +239,32 @@ func SetGoal(repo, text string, paths []string, replace bool) (string, error) {
 	return appendEntry(repo, "goal", text, "cli", scope, true, replace)
 }
 
-func AddNote(repo, kind, text, agent string) (string, error) {
+func AddNote(repo, kind, text, agent string, goalID ...string) (string, error) {
 	if !slices.Contains(NoteKinds, kind) {
 		return "", &gate.InvalidInput{Message: "Expected a note kind: " + strings.Join(NoteKinds, ", ")}
 	}
-	return appendEntry(repo, kind, text, agent, nil, false, false)
+	return appendEntry(repo, kind, text, agent, nil, false, false, goalID...)
 }
 
-func CloseNote(repo, id, agent string) (string, error) {
-	return appendEntry(repo, "close", id, agent, nil, false, false)
+func CloseNote(repo, id, agent string, goalID ...string) (string, error) {
+	return appendEntry(repo, "close", id, agent, nil, false, false, goalID...)
 }
+
+var lineBreaks = strings.NewReplacer("\u0085", "\\u0085", "\u2028", "\\u2028", "\u2029", "\\u2029")
 
 func formatLine(note *jsjson.Object) string {
 	idPart := ""
-	if isOpen(note) {
+	if isOpen(note) || note.Get("kind") == "goal" {
 		idPart = " " + note.String("id")
 	}
-	return fmt.Sprintf(
-		"%s%s (%s) %s\n",
+	row := fmt.Sprintf(
+		"[unproven] %s%s (%s) %s\n",
 		note.String("kind"),
 		idPart,
 		jsjson.Stringify(note.Get("agent"), 0),
 		jsjson.Stringify(note.Get("text"), 0),
 	)
+	return lineBreaks.Replace(row)
 }
 
 func mandatory(goal *jsjson.Object, active []*jsjson.Object) string {
@@ -233,8 +272,8 @@ func mandatory(goal *jsjson.Object, active []*jsjson.Object) string {
 	b.WriteString(warning)
 	b.WriteString(formatLine(goal))
 	if paths, ok := goal.Get("paths").([]any); ok && len(paths) > 0 {
-		b.WriteString("paths ")
-		b.WriteString(jsjson.Stringify(paths, 0))
+		b.WriteString("[unproven] paths ")
+		b.WriteString(lineBreaks.Replace(jsjson.Stringify(paths, 0)))
 		b.WriteByte('\n')
 	}
 	for _, note := range active {
@@ -266,13 +305,15 @@ func ShowBrief(repo string, maxBytes *int) (string, error) {
 	}
 	output := mandatory(st.goal, st.active)
 	remaining := limit - len(jsjson.UTF8(output))
-	var others []*jsjson.Object
-	for _, note := range st.active {
-		if note.Get("kind") != "constraint" {
-			others = append(others, note)
+	var work, rest []*jsjson.Object
+	for _, note := range slices.Backward(st.active) {
+		if isOpen(note) {
+			work = append(work, note)
+		} else if note.Get("kind") != "constraint" {
+			rest = append(rest, note)
 		}
 	}
-	slices.Reverse(others)
+	others := append(work, rest...)
 	omitted := len(others)
 	footer := func(count int) string {
 		if count > 0 {

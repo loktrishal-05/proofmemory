@@ -23,8 +23,8 @@ import (
 const maxSafeInt = 9007199254740991
 
 var (
-	addAllowedKeys   = []string{"action", "kind", "text", "agent"}
-	closeAllowedKeys = []string{"action", "id"}
+	addAllowedKeys   = []string{"action", "kind", "text", "agent", "goalId"}
+	closeAllowedKeys = []string{"action", "id", "goalId"}
 )
 
 func textSchema(description string) *jsjson.Object {
@@ -101,6 +101,7 @@ func toolsList() []any {
 				"required", []any{"action"},
 				"properties", jsjson.New(
 					"action", jsjson.New("type", "string", "enum", []any{"add", "close"}),
+					"goalId", textSchema("Expected goal ID from get_brief."),
 					"kind", jsjson.New("type", "string", "enum", noteKindsAny()),
 					"text", textSchema("Working note, up to 1024 characters."),
 					"agent", textSchema("Name of the agent adding the note."),
@@ -295,6 +296,13 @@ func callTool(repo, name string, args *jsjson.Object) (string, error) {
 	case "update_brief":
 		keys := args.Keys(false)
 		action := args.Get("action")
+		goalID := ""
+		if raw := args.Get("goalId"); raw != jsjson.Undefined {
+			if err := gate.RequireText(raw, "goalId", 80); err != nil {
+				return "", err
+			}
+			goalID = raw.(string)
+		}
 		if action == "add" && allIn(keys, addAllowedKeys) {
 			kind, kindOK := args.Get("kind").(string)
 			if !kindOK || !slices.Contains(brief.NoteKinds, kind) {
@@ -311,14 +319,14 @@ func callTool(repo, name string, args *jsjson.Object) (string, error) {
 				}
 				agent = rawAgent.(string)
 			}
-			return brief.AddNote(repo, kind, rawText.(string), agent)
+			return brief.AddNote(repo, kind, rawText.(string), agent, goalID)
 		}
 		if action == "close" && allIn(keys, closeAllowedKeys) {
 			rawID := args.Get("id")
 			if err := gate.RequireText(rawID, "text", 1024); err != nil {
 				return "", err
 			}
-			return brief.CloseNote(repo, rawID.(string), "mcp")
+			return brief.CloseNote(repo, rawID.(string), "mcp", goalID)
 		}
 		return "", errors.New("Use add with kind, text and optional agent, or close with id")
 	default:

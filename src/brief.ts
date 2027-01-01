@@ -47,14 +47,15 @@ function read(file: string) {
   const notes = records.slice(start + 1) as Entry[];
   const closed = new Set(notes.filter(note => note.kind === 'close').map(note => note.text));
   const active = notes.filter(note => note.kind !== 'close' && !closed.has(note.id));
-  return { goal, active, previous: records.at(-1)?.hash };
+  return { goal, notes, active, previous: records.at(-1)?.hash };
 }
 
 function open(note: Entry) {
   return note.kind === 'next' || note.kind === 'question';
 }
 
-async function append(repo: string, kind: string, text: string, agent: string, paths?: string[], replace = false) {
+async function append(repo: string, kind: string, text: string, agent: string,
+  { goalId, paths, replace }: { goalId?: string; paths?: string[]; replace?: boolean } = {}) {
   requireText(text, 'text', 1024);
   requireText(agent, 'agent', 80);
   const file = await briefPath(repo);
@@ -65,12 +66,24 @@ async function append(repo: string, kind: string, text: string, agent: string, p
     throw new InvalidInput('Brief entry exceeds 2048 UTF-8 bytes');
   }
   return withFileLock(file, () => {
-    const { goal, active, previous } = read(file);
+    const { goal, notes, active, previous } = read(file);
     if (kind === 'goal' && goal && !replace) {
       throw new PolicyError('A goal already exists. Use --replace to start a new brief');
     }
     if (kind !== 'goal' && !goal) {
       throw new PolicyError('Set a goal with brief goal first');
+    }
+    if (goalId !== undefined && goalId !== goal?.id) {
+      throw new PolicyError('Task goal changed. Read brief show again');
+    }
+    // Match the stored, redacted fields. A closed note may be added again.
+    if (kind !== 'goal') {
+      const saved = JSON.parse(content);
+      const retry = (kind === 'close' ? notes : active).find(note => note.kind === kind && note.text === saved.text
+        && (kind === 'close' || note.agent === saved.agent));
+      if (retry) {
+        return retry.id;
+      }
     }
     if (kind === 'close' && !active.some(note => open(note) && note.id === text)) {
       throw new InvalidInput('Expected the ID of an open next or question');
@@ -89,27 +102,32 @@ export function setGoal(repo: string, text: string, paths: string[] = [], replac
     }
     return normalPath(clean);
   });
-  return append(repo, 'goal', text, 'cli', scope, replace);
+  return append(repo, 'goal', text, 'cli', { paths: scope, replace });
 }
 
-export function addNote(repo: string, kind: string, text: string, agent = 'cli') {
+export function addNote(repo: string, kind: string, text: string, agent = 'cli', goalId?: string) {
   if (!noteKinds.includes(kind)) {
     throw new InvalidInput(`Expected a note kind: ${noteKinds.join(', ')}`);
   }
-  return append(repo, kind, text, agent);
+  return append(repo, kind, text, agent, { goalId });
 }
 
-export function closeNote(repo: string, id: string, agent = 'cli') {
-  return append(repo, 'close', id, agent);
+export function closeNote(repo: string, id: string, agent = 'cli', goalId?: string) {
+  return append(repo, 'close', id, agent, { goalId });
+}
+
+function quoted(value: unknown) {
+  return JSON.stringify(value)
+    .replaceAll('\u0085', '\\u0085').replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
 }
 
 function line(note: Entry) {
-  const id = open(note) ? ' ' + note.id : '';
-  return `${note.kind}${id} (${JSON.stringify(note.agent)}) ${JSON.stringify(note.text)}\n`;
+  const id = open(note) || note.kind === 'goal' ? ' ' + note.id : '';
+  return `[unproven] ${note.kind}${id} (${quoted(note.agent)}) ${quoted(note.text)}\n`;
 }
 
 function mandatory(goal: Entry, active: Entry[]) {
-  const paths = goal.paths?.length ? `paths ${JSON.stringify(goal.paths)}\n` : '';
+  const paths = goal.paths?.length ? `[unproven] paths ${quoted(goal.paths)}\n` : '';
   return warning + line(goal) + paths + active.filter(note => note.kind === 'constraint').map(line).join('');
 }
 
@@ -121,7 +139,8 @@ export async function showBrief(repo: string, maxBytes = 2000) {
   }
   let output = mandatory(goal, active);
   let remaining = maxBytes - Buffer.byteLength(output);
-  const others = active.filter(note => note.kind !== 'constraint').reverse();
+  const newest = active.filter(note => note.kind !== 'constraint').reverse();
+  const others = [...newest.filter(open), ...newest.filter(note => !open(note))];
   let omitted = others.length;
   const footer = (count: number) => count ? `${count} omitted\n` : '';
   for (const note of others) {

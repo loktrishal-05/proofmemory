@@ -12,7 +12,7 @@ import (
 	"github.com/loktrishal-05/proofmemory/internal/run"
 )
 
-var briefTaskRE = regexp.MustCompile(`(?m)^next (\S+) .*"Check the response for a missing order ID\."$`)
+var briefTaskRE = regexp.MustCompile(`(?m)^\[unproven\] next (\S+) .*"Check the response for a missing order ID\."$`)
 
 func briefCLI(cwd string, args ...string) (string, error) {
 	full := append([]string{"brief"}, args...)

@@ -33,6 +33,7 @@ var cliOptions = map[string]optionKind{
 	"brief":              optBool,
 	"replace":            optBool,
 	"agent":              optString,
+	"goal":               optString,
 	"explain":            optBool,
 	"max-response-bytes": optString,
 	"ref":                optString,
@@ -69,6 +70,7 @@ type parsedArgs struct {
 	replace          bool
 	agent            string
 	hasAgent         bool
+	goalID           string
 	explain          bool
 	maxResponseBytes string
 	hasMaxRespBytes  bool
@@ -111,6 +113,8 @@ func (p *parsedArgs) setString(name, value string) {
 	case "agent":
 		p.agent = value
 		p.hasAgent = true
+	case "goal":
+		p.goalID = value
 	case "max-response-bytes":
 		p.maxResponseBytes = value
 		p.hasMaxRespBytes = true
