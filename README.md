@@ -237,6 +237,8 @@ go install github.com/loktrishal-05/proofmemory/cmd/proofmemory@latest
 
 From a local clone, run `go install ./cmd/proofmemory` instead. Make sure Go's bin directory (`go env GOBIN`, or `bin` inside `go env GOPATH`) is on `PATH`. On Windows this creates `proofmemory.exe`.
 
+The scripted demos in the video are a second program, run from a clone with `go run ./cmd/proofmemory-demo gate` (or `brief`, `handoff`, `upgrade`). `go install ./cmd/proofmemory-demo` installs it as `proofmemory-demo`.
+
 ### Offline checks (no Meko credentials needed)
 
 Run from a clone of this repository:
@@ -255,6 +257,12 @@ proofmemory counter PM-573ada7cc5c867e5 --patch showcase/counterexamples/remove-
 
 ```powershell
 Get-Content -Raw results/transfer/meko-answer-1.json | proofmemory recall --meko-answer - --brief --explain --path showcase/src/api/invoices.js --max-bytes 1200 --max-response-bytes 4096
+```
+
+On macOS or Linux:
+
+```sh
+proofmemory recall --meko-answer - --brief --explain --path showcase/src/api/invoices.js --max-bytes 1200 --max-response-bytes 4096 < results/transfer/meko-answer-1.json
 ```
 
 The saved answer predates `document_id` on document excerpts. Expect `ignoredWithoutReceipt: 2` and an empty `unverifiedGuidance` array.
