@@ -10,7 +10,8 @@ import (
 	"github.com/loktrishal-05/proofmemory/internal/run"
 )
 
-func TestSubmitWarnsOnlyForNewLookalikes(t *testing.T) {
+func submissionRepo(t *testing.T) (string, func(...string) string) {
+	t.Helper()
 	dir := t.TempDir()
 	git := func(args ...string) string {
 		t.Helper()
@@ -20,16 +21,23 @@ func TestSubmitWarnsOnlyForNewLookalikes(t *testing.T) {
 		}
 		return strings.TrimSpace(out)
 	}
+	git("init", "-q")
+	git("config", "user.name", "test")
+	git("config", "user.email", "test@example.org")
+	return dir, git
+}
+
+func TestSubmitWarnsOnlyForNewLookalikes(t *testing.T) {
+	dir, git := submissionRepo(t)
 	write := func(name, content string) {
 		t.Helper()
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content+"\n"), 0644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	git("init", "-q")
 	write("package.json", `{"dependencies":{"jestt":"1"}}`)
 	git("add", "package.json")
-	git("-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "-qm", "base")
+	git("commit", "-qm", "base")
 	write("package.json", `{"dependencies":{"jestt":"2","react":"1","recat":"1","axio":"1"},"devDependencies":{"exprexs":"1","lodassh":"1"}}`)
 	write("manifest.test.cjs", `const { test } = require('node:test')
 const assert = require('node:assert/strict')

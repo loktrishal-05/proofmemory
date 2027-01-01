@@ -340,6 +340,8 @@ CLI-only operations (not exposed via MCP): `list`, `brief goal`, `brief check`, 
 
 ## Test proof
 
+Run `go test ./internal/gate -run TestShowcaseProofs` to submit the [coding convention and response contract examples](showcase/README.md) in a temporary repository.
+
 The transfer, hosted Meko and benchmark figures come from `results/`. The shop evaluation uses [its own saved results](evaluation/results.md).
 
 ### Cross-agent transfer and gate rejection (`results/transfer/`)
