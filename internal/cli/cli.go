@@ -41,6 +41,7 @@ const usage = `Usage: proofmemory <command>
   submit --file decision.json     Test a decision and write a receipt
   list                            List receipts and their status
   show ID                         Print one receipt with its evidence and test
+  export --out FILE               Write a redacted JSON bundle of receipts and their status
   brief goal TEXT [--path P]... [--replace]
                                   Set the shared task goal and optional file scope
   brief add constraint|decision|done|next|question TEXT [--agent NAME] [--goal ID]
@@ -480,6 +481,7 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		"submit":     {"file"},
 		"list":       {},
 		"show":       {},
+		"export":     {"out"},
 		"brief":      briefFlags,
 		"resume":     {"since", "max-bytes"},
 		"stats":      {},
@@ -759,6 +761,13 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		}
 		printJSON(stdout, formatReceiptState(state))
 		return 0, nil
+
+	case "export":
+		path, err := required(values.out, "--out")
+		if err != nil {
+			return 0, err
+		}
+		return 0, exportReceipts(repo, fromDir(cwd, path))
 
 	case "map":
 		file, err := required(id, "FILE")

@@ -39,6 +39,7 @@ func allowedEnv(key, value string) bool {
 
 var cliOptions = map[string]optionKind{
 	"file":               optString,
+	"out":                optString,
 	"patch":              optString,
 	"query":              optString,
 	"meko-answer":        optString,
@@ -73,6 +74,7 @@ type optionToken struct {
 
 type parsedArgs struct {
 	file             string
+	out              string
 	patches          []string
 	query            string
 	hasQuery         bool
@@ -113,6 +115,8 @@ func (p *parsedArgs) setString(name, value string) {
 	switch name {
 	case "file":
 		p.file = value
+	case "out":
+		p.out = value
 	case "patch":
 		p.patches = append(p.patches, value)
 	case "query":

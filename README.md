@@ -200,6 +200,7 @@ Run `proofmemory --help` for the exact flag list.
 | `brief check` | Show `[unproven]` goal, paths, constraints, open work, commits, and changed files (including uncommitted and reverted paths). Exit `3` for paths outside declared scope. CLI only. |
 | `resume [--since REF] [--max-bytes N]` | Offline summary of goal, open work, rules replayed at `HEAD`, and changed paths (default `4,000` UTF-8 bytes). `--since` changes the diff cursor and turns off scope tags. Dirty tree, no active proofs, unknown proof result, or ledger/`HEAD` drift gives exit `5` (`3` if a rule also failed at `HEAD`). |
 | `stats` | Print local usage totals as JSON. Recording requires `PROOFMEMORY_STATS=1` in the process environment. Lines without a trailing newline are skipped; `null` hashes never count as repeated. |
+| `export --out FILE` | Write a redacted JSON bundle of receipts and their current status to a new file. |
 | `submit --file decision.json` | Run the admission gate and write a receipt. |
 | `list` · `show ID` | List receipt statuses or inspect one receipt with evidence and test. |
 | `recall (--query TEXT \| --meko-answer -) [...]` | Replay matching shared receipts at `--ref` (default `HEAD`). Flags: `--path`, `--brief`, `--explain`, `--max-bytes`, `--max-response-bytes`. |
