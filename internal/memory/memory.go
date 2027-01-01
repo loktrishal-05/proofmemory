@@ -1070,13 +1070,27 @@ func activeProofs(repo string) ([]*store.State, error) {
 	if err != nil {
 		return nil, err
 	}
+	return ActiveProofs(states), nil
+}
+
+// ActiveProofs keeps the ledger order of rules eligible for local replay.
+func ActiveProofs(states []*store.State) []*store.State {
 	var active []*store.State
 	for _, item := range states {
 		if item.Status == "verified" || item.Status == "shared" {
 			active = append(active, item)
 		}
 	}
-	return active, nil
+	return active
+}
+
+// ReplayProofs runs the active rules from one ledger read in normal replay mode.
+func ReplayProofs(repo, ref string, active []*store.State) (map[string]gate.Replay, error) {
+	receipts := make([]*jsjson.Object, len(active))
+	for i, state := range active {
+		receipts[i] = state.Receipt
+	}
+	return Replay(repo, ref, receipts, false)
 }
 
 func snapshot(active []*store.State) string {
