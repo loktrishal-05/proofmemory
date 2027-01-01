@@ -25,6 +25,7 @@ const maxSafeInt = 9007199254740991
 const maxLocalReplays = 5
 
 var idPattern = regexp.MustCompile(`PM-[0-9a-f]{16}`)
+var codeName = regexp.MustCompile(`_|[a-z][A-Z]`)
 var identifierPattern = regexp.MustCompile(`\b[A-Za-z_][A-Za-z0-9_]{4,}\b`)
 
 // PolicyError reports a decision or ledger state that blocks the requested action.
@@ -735,8 +736,14 @@ func ReceiptPathsOverlap(raw any, paths []string, ignoreCase bool) bool {
 
 func discoverLocal(known store.History, hits map[string]bool, paths []string, query string) []string {
 	terms := map[string]bool{}
+	strong := map[string]bool{}
 	for _, term := range identifierPattern.FindAllString(query, -1) {
-		terms[strings.ToLower(term)] = true
+		lower := strings.ToLower(term)
+		terms[lower] = true
+		// A name written as code (tenant_id, tenantId), in the query or the rule, is evidence on its own. A plain word is not.
+		if codeName.MatchString(term) {
+			strong[lower] = true
+		}
 	}
 	owners := map[string]string{}
 	byPath := map[string]bool{}
@@ -752,9 +759,13 @@ func discoverLocal(known store.History, hits map[string]bool, paths []string, qu
 			continue
 		}
 		for _, term := range identifierPattern.FindAllString(receipt.String("ruleKey")+" "+receipt.String("claim"), -1) {
+			written := term
 			term = strings.ToLower(term)
 			if !terms[term] {
 				continue
+			}
+			if codeName.MatchString(written) {
+				strong[term] = true
 			}
 			// An identifier is rare when it occurs in exactly one shared receipt.
 			if owner, exists := owners[term]; !exists {
@@ -764,9 +775,15 @@ func discoverLocal(known store.History, hits map[string]bool, paths []string, qu
 			}
 		}
 	}
+	// One plain word shared with a rule is a coincidence more often than a match: require a code name or two words.
+	words := map[string]int{}
 	byIdentifier := map[string]bool{}
-	for _, id := range owners {
-		if id != "" && !hits[id] && !byPath[id] {
+	for term, id := range owners {
+		if id == "" || hits[id] || byPath[id] {
+			continue
+		}
+		words[id]++
+		if strong[term] || words[id] >= 2 {
 			byIdentifier[id] = true
 		}
 	}
