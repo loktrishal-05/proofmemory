@@ -1,0 +1,6 @@
+{
+  "slice-recall": {
+    "kind": "TypeError",
+    "message": "Expected a paths array for recall ranking"
+  }
+}

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -58,12 +57,7 @@ func TestReferenceVectors(t *testing.T) {
 	clearEnvironmentSecrets(t)
 	fixture, err := os.ReadFile("vectors.jsonl")
 	check(t, err)
-	reference, err := exec.Command("node", "generate.mjs", "--stdout").Output()
-	check(t, err)
-	if !bytes.Equal(fixture, reference) {
-		t.Fatal("vectors.jsonl differs from the TypeScript reference, run node test/parity/generate.mjs and review the diff")
-	}
-	scan := bufio.NewScanner(bytes.NewReader(reference))
+	scan := bufio.NewScanner(bytes.NewReader(fixture))
 	repo := t.TempDir()
 	path := store.LedgerPath(repo)
 	check(t, os.MkdirAll(filepath.Dir(path), 0755))

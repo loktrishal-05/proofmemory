@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
+
 	"testing"
 
 	"github.com/loktrishal-05/proofmemory/internal/meko"
@@ -12,15 +12,13 @@ import (
 
 func TestMekoRedirectParity(t *testing.T) {
 	seen := make(chan bool, 2)
-	destination := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	destination := fixtureHTTP(t, "destination", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen <- r.Header.Get("Authorization") != ""
 		w.WriteHeader(401)
 	}))
-	defer destination.Close()
-	origin := httptest.NewServer(http.RedirectHandler(destination.URL, 307))
-	defer origin.Close()
-	ts := s3Bridge(t, "meko-url-search", "", "url", origin.URL, "query", "q", "limit", 1)
-	_, err := meko.New("test-key", "d1", origin.URL).Search("q", 1)
+	origin := fixtureHTTP(t, "origin", http.RedirectHandler(destination, 307))
+	ts := nextRecordedObject(t, "slice-meko-url-search")
+	_, err := meko.New("test-key", "d1", origin).Search("q", 1)
 	s3CompareErr(t, err, ts)
 	if len(seen) != 0 {
 		t.Fatal("neither client may follow a redirect")
@@ -37,7 +35,7 @@ func TestMekoResponseParity(t *testing.T) {
 		{"null-part", "", "[null]", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			url := fixtureHTTP(t, "reply", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				var body struct {
 					ID     int `json:"id"`
 					Params struct{ Name string }
@@ -53,9 +51,8 @@ func TestMekoResponseParity(t *testing.T) {
 				}
 				fmt.Fprintf(w, "%s{\"id\":%d,\"result\":%s}", tc.prefix, body.ID, result)
 			}))
-			defer server.Close()
-			ts := s3Bridge(t, "meko-url-search", "", "url", server.URL, "query", "q", "limit", 1)
-			got, err := meko.New("test-key", "d1", server.URL).Search("q", 1)
+			ts := nextRecordedObject(t, "slice-meko-url-search")
+			got, err := meko.New("test-key", "d1", url).Search("q", 1)
 			if tc.reject {
 				if ts.Get("kind") != "TypeError" || err == nil || s3ErrorKind(err) != "MekoUnavailable" {
 					t.Fatalf("malformed tool reply must fail, TS %v, Go %v", ts.Get("kind"), err)
@@ -71,7 +68,7 @@ func TestMekoResponseParity(t *testing.T) {
 func TestMekoPaginationErrorParity(t *testing.T) {
 	for _, pages := range []string{`"0x2"`, `[2]`} {
 		t.Run(pages, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			url := fixtureHTTP(t, "reply", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				var body struct {
 					ID     int
 					Params struct {
@@ -92,9 +89,8 @@ func TestMekoPaginationErrorParity(t *testing.T) {
 				}
 				fmt.Fprintf(w, `{"id":%d,"result":{"structuredContent":%s}}`, body.ID, result)
 			}))
-			defer server.Close()
-			ts := s3Bridge(t, "meko-url-find", "", "url", server.URL)
-			_, err := meko.New("test-key", "d1", server.URL).FindMemory("example", "id", "hash", true, nil)
+			ts := nextRecordedObject(t, "slice-meko-url-find")
+			_, err := meko.New("test-key", "d1", url).FindMemory("example", "id", "hash", true, nil)
 			s3CompareErr(t, err, ts)
 		})
 	}

@@ -1,0 +1,182 @@
+{
+  "cli-handoff-check-bad-base": {
+    "exit": 1,
+    "files": {},
+    "stdout": "",
+    "stderr": "Command failed: git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.autocrlf=false rev-parse --verify --end-of-options absent^{commit}\nfatal: Needed a single revision\n\n"
+  },
+  "cli-handoff-check-no-head": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Supply one result and one current head per assignment\n"
+  },
+  "cli-handoff-check-ok": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"verdict\": \"verified\",\n  \"checks\": [\n    {\n      \"digest\": \"c636dc0369f8dc0343adbc3c95b5c02b7b7da4e0192830737742106235ed2402\",\n      \"candidateSha\": \"8af6bb499798cdfcb138074e81f9c8228cf01e4c\",\n      \"paths\": [\n        \"src/api/refunds.js\"\n      ],\n      \"receiptIds\": [\n        \"PM-0000000000000001\"\n      ],\n      \"verdict\": \"verified\",\n      \"review\": {\n        \"base\": \"80c196d9d93845dd5056f00e714b779bdbba9535\",\n        \"head\": \"8af6bb499798cdfcb138074e81f9c8228cf01e4c\",\n        \"elapsedMs\": <MS>,\n        \"checked\": 1,\n        \"findings\": [],\n        \"coverageReduced\": [],\n        \"notTrueAtBase\": [],\n        \"couldNotCheck\": [],\n        \"inconclusive\": false\n      }\n    },\n    {\n      \"digest\": \"b9afd70209afc4e4dc121575966ff54acd7ea2a5534bffb0cc157918571c217a\",\n      \"candidateSha\": \"0f2ceb6b2ae186a31feea7ae5663ae729d0f9989\",\n      \"paths\": [\n        \"src/api/returns.js\"\n      ],\n      \"receiptIds\": [\n        \"PM-0000000000000001\"\n      ],\n      \"verdict\": \"verified\",\n      \"review\": {\n        \"base\": \"80c196d9d93845dd5056f00e714b779bdbba9535\",\n        \"head\": \"0f2ceb6b2ae186a31feea7ae5663ae729d0f9989\",\n        \"elapsedMs\": <MS>,\n        \"checked\": 1,\n        \"findings\": [],\n        \"coverageReduced\": [],\n        \"notTrueAtBase\": [],\n        \"couldNotCheck\": [],\n        \"inconclusive\": false\n      }\n    }\n  ]\n}\n",
+    "stderr": ""
+  },
+  "cli-handoff-check-stale-base": {
+    "exit": 3,
+    "files": {},
+    "stdout": "",
+    "stderr": "Stale assignment base\n"
+  },
+  "cli-handoff-check-uncited-broken": {
+    "exit": 3,
+    "files": {},
+    "stdout": "{\n  \"verdict\": \"rejected\",\n  \"checks\": [\n    {\n      \"digest\": \"76e91bb16f38148e9e45310791bcf67526bbbd8898d0559105f6c2f976e88357\",\n      \"candidateSha\": \"09639fdc21309666146dcef6f72c8f62532aaac3\",\n      \"paths\": [\n        \"src/api/refunds.js\"\n      ],\n      \"receiptIds\": [],\n      \"verdict\": \"rejected\",\n      \"review\": {\n        \"base\": \"80c196d9d93845dd5056f00e714b779bdbba9535\",\n        \"head\": \"09639fdc21309666146dcef6f72c8f62532aaac3\",\n        \"elapsedMs\": <MS>,\n        \"checked\": 1,\n        \"findings\": [\n          {\n            \"id\": \"PM-0000000000000001\",\n            \"ruleKey\": \"shop.errors\",\n            \"claim\": \"Use coded errors\",\n            \"reason\": \"Clients need codes\",\n            \"paths\": [\n              \"src/api\"\n            ],\n            \"sharedInMeko\": false,\n            \"confirmedBy\": \"reported\",\n            \"problem\": \"refunds.js must return { error: { code, message } } + actual - expected + 'undefined' - 'string'\"\n          }\n        ],\n        \"coverageReduced\": [],\n        \"notTrueAtBase\": [],\n        \"couldNotCheck\": [],\n        \"inconclusive\": false\n      }\n    }\n  ]\n}\n",
+    "stderr": ""
+  },
+  "cli-handoff-coverage-reduced": {
+    "exit": 5,
+    "files": {},
+    "stdout": "{\n  \"verdict\": \"inconclusive\",\n  \"checks\": [\n    {\n      \"digest\": \"3746092dad34e2dd9987ec4ef7562e1c77d8fd451b0e3e083e63aa39d520deb9\",\n      \"candidateSha\": \"2a887642f752a39057e0c5cfa690cd9930840cce\",\n      \"paths\": [\n        \"src/api/orders.js\",\n        \"src/api/refunds.js\"\n      ],\n      \"receiptIds\": [\n        \"PM-0000000000000001\"\n      ],\n      \"verdict\": \"inconclusive\",\n      \"resolution\": \"6a235bd84c953a59e500db04bf199c9f6c3d2c0d7551def08ab5791c106843d7\",\n      \"review\": {\n        \"base\": \"80c196d9d93845dd5056f00e714b779bdbba9535\",\n        \"head\": \"2a887642f752a39057e0c5cfa690cd9930840cce\",\n        \"elapsedMs\": <MS>,\n        \"checked\": 1,\n        \"findings\": [],\n        \"coverageReduced\": [\n          {\n            \"id\": \"PM-0000000000000001\",\n            \"ruleKey\": \"shop.errors\",\n            \"missing\": [\n              \"orders.js returns coded errors\"\n            ]\n          }\n        ],\n        \"notTrueAtBase\": [],\n        \"couldNotCheck\": [],\n        \"inconclusive\": false\n      }\n    }\n  ]\n}\n",
+    "stderr": ""
+  },
+  "cli-handoff-create": {
+    "exit": 0,
+    "files": {},
+    "stdout": "[{\"goal\":\"Add src/api/refunds.js <1> & 2\",\"baseSha\":\"80c196d9d93845dd5056f00e714b779bdbba9535\",\"paths\":[\"src/api/refunds.js\"],\"acceptanceCriteria\":[\"Return coded errors\"],\"receiptIds\":[\"PM-0000000000000001\"],\"digest\":\"c636dc0369f8dc0343adbc3c95b5c02b7b7da4e0192830737742106235ed2402\"},{\"goal\":\"Add src/api/returns.js\",\"baseSha\":\"80c196d9d93845dd5056f00e714b779bdbba9535\",\"paths\":[\"src/api/returns.js\"],\"acceptanceCriteria\":[\"Return coded errors\"],\"receiptIds\":[\"PM-0000000000000001\"],\"digest\":\"b9afd70209afc4e4dc121575966ff54acd7ea2a5534bffb0cc157918571c217a\"}]\n",
+    "stderr": ""
+  },
+  "cli-handoff-create-empty-array": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Expected a non-empty JSON array\n"
+  },
+  "cli-handoff-create-inactive-cite": {
+    "exit": 3,
+    "files": {},
+    "stdout": "",
+    "stderr": "Invalid or inactive citation: PM-9999999999999999\n"
+  },
+  "cli-handoff-create-invalid-json": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "bad-create-invalid-json.json is not valid JSON\n"
+  },
+  "cli-handoff-create-missing-goal": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "A goal is required\n"
+  },
+  "cli-handoff-create-overlap-case": {
+    "exit": 3,
+    "files": {},
+    "stdout": "",
+    "stderr": "Overlapping assignment paths: SRC/API\n"
+  },
+  "cli-handoff-create-query-no-creds": {
+    "exit": 4,
+    "files": {},
+    "stdout": "",
+    "stderr": "Set MEKO_API_KEY and MEKO_DATAPACK_ID in the environment or .env\n"
+  },
+  "cli-handoff-create-stale-base": {
+    "exit": 3,
+    "files": {},
+    "stdout": "",
+    "stderr": "Stale assignment base\n"
+  },
+  "cli-handoff-create-uncited": {
+    "exit": 0,
+    "files": {},
+    "stdout": "[{\"goal\":\"Uncited\",\"baseSha\":\"80c196d9d93845dd5056f00e714b779bdbba9535\",\"paths\":[\"src/api/refunds.js\"],\"acceptanceCriteria\":[\"ok\"],\"receiptIds\":[],\"digest\":\"76e91bb16f38148e9e45310791bcf67526bbbd8898d0559105f6c2f976e88357\"}]\n",
+    "stderr": ""
+  },
+  "cli-handoff-create-unknown-field": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unknown field: extra\n"
+  },
+  "cli-handoff-create-unsafe-dotdot": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unsafe assignment path: src/..\n"
+  },
+  "cli-handoff-create-unsafe-dslash": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unsafe path: //\n"
+  },
+  "cli-handoff-create-unsafe-prot": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unsafe assignment path: .proofmemory/x\n"
+  },
+  "cli-handoff-create-unsafe-slash": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unsafe path: /\n"
+  },
+  "cli-handoff-create-wide": {
+    "exit": 0,
+    "files": {},
+    "stdout": "[{\"goal\":\"Wide\",\"baseSha\":\"80c196d9d93845dd5056f00e714b779bdbba9535\",\"paths\":[\"src/api\"],\"acceptanceCriteria\":[\"ok\"],\"receiptIds\":[\"PM-0000000000000001\"],\"digest\":\"3746092dad34e2dd9987ec4ef7562e1c77d8fd451b0e3e083e63aa39d520deb9\"}]\n",
+    "stderr": ""
+  },
+  "cli-handoff-dup-citation": {
+    "exit": 3,
+    "files": {},
+    "stdout": "",
+    "stderr": "Citations do not match assignment c636dc0369f8dc0343adbc3c95b5c02b7b7da4e0192830737742106235ed2402\n"
+  },
+  "cli-handoff-move-outside": {
+    "exit": 3,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unexpected path: src/api/orders.js\n"
+  },
+  "cli-handoff-no-changes": {
+    "exit": 3,
+    "files": {},
+    "stdout": "",
+    "stderr": "No changes for Add src/api/refunds.js <1> & 2\n"
+  },
+  "cli-handoff-non-descendant": {
+    "exit": 3,
+    "files": {},
+    "stdout": "",
+    "stderr": "Candidate does not descend from the assignment base\n"
+  },
+  "cli-handoff-outstanding": {
+    "exit": 3,
+    "files": {},
+    "stdout": "",
+    "stderr": "Outstanding work for c636dc0369f8dc0343adbc3c95b5c02b7b7da4e0192830737742106235ed2402\n"
+  },
+  "cli-handoff-resolved": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"verdict\": \"verified\",\n  \"checks\": [\n    {\n      \"digest\": \"3746092dad34e2dd9987ec4ef7562e1c77d8fd451b0e3e083e63aa39d520deb9\",\n      \"candidateSha\": \"2a887642f752a39057e0c5cfa690cd9930840cce\",\n      \"paths\": [\n        \"src/api/orders.js\",\n        \"src/api/refunds.js\"\n      ],\n      \"receiptIds\": [\n        \"PM-0000000000000001\"\n      ],\n      \"verdict\": \"verified\",\n      \"resolution\": \"6a235bd84c953a59e500db04bf199c9f6c3d2c0d7551def08ab5791c106843d7\",\n      \"review\": {\n        \"base\": \"80c196d9d93845dd5056f00e714b779bdbba9535\",\n        \"head\": \"2a887642f752a39057e0c5cfa690cd9930840cce\",\n        \"elapsedMs\": <MS>,\n        \"checked\": 1,\n        \"findings\": [],\n        \"coverageReduced\": [\n          {\n            \"id\": \"PM-0000000000000001\",\n            \"ruleKey\": \"shop.errors\",\n            \"missing\": [\n              \"orders.js returns coded errors\"\n            ]\n          }\n        ],\n        \"notTrueAtBase\": [],\n        \"couldNotCheck\": [],\n        \"inconclusive\": false\n      }\n    }\n  ]\n}\n",
+    "stderr": ""
+  },
+  "cli-handoff-revoked-cite": {
+    "exit": 3,
+    "files": {},
+    "stdout": "",
+    "stderr": "Invalid or inactive citation: PM-0000000000000001\n"
+  },
+  "cli-handoff-stale-token": {
+    "exit": 5,
+    "files": {},
+    "stdout": "{\n  \"verdict\": \"inconclusive\",\n  \"checks\": [\n    {\n      \"digest\": \"3746092dad34e2dd9987ec4ef7562e1c77d8fd451b0e3e083e63aa39d520deb9\",\n      \"candidateSha\": \"1b702da3932cdd3480f1fac37c26c7c04bbb6dbe\",\n      \"paths\": [\n        \"src/api/orders.js\",\n        \"src/api/refunds.js\"\n      ],\n      \"receiptIds\": [\n        \"PM-0000000000000001\"\n      ],\n      \"verdict\": \"inconclusive\",\n      \"resolution\": \"899e2a28ec9b21bd97312f26593df2ff2efa6318d3b8564fb16e1b290e05446e\",\n      \"review\": {\n        \"base\": \"80c196d9d93845dd5056f00e714b779bdbba9535\",\n        \"head\": \"1b702da3932cdd3480f1fac37c26c7c04bbb6dbe\",\n        \"elapsedMs\": <MS>,\n        \"checked\": 1,\n        \"findings\": [],\n        \"coverageReduced\": [\n          {\n            \"id\": \"PM-0000000000000001\",\n            \"ruleKey\": \"shop.errors\",\n            \"missing\": [\n              \"orders.js returns coded errors\"\n            ]\n          }\n        ],\n        \"notTrueAtBase\": [],\n        \"couldNotCheck\": [],\n        \"inconclusive\": false\n      }\n    }\n  ]\n}\n",
+    "stderr": ""
+  },
+  "cli-handoff-zero-checked": {
+    "exit": 5,
+    "files": {},
+    "stdout": "{\n  \"verdict\": \"inconclusive\",\n  \"checks\": [\n    {\n      \"digest\": \"76e91bb16f38148e9e45310791bcf67526bbbd8898d0559105f6c2f976e88357\",\n      \"candidateSha\": \"8af6bb499798cdfcb138074e81f9c8228cf01e4c\",\n      \"paths\": [\n        \"src/api/refunds.js\"\n      ],\n      \"receiptIds\": [],\n      \"verdict\": \"inconclusive\",\n      \"review\": {\n        \"base\": \"80c196d9d93845dd5056f00e714b779bdbba9535\",\n        \"head\": \"8af6bb499798cdfcb138074e81f9c8228cf01e4c\",\n        \"elapsedMs\": <MS>,\n        \"checked\": 0,\n        \"findings\": [],\n        \"coverageReduced\": [],\n        \"notTrueAtBase\": [],\n        \"couldNotCheck\": [],\n        \"inconclusive\": false\n      }\n    }\n  ]\n}\n",
+    "stderr": ""
+  }
+}

@@ -1,0 +1,183 @@
+{
+  "-runner.test.mjs/gate-run": {
+    "result": {
+      "outcome": "pass",
+      "tests": 1,
+      "skipped": 0,
+      "detail": "",
+      "passed": [
+        "nested # group > seed \\ #"
+      ]
+    }
+  },
+  "error.test.mjs/gate-run": {
+    "result": {
+      "outcome": "error",
+      "tests": 1,
+      "skipped": 0,
+      "failedAssertions": 0,
+      "detail": "'cannot run'"
+    }
+  },
+  "exit-nonzero.test.mjs/gate-run": {
+    "result": {
+      "outcome": "error",
+      "tests": 1,
+      "skipped": 0,
+      "detail": "Tests passed but the process failed",
+      "passed": [
+        "passes then fails exit"
+      ]
+    }
+  },
+  "failure.test.mjs/gate-run": {
+    "result": {
+      "outcome": "fail",
+      "tests": 1,
+      "skipped": 0,
+      "failedAssertions": 1,
+      "detail": "Expected values to be strictly deep-equal: + actual - expected { +   a: 1 -   a: 2 }"
+    }
+  },
+  "gate-tap": {
+    "result": [
+      {
+        "outcome": "error",
+        "tests": 0,
+        "skipped": 0,
+        "detail": "The test run gave no summary"
+      },
+      {
+        "outcome": "error",
+        "tests": 0,
+        "skipped": 0,
+        "detail": "No tests ran"
+      },
+      {
+        "outcome": "fail",
+        "tests": 1,
+        "skipped": 0,
+        "failedAssertions": 1,
+        "detail": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"
+      },
+      {
+        "outcome": "fail",
+        "tests": 1,
+        "skipped": 0,
+        "failedAssertions": 1,
+        "detail": "first line second line"
+      },
+      {
+        "outcome": "fail",
+        "tests": 9,
+        "skipped": 0,
+        "failedAssertions": 1,
+        "detail": "first line second line"
+      },
+      {
+        "outcome": "fail",
+        "tests": 1,
+        "skipped": 0,
+        "failedAssertions": 1,
+        "detail": "'boom'"
+      },
+      {
+        "outcome": "fail",
+        "tests": 1,
+        "skipped": 0,
+        "failedAssertions": 1,
+        "detail": "'boom'"
+      },
+      {
+        "outcome": "fail",
+        "tests": 1,
+        "skipped": 0,
+        "failedAssertions": 1,
+        "detail": "from block"
+      },
+      {
+        "outcome": "fail",
+        "tests": 1,
+        "skipped": 0,
+        "failedAssertions": 1,
+        "detail": ""
+      },
+      {
+        "outcome": "fail",
+        "tests": 1,
+        "skipped": 0,
+        "failedAssertions": 1,
+        "detail": "|-"
+      },
+      {
+        "outcome": "fail",
+        "tests": 1,
+        "skipped": 0,
+        "failedAssertions": 1,
+        "detail": "'real'"
+      },
+      {
+        "outcome": "error",
+        "tests": 1,
+        "skipped": 0,
+        "failedAssertions": 0,
+        "detail": "Unknown failure"
+      },
+      {
+        "outcome": "error",
+        "tests": 1,
+        "skipped": 0,
+        "failedAssertions": 1,
+        "detail": "'b'"
+      },
+      {
+        "outcome": "error",
+        "tests": 1,
+        "skipped": 0,
+        "failedAssertions": 0,
+        "detail": "Unknown failure"
+      },
+      {
+        "outcome": "pass",
+        "tests": 1,
+        "skipped": 2,
+        "detail": "",
+        "passed": []
+      },
+      {
+        "outcome": "pass",
+        "tests": 1,
+        "skipped": 0,
+        "detail": "",
+        "passed": [
+          "suite > leaf"
+        ]
+      }
+    ]
+  },
+  "skip.test.mjs/gate-run": {
+    "result": {
+      "outcome": "pass",
+      "tests": 1,
+      "skipped": 1,
+      "detail": "",
+      "passed": []
+    }
+  },
+  "stderr.test.mjs/gate-run": {
+    "result": {
+      "outcome": "error",
+      "tests": 0,
+      "skipped": 0,
+      "detail": "The test run gave no summary"
+    }
+  },
+  "stdout.test.mjs/gate-run": {
+    "result": {
+      "outcome": "error",
+      "tests": 0,
+      "skipped": 0,
+      "detail": "The test run gave no summary"
+    }
+  }
+}

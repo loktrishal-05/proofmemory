@@ -1,0 +1,6 @@
+{
+  "slice-brief-show": {
+    "kind": "Error",
+    "message": "Refusing to store a brief in a trackable directory"
+  }
+}

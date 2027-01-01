@@ -1,0 +1,199 @@
+{
+  "direct_discovery_and_caller_isolation/slice-recall-decisions": {
+    "result": {
+      "ref": "HEAD",
+      "commit": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "source": "meko",
+      "rules": [
+        {
+          "id": "PM-0000000000000002",
+          "ruleKey": "known",
+          "claim": "Known match",
+          "reason": "Fixture proof",
+          "paths": [
+            "src/value.mjs"
+          ],
+          "confirmedBy": "reported"
+        },
+        {
+          "id": "PM-0000000000000003",
+          "ruleKey": "local.pass",
+          "claim": "Use LocalEnvelope",
+          "reason": "Fixture proof",
+          "paths": [
+            "./src/"
+          ],
+          "confirmedBy": "reported"
+        },
+        {
+          "id": "PM-0000000000000001",
+          "ruleKey": "remote",
+          "claim": "Remote match",
+          "reason": "Fixture proof",
+          "paths": [
+            "ops/remote.mjs"
+          ],
+          "confirmedBy": "reported"
+        },
+        {
+          "id": "PM-0000000000000006",
+          "ruleKey": "claim",
+          "claim": "Use QueueEnvelope",
+          "reason": "Fixture proof",
+          "paths": [
+            "ops/queue.mjs"
+          ],
+          "confirmedBy": "reported"
+        },
+        {
+          "id": "PM-0000000000000007",
+          "ruleKey": "quorumFence",
+          "claim": "Use the guard",
+          "reason": "Fixture proof",
+          "paths": [
+            "ops/lock.mjs"
+          ],
+          "confirmedBy": "reported"
+        }
+      ],
+      "notTrueHere": [
+        {
+          "id": "PM-0000000000000004",
+          "ruleKey": "local.fail",
+          "why": "Assertion failed"
+        }
+      ],
+      "couldNotCheck": [],
+      "missingReceiptIds": [],
+      "nextSteps": [],
+      "localReceiptIds": [
+        "PM-0000000000000003",
+        "PM-0000000000000004",
+        "PM-0000000000000006",
+        "PM-0000000000000007",
+        "😊"
+      ],
+      "events": [
+        {
+          "id": "PM-0000000000000001",
+          "status": "passed"
+        },
+        {
+          "id": "PM-0000000000000002",
+          "status": "passed"
+        },
+        {
+          "id": "PM-0000000000000003",
+          "status": "passed"
+        },
+        {
+          "id": "PM-0000000000000004",
+          "status": "failed"
+        },
+        {
+          "id": "PM-0000000000000006",
+          "status": "passed"
+        },
+        {
+          "id": "PM-0000000000000007",
+          "status": "passed"
+        },
+        {
+          "id": "😊",
+          "status": "omitted"
+        }
+      ],
+      "omitted": [
+        {
+          "id": "😊",
+          "why": "over the limit"
+        }
+      ],
+      "approvedStandards": [],
+      "unverifiedGuidance": [],
+      "omittedStandards": 0,
+      "ignoredWithoutReceipt": 0
+    }
+  },
+  "direct_discovery_and_caller_isolation/slice-recall-decisions/02": {
+    "result": {
+      "ref": "HEAD",
+      "source": "caller",
+      "rules": [],
+      "notTrueHere": [],
+      "couldNotCheck": [],
+      "missingReceiptIds": [],
+      "nextSteps": [],
+      "omitted": [],
+      "approvedStandards": [],
+      "unverifiedGuidance": [],
+      "omittedStandards": 0,
+      "ignoredWithoutReceipt": 0
+    }
+  },
+  "direct_discovery_and_caller_isolation/slice-recall-decisions/03": {
+    "result": {
+      "ref": "HEAD",
+      "source": "meko",
+      "rules": [
+        {
+          "id": "PM-0000000000000003",
+          "ruleKey": "local.pass",
+          "claim": "Use LocalEnvelope",
+          "reason": "Fixture proof",
+          "paths": [
+            "./src/"
+          ],
+          "confirmedBy": "reported"
+        }
+      ],
+      "notTrueHere": [],
+      "couldNotCheck": [],
+      "missingReceiptIds": [],
+      "nextSteps": [],
+      "localReceiptIds": [
+        "PM-0000000000000003"
+      ],
+      "omitted": [],
+      "approvedStandards": [],
+      "unverifiedGuidance": [],
+      "omittedStandards": 0,
+      "ignoredWithoutReceipt": 0
+    }
+  },
+  "per-worker_suggestions/slice-handoff-create": {
+    "result": [
+      {
+        "goal": "Update source",
+        "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+        "paths": [
+          "SRC"
+        ],
+        "acceptanceCriteria": [
+          "works"
+        ],
+        "receiptIds": [
+          "PM-0000000000000002",
+          "PM-000000000000000b"
+        ],
+        "digest": "f305cf3615788cef13e01a0706b6c99a1a1e41dc6dd5670d2f6989861e2c0b62"
+      },
+      {
+        "goal": "Update guide",
+        "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+        "paths": [
+          "docs/guide.md"
+        ],
+        "acceptanceCriteria": [
+          "works"
+        ],
+        "receiptIds": [
+          "PM-0000000000000001",
+          "PM-000000000000000a",
+          "PM-000000000000000b"
+        ],
+        "digest": "9b782eb9ba3bc4e367150b16005c89d999f17e4426dc0a12cb3474ffe8ae026e"
+      }
+    ]
+  }
+}

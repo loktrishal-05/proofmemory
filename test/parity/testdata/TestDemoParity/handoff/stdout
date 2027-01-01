@@ -1,0 +1,53 @@
+{
+  "bytes": [
+    362,
+    362
+  ],
+  "verdict": "verified",
+  "checks": [
+    {
+      "digest": "2954da310afe288c88526411faf84494fd95febe71f7874f09747a260af0c71b",
+      "candidateSha": "ad34eff2c57e9da7addef06e31129c1ef7c85c43",
+      "paths": [
+        "src/api/refunds.js"
+      ],
+      "receiptIds": [
+        "PM-e57b26036484e880"
+      ],
+      "verdict": "verified",
+      "review": {
+        "base": "19758a5b80e435daeb5c501419f108614f5d3203",
+        "head": "ad34eff2c57e9da7addef06e31129c1ef7c85c43",
+        "elapsedMs": <MS>,
+        "checked": 1,
+        "findings": [],
+        "coverageReduced": [],
+        "notTrueAtBase": [],
+        "couldNotCheck": [],
+        "inconclusive": false
+      }
+    },
+    {
+      "digest": "df702f9a36d0810aec20f82c320a953794900ce8740fac8a18d6fa6cacbbcb07",
+      "candidateSha": "236bb604d1cdd8181e7c81d178a6d6daf937c20a",
+      "paths": [
+        "src/api/returns.js"
+      ],
+      "receiptIds": [
+        "PM-e57b26036484e880"
+      ],
+      "verdict": "verified",
+      "review": {
+        "base": "19758a5b80e435daeb5c501419f108614f5d3203",
+        "head": "236bb604d1cdd8181e7c81d178a6d6daf937c20a",
+        "elapsedMs": <MS>,
+        "checked": 1,
+        "findings": [],
+        "coverageReduced": [],
+        "notTrueAtBase": [],
+        "couldNotCheck": [],
+        "inconclusive": false
+      }
+    }
+  ]
+}

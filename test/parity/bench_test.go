@@ -4,11 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -72,15 +72,6 @@ func benchGoBinary(t *testing.T, repoRoot string) string {
 		t.Fatalf("build proofmemory-bench: %v\n%s", err, stderr.String())
 	}
 	return out
-}
-
-func benchNodeBin(t *testing.T) string {
-	t.Helper()
-	nodeBin, err := exec.LookPath("node")
-	if err != nil {
-		t.Fatalf("node not found: %v", err)
-	}
-	return nodeBin
 }
 
 func benchExec(t *testing.T, dir string, timeout time.Duration, exe string, args ...string) benchCmdResult {
@@ -173,91 +164,53 @@ func benchCopyPath(t *testing.T, src, dst string) {
 func TestBenchRefusalParity(t *testing.T) {
 	repoRoot := benchRepoRoot(t)
 	goBin := benchGoBinary(t, repoRoot)
-	nodeBin := benchNodeBin(t)
-
-	round3Msg := regexp.MustCompile(`Error: (Choose --dry-run|Round 3 requires)`)
-	for _, args := range [][]string{
-		{},
-		{"--round", "3"},
-		{"--dry-run", "--execute"},
-		{"--dry-run", "--agent", "claude"},
-		{"--dry-run", "--only", "times"},
-		{"--dry-run", "--repeats", "1"},
-		{"--dry-run", "--report"},
-	} {
-		tsArgs := append([]string{"--permission", "--allow-fs-read=*", filepath.Join("benchmark", "run.ts")}, args...)
-		tsRes := benchExec(t, repoRoot, 30*time.Second, nodeBin, tsArgs...)
-		goRes := benchExec(t, repoRoot, 30*time.Second, goBin, args...)
-		if tsRes.code != 1 || goRes.code != 1 {
-			t.Fatalf("args %v: exit codes ts=%d go=%d\nts stderr: %s\ngo stderr: %s", args, tsRes.code, goRes.code, tsRes.stderr, goRes.stderr)
-		}
-		if !round3Msg.MatchString(tsRes.stderr) || !round3Msg.MatchString(goRes.stderr) {
-			t.Fatalf("args %v: unexpected stderr\nts: %s\ngo: %s", args, tsRes.stderr, goRes.stderr)
-		}
+	cases := []struct {
+		name   string
+		prefix []string
+		args   [][]string
+	}{
+		{"round3-refusal", nil, [][]string{
+			{}, {"--round", "3"}, {"--dry-run", "--execute"}, {"--dry-run", "--agent", "claude"},
+			{"--dry-run", "--only", "times"}, {"--dry-run", "--repeats", "1"}, {"--dry-run", "--report"},
+		}},
+		{"continuation-refusal", []string{"continuation"}, [][]string{
+			{}, {"--execute", "--dry-run"}, {"--report", "--execute"}, {"--execute", "--repeats", "3"},
+		}},
 	}
-
-	contMsg := regexp.MustCompile(`Choose exactly one`)
-	for _, args := range [][]string{
-		{},
-		{"--execute", "--dry-run"},
-		{"--report", "--execute"},
-		{"--execute", "--repeats", "3"},
-	} {
-		tsArgs := append([]string{"--permission", "--allow-fs-read=*", filepath.Join("benchmark", "continuation", "run.ts")}, args...)
-		tsRes := benchExec(t, repoRoot, 30*time.Second, nodeBin, tsArgs...)
-		goArgs := append([]string{"continuation"}, args...)
-		goRes := benchExec(t, repoRoot, 30*time.Second, goBin, goArgs...)
-		if tsRes.code != 1 || goRes.code != 1 {
-			t.Fatalf("continuation args %v: exit codes ts=%d go=%d\nts stderr: %s\ngo stderr: %s", args, tsRes.code, goRes.code, tsRes.stderr, goRes.stderr)
-		}
-		if !contMsg.MatchString(tsRes.stderr) || !contMsg.MatchString(goRes.stderr) {
-			t.Fatalf("continuation args %v: unexpected stderr\nts: %s\ngo: %s", args, tsRes.stderr, goRes.stderr)
+	for _, tc := range cases {
+		for i, args := range tc.args {
+			want := parse(t, recordedTextAt(t, tc.name, i+1)).(*jsjson.Object)
+			cmd := append(slices.Clone(tc.prefix), args...)
+			got := benchExec(t, repoRoot, 30*time.Second, goBin, cmd...)
+			if got.code != int(want.Get("exit").(float64)) || strings.TrimSpace(got.stderr) != want.String("error") {
+				t.Errorf("%v: got exit %d and %q, want %s", cmd, got.code, got.stderr, jsjson.Stringify(want, 0))
+			}
 		}
 	}
 }
 
 func TestBenchRestrictedPathParity(t *testing.T) {
-	root := benchRepoRoot(t)
 	dir := t.TempDir()
-	script := `
-import { start } from './benchmark/agents.ts';
-const env = {PATH: process.argv[1], SystemRoot: process.env.SystemRoot};
-const result = await start(['git', '--version'], process.argv[1], '', env);
-console.log(result.code === 0);
-`
-	ts := benchExec(t, root, 15*time.Second, benchNodeBin(t), "--input-type=module", "-e", script, dir)
-	if ts.code != 0 || strings.TrimSpace(ts.stdout) != "false" {
-		t.Fatalf("expected the TypeScript child lookup to fail, got %+v", ts)
-	}
 	env := []string{"PATH=" + dir, "SystemRoot=" + os.Getenv("SystemRoot")}
 	got := agents.Start([]string{"git", "--version"}, dir, "", env, 10*time.Second)
-	if got.Code != nil && *got.Code == 0 {
-		t.Fatal("Go ran git from the parent PATH despite an empty child search directory")
-	}
+	ran := got.Code != nil && *got.Code == 0
+	compareRecordedText(t, fmt.Sprintln(ran), recordedText(t, "lookup"))
 }
 
 func TestBenchExistingWorkspaceParity(t *testing.T) {
 	root := benchRepoRoot(t)
-	script := `
-import { prepare } from './benchmark/continuation/workspace.ts';
-try { await prepare(process.argv[1], 'new', false); }
-catch (err) { console.log(err.code); }
-`
 	for _, existing := range []string{"repo", "root"} {
 		t.Run(existing, func(t *testing.T) {
-			tsDir, goDir := t.TempDir(), t.TempDir()
-			for _, dir := range []string{tsDir, goDir} {
-				check(t, os.Mkdir(filepath.Join(dir, existing), 0700))
-				writeFixture(t, dir, existing+"/work.mjs", "original")
+			dir := t.TempDir()
+			rel := existing + "/work.mjs"
+			writeFixture(t, dir, rel, "original")
+			want := strings.TrimSpace(recordedText(t, "workspace"))
+			if _, err := continuation.Prepare(root, dir, "new", false); want != "EEXIST" || !errors.Is(err, os.ErrExist) {
+				t.Errorf("workspace creation got %v, want %s", err, want)
 			}
-			ts := benchExec(t, root, 15*time.Second, benchNodeBin(t), "--input-type=module", "-e", script, tsDir)
-			if ts.code != 0 || strings.TrimSpace(ts.stdout) != "EEXIST" {
-				t.Fatalf("unexpected TypeScript result %+v", ts)
-			}
-			if _, err := continuation.Prepare(root, goDir, "new", false); !errors.Is(err, os.ErrExist) {
-				t.Errorf("expected an exclusive directory creation error, got %v", err)
-			}
-			s3CompareFiles(t, filepath.Join(goDir, existing, "work.mjs"), filepath.Join(tsDir, existing, "work.mjs"))
+			got, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
+			check(t, err)
+			compareRecordedText(t, string(got), recordedText(t, "work.txt"))
 		})
 	}
 }
@@ -265,15 +218,10 @@ catch (err) { console.log(err.code); }
 func TestBenchRound3DryRunParity(t *testing.T) {
 	repoRoot := benchRepoRoot(t)
 	goBin := benchGoBinary(t, repoRoot)
-	nodeBin := benchNodeBin(t)
 
 	resultsDir := filepath.Join(repoRoot, "results", "benchmark")
 	before := benchSnapshotDir(t, resultsDir)
 
-	tsRes := benchExec(t, repoRoot, 3*time.Minute, nodeBin, "--import", "./test/benchmark-guard.ts", "benchmark/run.ts", "--dry-run")
-	if tsRes.code != 0 {
-		t.Fatalf("ts dry-run failed (%d): %s", tsRes.code, tsRes.stderr)
-	}
 	goRes := benchExec(t, repoRoot, 3*time.Minute, goBin, "--dry-run")
 	if goRes.code != 0 {
 		t.Fatalf("go dry-run failed (%d): %s", goRes.code, goRes.stderr)
@@ -282,11 +230,8 @@ func TestBenchRound3DryRunParity(t *testing.T) {
 		t.Fatalf("results/benchmark changed during dry-run:\nbefore:\n%s\nafter:\n%s", before, after)
 	}
 
-	tsOut := benchNormalizeLF(tsRes.stdout)
 	goOut := benchNormalizeLF(goRes.stdout)
-	if goOut != tsOut {
-		t.Fatalf("dry-run mismatch:\n--- Go ---\n%s\n--- TS ---\n%s", goOut, tsOut)
-	}
+	compareRecordedText(t, goOut, recordedText(t, "dry-run"))
 	if !strings.HasSuffix(strings.TrimSpace(goOut), "Planned jobs: 120") {
 		t.Fatalf("expected Planned jobs: 120, got:\n%s", goOut)
 	}
@@ -295,13 +240,9 @@ func TestBenchRound3DryRunParity(t *testing.T) {
 func TestBenchReportParity(t *testing.T) {
 	repoRoot := benchRepoRoot(t)
 	goBin := benchGoBinary(t, repoRoot)
-	nodeBin := benchNodeBin(t)
 
-	tsDir := t.TempDir()
 	goDir := t.TempDir()
 	shared := []string{
-		"benchmark",
-		"src",
 		"package.json",
 		"results/benchmark/meko-order.json",
 		"results/benchmark/memory-given.json",
@@ -310,36 +251,21 @@ func TestBenchReportParity(t *testing.T) {
 	}
 	for _, rel := range shared {
 		src := filepath.Join(repoRoot, filepath.FromSlash(rel))
-		benchCopyPath(t, src, filepath.Join(tsDir, filepath.FromSlash(rel)))
-		if rel != "benchmark" && rel != "src" {
-			benchCopyPath(t, src, filepath.Join(goDir, filepath.FromSlash(rel)))
-		}
+		benchCopyPath(t, src, filepath.Join(goDir, filepath.FromSlash(rel)))
 	}
 
 	compareReports := func(t *testing.T) {
 		t.Helper()
-		tsRes := benchExec(t, tsDir, 60*time.Second, nodeBin, "benchmark/run.ts", "--report")
-		if tsRes.code != 0 {
-			t.Fatalf("ts --report failed (%d): %s", tsRes.code, tsRes.stderr)
-		}
 		goRes := benchExec(t, goDir, 60*time.Second, goBin, "--report")
 		if goRes.code != 0 {
 			t.Fatalf("go --report failed (%d): %s", goRes.code, goRes.stderr)
 		}
 		for _, name := range []string{"summary.md", "round3-summary.md"} {
-			tsBytes, err := os.ReadFile(filepath.Join(tsDir, "results", "benchmark", name))
-			if err != nil {
-				t.Fatal(err)
-			}
 			goBytes, err := os.ReadFile(filepath.Join(goDir, "results", "benchmark", name))
 			if err != nil {
 				t.Fatal(err)
 			}
-			tsBytes = bytes.ReplaceAll(tsBytes, []byte("node benchmark/run.ts --report"), []byte("proofmemory-bench --report"))
-			if !bytes.Equal(goBytes, tsBytes) {
-				t.Fatalf("%s mismatch: %s", name, firstDifference(goBytes, tsBytes))
-			}
-			t.Logf("%s is byte-identical after the command substitution (%d bytes)", name, len(goBytes))
+			compareRecordedText(t, string(goBytes), recordedText(t, name))
 		}
 	}
 	t.Run("saved-runs", compareReports)
@@ -381,9 +307,6 @@ func TestBenchReportParity(t *testing.T) {
 		attempt("gate only", 1, true, false, "codex", &defaultCode),
 	}
 	payload := []byte(strings.Join(lines, "\n"))
-	if err := os.WriteFile(filepath.Join(tsDir, "results", "benchmark", "round3.jsonl"), payload, 0o644); err != nil {
-		t.Fatal(err)
-	}
 	if err := os.WriteFile(filepath.Join(goDir, "results", "benchmark", "round3.jsonl"), payload, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -403,18 +326,13 @@ func TestBenchReportParity(t *testing.T) {
 	}
 	for _, round := range []string{"0x1p0", "0_1", "0x1", "0b10", "0o1"} {
 		t.Run(round, func(t *testing.T) {
-			ts := benchExec(t, tsDir, 30*time.Second, nodeBin, "benchmark/run.ts", "--report", "--round", round)
 			got := benchExec(t, goDir, 30*time.Second, goBin, "--report", "--round", round)
-			if ts.code != got.code {
-				t.Errorf("round %s exit codes differ, TS %d Go %d", round, ts.code, got.code)
-			}
+			compareRecordedText(t, fmt.Sprintln(got.code), recordedText(t, "round-exit"))
 		})
 	}
 }
 
 func TestBenchRound3SetupAndAgentsParity(t *testing.T) {
-	repoRoot := benchRepoRoot(t)
-	nodeBin := benchNodeBin(t)
 
 	built, err := setup.BuildRepo(3)
 	if err != nil {
@@ -495,27 +413,6 @@ func TestBenchRound3SetupAndAgentsParity(t *testing.T) {
 		t.Fatalf("unexpected selected tasks: %v", ids)
 	}
 
-	script := `
-import { pathToFileURL } from 'node:url';
-const agents = await import(pathToFileURL(process.argv[1]).href);
-const out = {
-  claude: agents.command('claude', false),
-  claudeIso: agents.command('claude', true),
-  codex: agents.command('codex', false),
-  codexIso: agents.command('codex', true),
-  shellClaude: agents.commands.claude,
-  shellCodex: agents.commands.codex,
-  u1: agents.usage('claude', JSON.stringify({ usage: { input_tokens: 1, cache_read_input_tokens: 2, cache_creation_input_tokens: 3, output_tokens: 0 } })),
-  u2: agents.usage('claude', JSON.stringify({ usage: { output_tokens: 8 } })),
-  u3: agents.usage('codex', 'junk\n' + JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 8, cached_input_tokens: 4 } })),
-  u4: agents.usage('codex', 'no result'),
-};
-console.log(JSON.stringify(out));
-`
-	tsRes := benchExec(t, repoRoot, 30*time.Second, nodeBin, "--input-type=module", "-e", script, filepath.Join(repoRoot, "benchmark", "agents.ts"))
-	if tsRes.code != 0 {
-		t.Fatalf("ts agents probe failed (%d): %s", tsRes.code, tsRes.stderr)
-	}
 	pair := func(in *int64, out *int64) []any {
 		var a, b any
 		if in != nil {
@@ -538,49 +435,13 @@ console.log(JSON.stringify(out));
 		"u3", pair(agents.Usage(agents.Codex, "junk\n"+jsjson.Stringify(jsjson.New("type", "turn.completed", "usage", jsjson.New("input_tokens", 8, "cached_input_tokens", 4)), 0))),
 		"u4", pair(agents.Usage(agents.Codex, "no result")),
 	)
-	tsParsed, err := jsjson.Parse(strings.TrimSpace(tsRes.stdout))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if jsjson.CanonicalJSON(goAgents) != jsjson.CanonicalJSON(tsParsed) {
-		t.Fatalf("agents parity mismatch:\nGo: %s\nTS: %s", jsjson.CanonicalJSON(goAgents), jsjson.CanonicalJSON(tsParsed))
-	}
+	compareJSON(t, goAgents, recordedObject(t, "agent-arguments"))
 }
 
 func TestBenchContinuationPlanAndReportParity(t *testing.T) {
 	repoRoot := benchRepoRoot(t)
 	goBin := benchGoBinary(t, repoRoot)
-	nodeBin := benchNodeBin(t)
 
-	planScript := `
-import { pathToFileURL } from 'node:url';
-const planMod = await import(pathToFileURL(process.argv[1]).href);
-const wsMod = await import(pathToFileURL(process.argv[2]).href);
-console.log(JSON.stringify({
-  real: planMod.plan(false),
-  fake: planMod.plan(true),
-  instructions: wsMod.instructions(),
-  openingDispatch: planMod.opening('dispatch'),
-  openingReceipts: planMod.opening('receipts'),
-  openingDigest: planMod.opening('digest'),
-  codexReply: planMod.reply('codex', [
-    JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'first' } }),
-    JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'last' } }),
-  ].join('\n')),
-}));
-`
-	tsPlanRes := benchExec(t, repoRoot, 30*time.Second, nodeBin, "--input-type=module", "-e", planScript,
-		filepath.Join(repoRoot, "benchmark", "continuation", "plan.ts"),
-		filepath.Join(repoRoot, "benchmark", "continuation", "workspace.ts"),
-	)
-	if tsPlanRes.code != 0 {
-		t.Fatalf("ts plan probe failed (%d): %s", tsPlanRes.code, tsPlanRes.stderr)
-	}
-	tsPlan, err := jsjson.Parse(tsPlanRes.stdout)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tsObject := tsPlan.(*jsjson.Object)
 	realPlan, err := continuation.Plan(repoRoot, false)
 	if err != nil {
 		t.Fatal(err)
@@ -614,12 +475,9 @@ console.log(JSON.stringify({
 		"codexReply", continuation.Reply(agents.Codex, codexMsg),
 	)
 	for _, key := range []string{"real", "fake"} {
-		tsObject.Get(key).(*jsjson.Object).Set("fingerprint", goPlan.Get(key).(*jsjson.Object).Get("fingerprint"))
+		goPlan.Get(key).(*jsjson.Object).Set("fingerprint", "<FINGERPRINT>")
 	}
-	tsPlanJSON := strings.ReplaceAll(jsjson.Stringify(tsObject, 0), "node src/cli.ts brief show", "proofmemory brief show")
-	if jsjson.Stringify(goPlan, 0) != tsPlanJSON {
-		t.Fatalf("continuation plan mismatch:\nGo: %s\nTS: %s", jsjson.Stringify(goPlan, 0), tsPlanJSON)
-	}
+	compareJSON(t, goPlan, recordedObject(t, "continuation-plan"))
 
 	// Deterministic report parity with finished, missing-brief, unfinished-start, and interrupted slots.
 	for _, isFake := range []bool{false, true} {
@@ -628,9 +486,9 @@ console.log(JSON.stringify({
 			planData = fakePlan
 		}
 		goDir := t.TempDir()
-		tsDir := t.TempDir()
 		planBytes := []byte(jsjson.Stringify(planData.ToObject(), 2) + "\n")
-		for _, dir := range []string{goDir, tsDir} {
+		{
+			dir := goDir
 			if err := os.WriteFile(filepath.Join(dir, "plan.json"), planBytes, 0o644); err != nil {
 				t.Fatal(err)
 			}
@@ -699,25 +557,7 @@ console.log(JSON.stringify({
 		if err != nil {
 			t.Fatal(err)
 		}
-		repScript := `
-import { pathToFileURL } from 'node:url';
-const mod = await import(pathToFileURL(process.argv[1]).href);
-mod.report(process.argv[2]);
-`
-		tsRepRes := benchExec(t, repoRoot, 30*time.Second, nodeBin, "--input-type=module", "-e", repScript,
-			filepath.Join(repoRoot, "benchmark", "continuation", "report.ts"),
-			tsDir,
-		)
-		if tsRepRes.code != 0 {
-			t.Fatalf("ts continuation report failed (%d): %s", tsRepRes.code, tsRepRes.stderr)
-		}
-		tsMD, err := os.ReadFile(filepath.Join(tsDir, "summary.md"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if goMD != string(tsMD) {
-			t.Fatalf("continuation summary.md mismatch (fake=%t):\n--- Go ---\n%s\n--- TS ---\n%s", isFake, goMD, string(tsMD))
-		}
+		compareRecordedText(t, goMD, recordedText(t, fmt.Sprintf("continuation-report-%t", isFake)))
 	}
 
 	// Launch cap check (60 existing directories refuse any launch).
@@ -769,17 +609,12 @@ mod.report(process.argv[2]);
 func TestBenchContextReplayParity(t *testing.T) {
 	repoRoot := benchRepoRoot(t)
 	goBin := benchGoBinary(t, repoRoot)
-	nodeBin := benchNodeBin(t)
 
-	tsRes := benchExec(t, repoRoot, 2*time.Minute, nodeBin, "benchmark/context.ts")
-	if tsRes.code != 0 {
-		t.Fatalf("ts benchmark/context.ts failed (%d): %s", tsRes.code, tsRes.stderr)
-	}
 	goRes := benchExec(t, repoRoot, 2*time.Minute, goBin, "context")
 	if goRes.code != 0 {
 		t.Fatalf("go proofmemory-bench context failed (%d): %s", goRes.code, goRes.stderr)
 	}
-	if benchNormalizeLF(goRes.stdout) != benchNormalizeLF(tsRes.stdout) {
-		t.Fatalf("context replay mismatch:\n--- Go ---\n%s\n--- TS ---\n%s", goRes.stdout, tsRes.stdout)
-	}
+	head := strings.TrimSpace(gitFixture(t, repoRoot, "rev-parse", "HEAD"))
+	output := strings.Replace(benchNormalizeLF(goRes.stdout), head, "<HEAD>", 1)
+	compareRecordedText(t, output, recordedText(t, "context-replay"))
 }

@@ -1,0 +1,10 @@
+{
+  "invalid_rule/invalid-story": {
+    "exit": 1,
+    "stdout": "Step | Evidence label | Source of search | Source of confirmation | Commit | Receipt IDs | Eligible rules | Omitted or unknown | Proof result | Elapsed ms | Serialized bytes\n"
+  },
+  "missing_counts/invalid-story": {
+    "exit": 1,
+    "stdout": "Step | Evidence label | Source of search | Source of confirmation | Commit | Receipt IDs | Eligible rules | Omitted or unknown | Proof result | Elapsed ms | Serialized bytes\n"
+  }
+}

@@ -34,7 +34,6 @@ var (
 type demoConfig struct {
 	repoRoot string
 	goBin    string
-	nodeBin  string
 }
 
 type demoResult struct {
@@ -43,44 +42,19 @@ type demoResult struct {
 	stderr string
 }
 
-func demoFindRepoRoot(t *testing.T) string {
-	t.Helper()
-	for _, candidate := range []string{
-		filepath.Join("..", ".."),
-		".",
-	} {
-		abs, err := filepath.Abs(candidate)
-		if err != nil {
-			continue
-		}
-		demoFile := filepath.Join(abs, "demo", "demo.ts")
-		goMod := filepath.Join(abs, "go.mod")
-		if info, err := os.Stat(demoFile); err == nil && !info.IsDir() {
-			if modInfo, modErr := os.Stat(goMod); modErr == nil && !modInfo.IsDir() {
-				return abs
-			}
-		}
-	}
-	t.Fatal("could not locate repository root containing go.mod and demo/demo.ts")
-	return ""
-}
-
 func demoLoadConfig(t *testing.T) demoConfig {
 	t.Helper()
-	nodeBin, err := exec.LookPath("node")
-	if err != nil {
-		t.Fatalf("node not found: %v", err)
-	}
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Fatalf("git not found: %v", err)
 	}
-	root := demoFindRepoRoot(t)
+	root := benchRepoRoot(t)
 	goBin := strings.TrimSpace(os.Getenv("PROOFMEMORY_DEMO_GO_BIN"))
 	if goBin != "" {
-		goBin, err = filepath.Abs(goBin)
+		absolute, err := filepath.Abs(goBin)
 		if err != nil {
 			t.Fatalf("resolve PROOFMEMORY_DEMO_GO_BIN: %v", err)
 		}
+		goBin = absolute
 	} else {
 		name := "proofmemory-demo"
 		if runtime.GOOS == "windows" {
@@ -97,7 +71,6 @@ func demoLoadConfig(t *testing.T) demoConfig {
 	return demoConfig{
 		repoRoot: root,
 		goBin:    goBin,
-		nodeBin:  nodeBin,
 	}
 }
 
@@ -282,44 +255,35 @@ func TestDemoParity(t *testing.T) {
 
 	cases := []struct {
 		name      string
-		tsScript  string
 		goCmd     string
 		env       map[string]string
 		normalize func(string) string
 	}{
-		{name: "gate", tsScript: "demo/demo.ts", goCmd: "gate", env: fixedEnv},
-		{name: "brief", tsScript: "demo/brief.ts", goCmd: "brief", env: fixedEnv, normalize: demoNormalizeBrief},
-		{name: "handoff", tsScript: "demo/handoff.ts", goCmd: "handoff", env: fixedEnv, normalize: demoNormalizeElapsedJSON},
-		{name: "story", tsScript: "demo/story.ts", goCmd: "story", normalize: demoNormalizeStory},
+		{name: "gate", goCmd: "gate", env: fixedEnv},
+		{name: "brief", goCmd: "brief", env: fixedEnv, normalize: demoNormalizeBrief},
+		{name: "handoff", goCmd: "handoff", env: fixedEnv, normalize: demoNormalizeElapsedJSON},
+		{name: "story", goCmd: "story", normalize: demoNormalizeStory},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			tsPath := filepath.Join(cfg.repoRoot, filepath.FromSlash(tc.tsScript))
-			tsRes := demoRun(t, cfg.repoRoot, cfg.nodeBin, []string{tsPath}, tc.env)
-			demoAssertOK(t, "ts "+tc.name, tsRes)
-			demoAssertSnapshotEqual(t, "ts "+tc.name, initial, demoSnapshotState(t, cfg.repoRoot))
-
 			goRes := demoRun(t, cfg.repoRoot, cfg.goBin, []string{tc.goCmd}, tc.env)
 			demoAssertOK(t, "go "+tc.name, goRes)
 			demoAssertSnapshotEqual(t, "go "+tc.name, initial, demoSnapshotState(t, cfg.repoRoot))
 
-			tsOut := tsRes.stdout
 			goOut := goRes.stdout
 			if tc.normalize != nil {
-				tsOut = tc.normalize(tsOut)
 				goOut = tc.normalize(goOut)
 			}
-			if tsOut != goOut {
-				t.Errorf("%s stdout mismatch:\n--- ts ---\n%s\n--- go ---\n%s", tc.name, tsOut, goOut)
-			}
+			compareRecordedText(t, goOut, recordedText(t, "stdout"))
 		})
 	}
 
 	t.Run("upgrade", func(t *testing.T) {
 		upgradeRel := "results/transfer/proof-upgrade.json"
-		tsRoot, goRoot := t.TempDir(), t.TempDir()
-		for _, root := range []string{tsRoot, goRoot} {
+		goRoot := t.TempDir()
+		{
+			root := goRoot
 			for _, rel := range []string{
 				".proofmemory/ledger.jsonl", "showcase/src/api/invoices.js",
 				"showcase/counterexamples/remove-code.patch", "showcase/counterexamples/remove-message.patch",
@@ -328,15 +292,6 @@ func TestDemoParity(t *testing.T) {
 			}
 			check(t, os.MkdirAll(filepath.Join(root, "results", "transfer"), 0o755))
 		}
-		for _, rel := range []string{"src", "demo", "package.json"} {
-			check(t, copyTree(filepath.Join(cfg.repoRoot, rel), filepath.Join(tsRoot, rel)))
-		}
-		tsInitial := demoSnapshotState(t, tsRoot)
-		tsRes := demoRun(t, tsRoot, cfg.nodeBin, []string{"demo/proof-upgrade.ts"}, nil)
-		demoAssertOK(t, "ts upgrade", tsRes)
-		demoAssertSnapshotEqual(t, "ts upgrade", tsInitial, demoSnapshotState(t, tsRoot), upgradeRel)
-		tsFileBytes, err := os.ReadFile(filepath.Join(tsRoot, upgradeRel))
-		check(t, err)
 		goInitial := demoSnapshotState(t, goRoot)
 
 		goRes := demoRun(t, goRoot, cfg.goBin, []string{"upgrade"}, nil)
@@ -348,12 +303,7 @@ func TestDemoParity(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read go output %s: %v", upgradeRel, err)
 		}
-		if tsRes.stdout != goRes.stdout {
-			t.Errorf("upgrade stdout mismatch:\n--- ts ---\n%s\n--- go ---\n%s", tsRes.stdout, goRes.stdout)
-		}
-		if !bytes.Equal(tsFileBytes, goFileBytes) {
-			t.Errorf("upgrade file mismatch:\n--- ts ---\n%s\n--- go ---\n%s", string(tsFileBytes), string(goFileBytes))
-		}
+		compareRecordedText(t, string(goFileBytes), recordedText(t, "report"))
 		if string(goFileBytes) != goRes.stdout {
 			t.Errorf("upgrade file does not match stdout:\n--- file ---\n%s\n--- stdout ---\n%s", string(goFileBytes), goRes.stdout)
 		}
@@ -363,9 +313,6 @@ func TestDemoParity(t *testing.T) {
 func TestStoryInvalidInput(t *testing.T) {
 	cfg := demoLoadConfig(t)
 	root := t.TempDir()
-	for _, rel := range []string{"src", "demo", "package.json"} {
-		check(t, copyTree(filepath.Join(cfg.repoRoot, rel), filepath.Join(root, rel)))
-	}
 	check(t, os.Mkdir(filepath.Join(root, ".proofmemory"), 0700))
 	writeFixture(t, root, "results/meko/records.json", `{"rejectedClaimCheck":{"promotedReceipts":["a"]}}`)
 	for _, tc := range []struct{ name, output string }{
@@ -378,11 +325,10 @@ func TestStoryInvalidInput(t *testing.T) {
 				jsjson.New("tool", "recall_decisions", "output", tc.output),
 			})
 			writeFixture(t, root, "results/transfer/3-claude-uses-codex-rule.json", jsjson.Stringify(session, 0))
-			ts := demoRun(t, root, cfg.nodeBin, []string{"demo/story.ts"}, nil)
+			want := recordedObject(t, "invalid-story")
 			got := demoRun(t, root, cfg.goBin, []string{"story"}, nil)
-			if ts.code != 1 || got.code != ts.code || got.stdout != ts.stdout {
-				t.Fatalf("invalid recording: Node exit %d, Go exit %d, same stdout %v", ts.code, got.code, got.stdout == ts.stdout)
-			}
+			compareJSON(t, got.code, want.Get("exit"))
+			compareRecordedText(t, got.stdout, want.String("stdout"))
 		})
 	}
 }

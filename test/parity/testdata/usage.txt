@@ -1,0 +1,41 @@
+Usage: proofmemory <command>
+
+  submit --file decision.json     Test a decision and write a receipt
+  list                            List receipts and their status
+  show ID                         Print one receipt with its evidence and test
+  brief goal TEXT [--path P]... [--replace]
+                                  Set the shared task goal and optional file scope
+  brief add constraint|decision|done|next|question TEXT [--agent NAME] [--goal ID]
+                                  Append an unproven working note
+  brief close ID [--goal ID]      Finish an open next or question
+  brief show [--max-bytes N]      Print the active task brief (default 2000 bytes)
+  brief check                     List commits and changed files, exit 3 for changes outside scope
+  resume [--since REF] [--max-bytes N]
+                                  Show the goal, open work, rules replayed at HEAD and changed paths (default 4000 bytes)
+  stats                           Print local usage totals as JSON
+  map FILE [--ref REF]            Map static imports, importers, tests and ledger receipts (default HEAD)
+  counter ID --patch FILE [--patch FILE...] [--ref REF]
+                                  Check which changes the saved test catches (default HEAD)
+  share ID [--memory-id ID] [--confirm]
+                                  Preview promotion or an unconfirmed report. --confirm prompts at a terminal
+  standards FILE... [--confirm]   Preview maintainer documents. --confirm prompts before upload
+  recall (--query TEXT | --meko-answer -) [--ref REF] [--path FILE]... [--max-bytes N]
+         [--brief] [--explain] [--max-response-bytes N]
+                                  Prefer a direct search. For OAuth, pipe the whole knowledgebase_search JSON
+                                  answer to stdin. Its documents are unverified guidance.
+  review --base REF --head REF [--strict]
+                                  Re-run proven rules. Strict checks all recorded seeds and completeness
+  review --staged                  Check staged changes against HEAD
+  handoff create --file tasks.json [--base REF] [--query TEXT]
+                                  Print assignments with a shared base (default HEAD) and optional shared search
+  handoff check --file assignments.json --results workers.json --head REF... [--base REF] [--resolve TOKEN]...
+                                  Repeat --head in assignment order. Review each candidate independently
+  hook install                     Install a pre-commit hook for staged review
+  revoke ID --reason TEXT         Stop using a decision
+  audit                           Check the receipt chain
+  doctor                          Check Node, Git, the test limits and Meko
+  doctor --rules [--ref REF]      Check verified and shared rules offline (default HEAD)
+  mcp-config                      Print stdio MCP configuration for this installation
+  mcp                             Start the MCP server for agents
+
+Exit codes: 0 ok, 1 error, 2 bad input, 3 rejected, rule broken or patch survived, 4 Meko unavailable, 5 inconclusive

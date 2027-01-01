@@ -5,7 +5,7 @@ import { submit } from '../../src/gate.ts';
 import { checkHandoff, createHandoff } from '../../src/handoff.ts';
 import { checkMekoError, Meko } from '../../src/meko.ts';
 import { memoryText, publication, recall, recallDecisions, review, revoke, share } from '../../src/memory.ts';
-import { startFakeMeko } from '../fake-meko.ts';
+import { startFakeMeko } from './capture-fake-meko.ts';
 
 const request = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 if (Object.hasOwn(request, 'searchAnswer')) {
@@ -62,6 +62,34 @@ function attachHook(state, repo, id, hook) {
 }
 
 const { command, repo } = request;
+globalThis.fetch = async (input, options) => {
+  const fixture = request.httpCase;
+  if (!fixture || input !== request.url) {
+    throw new Error('Unexpected outbound request');
+  }
+  if (fixture.status) {
+    return new Response(fixture.body, {status: fixture.status, headers: {
+      'content-type': fixture.ctype ?? 'application/json',
+      ...(fixture.location ? { location: fixture.location } : {}),
+    }});
+  }
+  const message = JSON.parse(options.body);
+  if (message.id === undefined) {
+    return new Response(null, {status: 202});
+  }
+  let result = '{"structuredContent":{"id":"c"}}';
+  if (message.params?.name === 'knowledgebase_search') {
+    result = `{"content":${fixture.content},"structuredContent":{"results":[]}}`;
+  }
+  if (message.params?.name === 'memory_get_all') {
+    const value = message.params.arguments.page > 1
+      ? '{"error":"page unavailable"}'
+      : `{"promoted_memories":[],"total_pages":${fixture.pages}}`;
+    result = `{"structuredContent":${value}}`;
+  }
+  const body = `${fixture.prefix ?? ''}{"id":${message.id},"result":${result}}`;
+  return new Response(new TextEncoder().encode(body), {headers: {'content-type':'application/json'}});
+};
 try {
   let result;
   switch (command) {

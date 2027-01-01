@@ -1,0 +1,53 @@
+{
+  "ruleKey": "shop.error-envelope",
+  "baseline": "remove-message.patch",
+  "admission": {
+    "old": {
+      "id": "PM-573ada7cc5c867e5",
+      "base": "pass",
+      "changed": "pass"
+    },
+    "new": {
+      "id": "PM-2dec9253d1406fa5",
+      "base": "fail",
+      "changed": "pass"
+    }
+  },
+  "mutations": 2,
+  "original": {
+    "id": "PM-573ada7cc5c867e5",
+    "status": "shared",
+    "caught": 1,
+    "results": [
+      {
+        "patch": "remove-code.patch",
+        "outcome": "caught",
+        "why": "invoices.js must return { error: { code, message } } + actual - expected + 'undefined' - 'string'"
+      },
+      {
+        "patch": "remove-message.patch",
+        "outcome": "survived",
+        "why": "The proof test passed"
+      }
+    ],
+    "note": "Caught patches do not prove the whole claim."
+  },
+  "replacement": {
+    "id": "PM-2dec9253d1406fa5",
+    "status": "verified",
+    "caught": 2,
+    "results": [
+      {
+        "patch": "remove-code.patch",
+        "outcome": "caught",
+        "why": "invoices.js must return a string error.code + actual - expected + 'undefined' - 'string'"
+      },
+      {
+        "patch": "remove-message.patch",
+        "outcome": "caught",
+        "why": "invoices.js must return a string error.message + actual - expected + 'undefined' - 'string'"
+      }
+    ],
+    "note": "Caught patches do not prove the whole claim."
+  }
+}

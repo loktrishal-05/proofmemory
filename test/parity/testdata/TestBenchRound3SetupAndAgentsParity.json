@@ -1,0 +1,86 @@
+{
+  "agent-arguments": {
+    "claude": [
+      "claude",
+      "-p",
+      "--model",
+      "claude-sonnet-5-6",
+      "--output-format",
+      "json",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--disable-slash-commands",
+      "--no-session-persistence",
+      "--tools",
+      "Read,Write,Edit,Glob,Grep",
+      "--allowedTools",
+      "Read,Write,Edit,Glob,Grep"
+    ],
+    "claudeIso": [
+      "claude",
+      "-p",
+      "--model",
+      "claude-sonnet-5-6",
+      "--output-format",
+      "json",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--disable-slash-commands",
+      "--no-session-persistence",
+      "--tools",
+      "Read,Write,Edit,Glob,Grep,Bash",
+      "--allowedTools",
+      "Read,Write,Edit,Glob,Grep,Bash"
+    ],
+    "codex": [
+      "codex",
+      "exec",
+      "--json",
+      "--ephemeral",
+      "--ignore-user-config",
+      "-s",
+      "workspace-write",
+      "-c",
+      "windows.sandbox=unelevated",
+      "-c",
+      "model=gpt-6.2-sol",
+      "-c",
+      "model_reasoning_effort=low",
+      "-"
+    ],
+    "codexIso": [
+      "codex",
+      "exec",
+      "--json",
+      "--ephemeral",
+      "--ignore-user-config",
+      "-s",
+      "danger-full-access",
+      "-c",
+      "model=gpt-6.2-sol",
+      "-c",
+      "model_reasoning_effort=low",
+      "-"
+    ],
+    "shellClaude": "claude -p --model claude-sonnet-5-6 --output-format json --strict-mcp-config --setting-sources \"\" --disable-slash-commands --no-session-persistence --tools Read,Write,Edit,Glob,Grep --allowedTools Read,Write,Edit,Glob,Grep",
+    "shellCodex": "codex exec --json --ephemeral --ignore-user-config -s workspace-write -c windows.sandbox=unelevated -c model=gpt-6.2-sol -c model_reasoning_effort=low -",
+    "u1": [
+      6,
+      0
+    ],
+    "u2": [
+      null,
+      8
+    ],
+    "u3": [
+      8,
+      null
+    ],
+    "u4": [
+      null,
+      null
+    ]
+  }
+}

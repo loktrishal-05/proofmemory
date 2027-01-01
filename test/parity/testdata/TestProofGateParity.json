@@ -1,0 +1,1701 @@
+{
+  "flaky_and_predecessor_evidence/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-5a81b12162b89585",
+      "ruleKey": "value.rule",
+      "claim": "Use the proven value",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "579e5a4f1b6ab886ec0156f9752c47542dfaa80ef9600fe853b27795e84a52c2",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "rejected",
+      "detail": "The test is flaky without the change. Submit it with flaky set to true",
+      "tests": [],
+      "seq": 18,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "flaky_and_predecessor_evidence/gate-submit/02": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-36ca8a606210ef5b",
+      "ruleKey": "value.rule",
+      "claim": "Use the proven value",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "flaky": true,
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "579e5a4f1b6ab886ec0156f9752c47542dfaa80ef9600fe853b27795e84a52c2",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "verified",
+      "detail": "",
+      "tests": [
+        {
+          "path": "test/flaky.test.mjs",
+          "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('seeded value', () => assert.ok(value === 3 || Number(process.env.FLAKE_SEED) % 2 === 0, 'requires the seeded fix'));\n"
+        }
+      ],
+      "evidence": {
+        "replacement": {
+          "old": {
+            "id": "PM-c09a93388383f1ac",
+            "base": "fail",
+            "changed": "fail"
+          },
+          "new": {
+            "id": "PM-36ca8a606210ef5b",
+            "base": "fail",
+            "changed": "pass"
+          }
+        },
+        "withoutChange": [
+          {
+            "seed": 1,
+            "outcome": "fail"
+          },
+          {
+            "seed": 2,
+            "outcome": "pass"
+          },
+          {
+            "seed": 3,
+            "outcome": "fail"
+          },
+          {
+            "seed": 4,
+            "outcome": "pass"
+          },
+          {
+            "seed": 5,
+            "outcome": "fail"
+          },
+          {
+            "seed": 6,
+            "outcome": "pass"
+          },
+          {
+            "seed": 7,
+            "outcome": "fail"
+          },
+          {
+            "seed": 8,
+            "outcome": "pass"
+          },
+          {
+            "seed": 9,
+            "outcome": "fail"
+          },
+          {
+            "seed": 10,
+            "outcome": "pass"
+          },
+          {
+            "seed": 11,
+            "outcome": "fail"
+          },
+          {
+            "seed": 12,
+            "outcome": "pass"
+          },
+          {
+            "seed": 13,
+            "outcome": "fail"
+          },
+          {
+            "seed": 14,
+            "outcome": "pass"
+          },
+          {
+            "seed": 15,
+            "outcome": "fail"
+          },
+          {
+            "seed": 16,
+            "outcome": "pass"
+          },
+          {
+            "seed": 17,
+            "outcome": "fail"
+          },
+          {
+            "seed": 18,
+            "outcome": "pass"
+          },
+          {
+            "seed": 19,
+            "outcome": "fail"
+          },
+          {
+            "seed": 20,
+            "outcome": "pass"
+          }
+        ],
+        "withChange": [
+          {
+            "seed": 1,
+            "outcome": "pass"
+          },
+          {
+            "seed": 2,
+            "outcome": "pass"
+          },
+          {
+            "seed": 3,
+            "outcome": "pass"
+          },
+          {
+            "seed": 4,
+            "outcome": "pass"
+          },
+          {
+            "seed": 5,
+            "outcome": "pass"
+          },
+          {
+            "seed": 6,
+            "outcome": "pass"
+          },
+          {
+            "seed": 7,
+            "outcome": "pass"
+          },
+          {
+            "seed": 8,
+            "outcome": "pass"
+          },
+          {
+            "seed": 9,
+            "outcome": "pass"
+          },
+          {
+            "seed": 10,
+            "outcome": "pass"
+          },
+          {
+            "seed": 11,
+            "outcome": "pass"
+          },
+          {
+            "seed": 12,
+            "outcome": "pass"
+          },
+          {
+            "seed": 13,
+            "outcome": "pass"
+          },
+          {
+            "seed": 14,
+            "outcome": "pass"
+          },
+          {
+            "seed": 15,
+            "outcome": "pass"
+          },
+          {
+            "seed": 16,
+            "outcome": "pass"
+          },
+          {
+            "seed": 17,
+            "outcome": "pass"
+          },
+          {
+            "seed": 18,
+            "outcome": "pass"
+          },
+          {
+            "seed": 19,
+            "outcome": "pass"
+          },
+          {
+            "seed": 20,
+            "outcome": "pass"
+          }
+        ],
+        "failure": "'requires the seeded fix'",
+        "suiteFiles": 2,
+        "alreadyFailing": [
+          "test/prior.test.mjs"
+        ]
+      },
+      "seq": 19,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "gate-audit": {
+    "result": {
+      "ok": true,
+      "records": [
+        {
+          "agent": "codex",
+          "at": "<TIMESTAMP>",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "claim": "Use the proven value",
+          "detail": "",
+          "evidence": {
+            "alreadyFailing": [
+              "test/prior.test.mjs"
+            ],
+            "failure": "requires the fix 1 !== 2",
+            "suiteFiles": 2,
+            "withChange": [
+              {
+                "outcome": "pass",
+                "seed": 1
+              },
+              {
+                "outcome": "pass",
+                "seed": 2
+              },
+              {
+                "outcome": "pass",
+                "seed": 3
+              }
+            ],
+            "withoutChange": [
+              {
+                "outcome": "fail",
+                "seed": 1
+              },
+              {
+                "outcome": "fail",
+                "seed": 2
+              },
+              {
+                "outcome": "fail",
+                "seed": 3
+              }
+            ]
+          },
+          "hash": "<HASH>",
+          "id": "PM-c09a93388383f1ac",
+          "node": "<NODE>",
+          "patchHash": "fa25e622d0221f8bb0dc71181fe045aef6165189a3ab24c614c1d8c0a2a71627",
+          "paths": [
+            "src"
+          ],
+          "platform": "<PLATFORM>",
+          "policy": 1,
+          "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+          "reason": "A focused proof",
+          "ruleKey": "value.rule",
+          "seq": 1,
+          "tests": [
+            {
+              "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('value', () => assert.equal(value, 2, 'requires the fix'));\n",
+              "path": "test/proof.test.mjs"
+            }
+          ],
+          "type": "receipt",
+          "verdict": "verified"
+        },
+        {
+          "agent": "codex",
+          "at": "<TIMESTAMP>",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "claim": "Use the proven value",
+          "detail": "The test passes without the change, so it proves nothing",
+          "hash": "<HASH>",
+          "id": "PM-ca24bce29d85d8b5",
+          "node": "<NODE>",
+          "patchHash": "e4401fb1046b02ee0a81f98b4633c365a357d7000cbffb8bcf4cc6388228d9e9",
+          "paths": [
+            "src"
+          ],
+          "platform": "<PLATFORM>",
+          "policy": 1,
+          "prevHash": "<HASH>",
+          "reason": "A focused proof",
+          "ruleKey": "value.already-passes",
+          "seq": 2,
+          "tests": [],
+          "type": "receipt",
+          "verdict": "rejected"
+        },
+        {
+          "agent": "codex",
+          "at": "<TIMESTAMP>",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "claim": "Use the proven value",
+          "detail": "The patch has no test, so nothing proves the decision",
+          "hash": "<HASH>",
+          "id": "PM-d094e5a391424c0a",
+          "node": "<NODE>",
+          "patchHash": "1baf81c463d3c349a753467a5dfcbe380ff0f68d3beb0e79bd83d558d44c8984",
+          "paths": [
+            "src"
+          ],
+          "platform": "<PLATFORM>",
+          "policy": 1,
+          "prevHash": "<HASH>",
+          "reason": "A focused proof",
+          "ruleKey": "value.no-test",
+          "seq": 3,
+          "tests": [],
+          "type": "receipt",
+          "verdict": "rejected"
+        },
+        {
+          "agent": "codex",
+          "at": "<TIMESTAMP>",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "claim": "Use the proven value",
+          "detail": "The patch does not apply to baseSha",
+          "hash": "<HASH>",
+          "id": "PM-f0c9081bdcd1ec42",
+          "node": "<NODE>",
+          "patchHash": "463fe63a5a36ada1de6858a7d5bf6aa9d4b797001093e28f9e0a6e7dad5606e3",
+          "paths": [
+            "src"
+          ],
+          "platform": "<PLATFORM>",
+          "policy": 1,
+          "prevHash": "<HASH>",
+          "reason": "A focused proof",
+          "ruleKey": "value.bad-patch",
+          "seq": 4,
+          "tests": [],
+          "type": "receipt",
+          "verdict": "rejected"
+        },
+        {
+          "agent": "codex",
+          "at": "<TIMESTAMP>",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "claim": "Use the proven value",
+          "detail": "The change breaks test/suite.test.mjs: 'expects positive'",
+          "hash": "<HASH>",
+          "id": "PM-5d40d4a770aba4a0",
+          "node": "<NODE>",
+          "patchHash": "5cfbcede1fda32c136f65e0dd4d1df988ce62f881ff9cdbe322592ca99896b8e",
+          "paths": [
+            "src"
+          ],
+          "platform": "<PLATFORM>",
+          "policy": 1,
+          "prevHash": "<HASH>",
+          "reason": "A focused proof",
+          "ruleKey": "value.regression",
+          "seq": 5,
+          "tests": [],
+          "type": "receipt",
+          "verdict": "rejected"
+        },
+        {
+          "agent": "codex",
+          "at": "<TIMESTAMP>",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "claim": "Use the proven value",
+          "detail": "node_modules/local.txt is protected",
+          "hash": "<HASH>",
+          "id": "PM-f77825dadaf93e4e",
+          "node": "<NODE>",
+          "patchHash": "9a82bae807bc8f9de6675dff7d57184417d49bacff7f5957ab914dd08423c605",
+          "paths": [
+            "src"
+          ],
+          "platform": "<PLATFORM>",
+          "policy": 1,
+          "prevHash": "<HASH>",
+          "reason": "A focused proof",
+          "ruleKey": "value.protected",
+          "seq": 6,
+          "tests": [],
+          "type": "receipt",
+          "verdict": "rejected"
+        },
+        {
+          "agent": "codex",
+          "at": "<TIMESTAMP>",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "claim": "Use the proven value",
+          "detail": "other/file.mjs is outside the declared paths",
+          "hash": "<HASH>",
+          "id": "PM-ab95f1acf84d4a47",
+          "node": "<NODE>",
+          "patchHash": "817b1c50025820a615ec1bffaaa9e3093455378a64ec2536cb00049d635fd06d",
+          "paths": [
+            "src"
+          ],
+          "platform": "<PLATFORM>",
+          "policy": 1,
+          "prevHash": "<HASH>",
+          "reason": "A focused proof",
+          "ruleKey": "value.outside-path",
+          "seq": 7,
+          "tests": [],
+          "type": "receipt",
+          "verdict": "rejected"
+        },
+        {
+          "agent": "codex",
+          "at": "<TIMESTAMP>",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "claim": "Use the proven value",
+          "detail": "The patch changes only tests, so there is no change to prove",
+          "hash": "<HASH>",
+          "id": "PM-9b7efb5b52990925",
+          "node": "<NODE>",
+          "patchHash": "ab3af917d71bbd632a9a82c05b47cfe85a4badf663c56a6bc18997d7d5b22541",
+          "paths": [
+            "src"
+          ],
+          "platform": "<PLATFORM>",
+          "policy": 1,
+          "prevHash": "<HASH>",
+          "reason": "A focused proof",
+          "ruleKey": "value.only-tests",
+          "seq": 8,
+          "tests": [],
+          "type": "receipt",
+          "verdict": "rejected"
+        },
+        {
+          "agent": "codex",
+          "at": "<TIMESTAMP>",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "claim": "Use the proven value",
+          "detail": "test/-dash.test.mjs has a test path segment starting with a dash",
+          "hash": "<HASH>",
+          "id": "PM-4830733fd7930c6a",
+          "node": "<NODE>",
+          "patchHash": "1f4d23322d4f85d2df152bb80caaa7b1c1a67d1e6b2bb3a3b241995b0913e8e3",
+          "paths": [
+            "src"
+          ],
+          "platform": "<PLATFORM>",
+          "policy": 1,
+          "prevHash": "<HASH>",
+          "reason": "A focused proof",
+          "ruleKey": "value.dash-test",
+          "seq": 9,
+          "tests": [],
+          "type": "receipt",
+          "verdict": "rejected"
+        },
+        {
+          "agent": "codex",
+          "at": "<TIMESTAMP>",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "claim": "Use the proven value",
+          "detail": "test/prior.test.mjs is deleted",
+          "hash": "<HASH>",
+          "id": "PM-f431de76bd15005c",
+          "node": "<NODE>",
+          "patchHash": "36ba317eded9d27971b3bb4e75515fa9f4c9e662bff33417b7ef64115e65d8cf",
+          "paths": [
+            "src"
+          ],
+          "platform": "<PLATFORM>",
+          "policy": 1,
+          "prevHash": "<HASH>",
+          "reason": "A focused proof",
+          "ruleKey": "value.deleted-test",
+          "seq": 10,
+          "tests": [],
+          "type": "receipt",
+          "verdict": "rejected"
+        },
+        {
+          "agent": "codex",
+          "at": "<TIMESTAMP>",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "claim": "Use the proven value",
+          "detail": "test/suite.test.mjs disables or isolates a test",
+          "hash": "<HASH>",
+          "id": "PM-3cc5da8cf92296c4",
+          "node": "<NODE>",
+          "patchHash": "6d16b2fb920880494c8cef0c49500d126e6bccd83bb9c03e03d1819d41c4b2bc",
+          "paths": [
+            "src"
+          ],
+          "platform": "<PLATFORM>",
+          "policy": 1,
+          "prevHash": "<HASH>",
+          "reason": "A focused proof",
+          "ruleKey": "value.disable-test",
+          "seq": 11,
+          "tests": [],
+          "type": "receipt",
+          "verdict": "rejected"
+        },
+        {
+          "agent": "codex",
+          "at": "<TIMESTAMP>",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "claim": "Use the proven value",
+          "detail": "test/suite.test.mjs removes assertions",
+          "hash": "<HASH>",
+          "id": "PM-d25bcef6a1309f91",
+          "node": "<NODE>",
+          "patchHash": "d22041ea6a925bd524c006c08d8546e6cdfef783dc6656d6a682ce43624a0257",
+          "paths": [
+            "src"
+          ],
+          "platform": "<PLATFORM>",
+          "policy": 1,
+          "prevHash": "<HASH>",
+          "reason": "A focused proof",
+          "ruleKey": "value.remove-assertion",
+          "seq": 12,
+          "tests": [],
+          "type": "receipt",
+          "verdict": "rejected"
+        },
+        {
+          "agent": "codex",
+          "at": "<TIMESTAMP>",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "claim": "Use the proven value",
+          "detail": "test/suite.test.mjs removes test cases",
+          "hash": "<HASH>",
+          "id": "PM-4a6a4586639125c1",
+          "node": "<NODE>",
+          "patchHash": "db24f9a3f47f8ae8c46f51ad23c06831cabe8201e9ae14af00866335b5809b67",
+          "paths": [
+            "src"
+          ],
+          "platform": "<PLATFORM>",
+          "policy": 1,
+          "prevHash": "<HASH>",
+          "reason": "A focused proof",
+          "ruleKey": "value.remove-case",
+          "seq": 13,
+          "tests": [],
+          "type": "receipt",
+          "verdict": "rejected"
+        },
+        {
+          "agent": "codex",
+          "at": "<TIMESTAMP>",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "claim": "Use the proven value",
+          "detail": "The proof test skips cases",
+          "hash": "<HASH>",
+          "id": "PM-adf2f991540c1634",
+          "node": "<NODE>",
+          "patchHash": "4fdf6c860e283dc8ba54828d5888f407928f52ca41fd35272dbd14260ef523c7",
+          "paths": [
+            "src"
+          ],
+          "platform": "<PLATFORM>",
+          "policy": 1,
+          "prevHash": "<HASH>",
+          "reason": "A focused proof",
+          "ruleKey": "value.skips-cases",
+          "seq": 14,
+          "tests": [],
+          "type": "receipt",
+          "verdict": "rejected"
+        },
+        {
+          "agent": "codex",
+          "at": "<TIMESTAMP>",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "claim": "Use the proven value",
+          "detail": "The test fails with the change in 3 of 3 runs",
+          "hash": "<HASH>",
+          "id": "PM-cc143a769cf9e66c",
+          "node": "<NODE>",
+          "patchHash": "a723d8b51aa24789e13aee3be215f4b8c214f1011a7facd447a6e1432b8f39a6",
+          "paths": [
+            "src"
+          ],
+          "platform": "<PLATFORM>",
+          "policy": 1,
+          "prevHash": "<HASH>",
+          "reason": "A focused proof",
+          "ruleKey": "value.fails-with-change",
+          "seq": 15,
+          "tests": [],
+          "type": "receipt",
+          "verdict": "rejected"
+        },
+        {
+          "agent": "codex",
+          "at": "<TIMESTAMP>",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "claim": "Use the proven value",
+          "detail": "The test did not run properly: 'fixture could not run'",
+          "hash": "<HASH>",
+          "id": "PM-6eb077345c876167",
+          "node": "<NODE>",
+          "patchHash": "0763625c129324e1d316bd255bd4229ec057d3fe76c88cd97c97701105899534",
+          "paths": [
+            "src"
+          ],
+          "platform": "<PLATFORM>",
+          "policy": 1,
+          "prevHash": "<HASH>",
+          "reason": "A focused proof",
+          "ruleKey": "value.broken",
+          "seq": 16,
+          "tests": [],
+          "type": "receipt",
+          "verdict": "inconclusive"
+        },
+        {
+          "agent": "codex",
+          "at": "<TIMESTAMP>",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "claim": "Use the proven value",
+          "detail": "The test did not run properly: 'fixture could not run'",
+          "hash": "<HASH>",
+          "id": "PM-6eb077345c876167",
+          "node": "<NODE>",
+          "patchHash": "0763625c129324e1d316bd255bd4229ec057d3fe76c88cd97c97701105899534",
+          "paths": [
+            "src"
+          ],
+          "platform": "<PLATFORM>",
+          "policy": 1,
+          "prevHash": "<HASH>",
+          "reason": "A focused proof",
+          "ruleKey": "value.broken",
+          "seq": 17,
+          "tests": [],
+          "type": "receipt",
+          "verdict": "inconclusive"
+        },
+        {
+          "agent": "codex",
+          "at": "<TIMESTAMP>",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "claim": "Use the proven value",
+          "detail": "The test is flaky without the change. Submit it with flaky set to true",
+          "hash": "<HASH>",
+          "id": "PM-5a81b12162b89585",
+          "node": "<NODE>",
+          "patchHash": "579e5a4f1b6ab886ec0156f9752c47542dfaa80ef9600fe853b27795e84a52c2",
+          "paths": [
+            "src"
+          ],
+          "platform": "<PLATFORM>",
+          "policy": 1,
+          "prevHash": "<HASH>",
+          "reason": "A focused proof",
+          "ruleKey": "value.rule",
+          "seq": 18,
+          "tests": [],
+          "type": "receipt",
+          "verdict": "rejected"
+        },
+        {
+          "agent": "codex",
+          "at": "<TIMESTAMP>",
+          "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+          "claim": "Use the proven value",
+          "detail": "",
+          "evidence": {
+            "alreadyFailing": [
+              "test/prior.test.mjs"
+            ],
+            "failure": "'requires the seeded fix'",
+            "replacement": {
+              "new": {
+                "base": "fail",
+                "changed": "pass",
+                "id": "PM-36ca8a606210ef5b"
+              },
+              "old": {
+                "base": "fail",
+                "changed": "fail",
+                "id": "PM-c09a93388383f1ac"
+              }
+            },
+            "suiteFiles": 2,
+            "withChange": [
+              {
+                "outcome": "pass",
+                "seed": 1
+              },
+              {
+                "outcome": "pass",
+                "seed": 2
+              },
+              {
+                "outcome": "pass",
+                "seed": 3
+              },
+              {
+                "outcome": "pass",
+                "seed": 4
+              },
+              {
+                "outcome": "pass",
+                "seed": 5
+              },
+              {
+                "outcome": "pass",
+                "seed": 6
+              },
+              {
+                "outcome": "pass",
+                "seed": 7
+              },
+              {
+                "outcome": "pass",
+                "seed": 8
+              },
+              {
+                "outcome": "pass",
+                "seed": 9
+              },
+              {
+                "outcome": "pass",
+                "seed": 10
+              },
+              {
+                "outcome": "pass",
+                "seed": 11
+              },
+              {
+                "outcome": "pass",
+                "seed": 12
+              },
+              {
+                "outcome": "pass",
+                "seed": 13
+              },
+              {
+                "outcome": "pass",
+                "seed": 14
+              },
+              {
+                "outcome": "pass",
+                "seed": 15
+              },
+              {
+                "outcome": "pass",
+                "seed": 16
+              },
+              {
+                "outcome": "pass",
+                "seed": 17
+              },
+              {
+                "outcome": "pass",
+                "seed": 18
+              },
+              {
+                "outcome": "pass",
+                "seed": 19
+              },
+              {
+                "outcome": "pass",
+                "seed": 20
+              }
+            ],
+            "withoutChange": [
+              {
+                "outcome": "fail",
+                "seed": 1
+              },
+              {
+                "outcome": "pass",
+                "seed": 2
+              },
+              {
+                "outcome": "fail",
+                "seed": 3
+              },
+              {
+                "outcome": "pass",
+                "seed": 4
+              },
+              {
+                "outcome": "fail",
+                "seed": 5
+              },
+              {
+                "outcome": "pass",
+                "seed": 6
+              },
+              {
+                "outcome": "fail",
+                "seed": 7
+              },
+              {
+                "outcome": "pass",
+                "seed": 8
+              },
+              {
+                "outcome": "fail",
+                "seed": 9
+              },
+              {
+                "outcome": "pass",
+                "seed": 10
+              },
+              {
+                "outcome": "fail",
+                "seed": 11
+              },
+              {
+                "outcome": "pass",
+                "seed": 12
+              },
+              {
+                "outcome": "fail",
+                "seed": 13
+              },
+              {
+                "outcome": "pass",
+                "seed": 14
+              },
+              {
+                "outcome": "fail",
+                "seed": 15
+              },
+              {
+                "outcome": "pass",
+                "seed": 16
+              },
+              {
+                "outcome": "fail",
+                "seed": 17
+              },
+              {
+                "outcome": "pass",
+                "seed": 18
+              },
+              {
+                "outcome": "fail",
+                "seed": 19
+              },
+              {
+                "outcome": "pass",
+                "seed": 20
+              }
+            ]
+          },
+          "flaky": true,
+          "hash": "<HASH>",
+          "id": "PM-36ca8a606210ef5b",
+          "node": "<NODE>",
+          "patchHash": "579e5a4f1b6ab886ec0156f9752c47542dfaa80ef9600fe853b27795e84a52c2",
+          "paths": [
+            "src"
+          ],
+          "platform": "<PLATFORM>",
+          "policy": 1,
+          "prevHash": "<HASH>",
+          "reason": "A focused proof",
+          "ruleKey": "value.rule",
+          "seq": 19,
+          "tests": [
+            {
+              "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('seeded value', () => assert.ok(value === 3 || Number(process.env.FLAKE_SEED) % 2 === 0, 'requires the seeded fix'));\n",
+              "path": "test/flaky.test.mjs"
+            }
+          ],
+          "type": "receipt",
+          "verdict": "verified"
+        }
+      ],
+      "droppedTail": false
+    }
+  },
+  "patched_counterexamples_and_committed_code_map/gate-counter": {
+    "result": {
+      "id": "PM-c09a93388383f1ac",
+      "ref": "124e60686ac72a5f354a07451511ce6e69488752",
+      "results": [
+        {
+          "patch": "<TMP>/caught file.patch",
+          "outcome": "caught",
+          "why": "requires the fix 1 !== 2"
+        },
+        {
+          "patch": "<TMP>/survived file.patch",
+          "outcome": "survived",
+          "why": "The proof test passed"
+        },
+        {
+          "patch": "<TMP>/missing file.patch",
+          "outcome": "unchecked",
+          "why": "The patch could not be read or does not apply"
+        },
+        {
+          "patch": "<TMP>/proof-edit file.patch",
+          "outcome": "unchecked",
+          "why": "The patch changes the proof test"
+        },
+        {
+          "patch": "<TMP>/protected file.patch",
+          "outcome": "unchecked",
+          "why": "The patch touches an unsafe or protected path"
+        }
+      ],
+      "note": "Caught patches do not prove the whole claim."
+    }
+  },
+  "patched_counterexamples_and_committed_code_map/gate-counter/02": {
+    "result": {
+      "id": "PM-c09a93388383f1ac",
+      "ref": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "results": [
+        {
+          "patch": "<TMP>/caught file.patch",
+          "outcome": "unchecked",
+          "why": "Unpatched proof did not pass: requires the fix 1 !== 2"
+        },
+        {
+          "patch": "<TMP>/survived file.patch",
+          "outcome": "unchecked",
+          "why": "Unpatched proof did not pass: requires the fix 1 !== 2"
+        },
+        {
+          "patch": "<TMP>/missing file.patch",
+          "outcome": "unchecked",
+          "why": "Unpatched proof did not pass: requires the fix 1 !== 2"
+        },
+        {
+          "patch": "<TMP>/proof-edit file.patch",
+          "outcome": "unchecked",
+          "why": "Unpatched proof did not pass: requires the fix 1 !== 2"
+        },
+        {
+          "patch": "<TMP>/protected file.patch",
+          "outcome": "unchecked",
+          "why": "Unpatched proof did not pass: requires the fix 1 !== 2"
+        }
+      ],
+      "note": "Caught patches do not prove the whole claim."
+    }
+  },
+  "patched_counterexamples_and_committed_code_map/gate-map": {
+    "result": {
+      "file": "src/value.mjs",
+      "ref": "124e60686ac72a5f354a07451511ce6e69488752",
+      "imports": [
+        "src/dep/index.mjs"
+      ],
+      "importers": [
+        "test/mapping.test.tsx",
+        "test/proof.test.mjs",
+        "test/suite.test.mjs"
+      ],
+      "tests": [
+        "test/mapping.test.tsx",
+        "test/proof.test.mjs",
+        "test/suite.test.mjs"
+      ],
+      "receipts": [
+        {
+          "id": "PM-c09a93388383f1ac",
+          "ruleKey": "value.rule",
+          "status": "verified"
+        },
+        {
+          "id": "PM-ca24bce29d85d8b5",
+          "ruleKey": "value.already-passes",
+          "status": "rejected"
+        },
+        {
+          "id": "PM-d094e5a391424c0a",
+          "ruleKey": "value.no-test",
+          "status": "rejected"
+        },
+        {
+          "id": "PM-f0c9081bdcd1ec42",
+          "ruleKey": "value.bad-patch",
+          "status": "rejected"
+        },
+        {
+          "id": "PM-5d40d4a770aba4a0",
+          "ruleKey": "value.regression",
+          "status": "rejected"
+        },
+        {
+          "id": "PM-f77825dadaf93e4e",
+          "ruleKey": "value.protected",
+          "status": "rejected"
+        },
+        {
+          "id": "PM-ab95f1acf84d4a47",
+          "ruleKey": "value.outside-path",
+          "status": "rejected"
+        },
+        {
+          "id": "PM-9b7efb5b52990925",
+          "ruleKey": "value.only-tests",
+          "status": "rejected"
+        },
+        {
+          "id": "PM-4830733fd7930c6a",
+          "ruleKey": "value.dash-test",
+          "status": "rejected"
+        },
+        {
+          "id": "PM-f431de76bd15005c",
+          "ruleKey": "value.deleted-test",
+          "status": "rejected"
+        },
+        {
+          "id": "PM-3cc5da8cf92296c4",
+          "ruleKey": "value.disable-test",
+          "status": "rejected"
+        },
+        {
+          "id": "PM-d25bcef6a1309f91",
+          "ruleKey": "value.remove-assertion",
+          "status": "rejected"
+        },
+        {
+          "id": "PM-4a6a4586639125c1",
+          "ruleKey": "value.remove-case",
+          "status": "rejected"
+        },
+        {
+          "id": "PM-adf2f991540c1634",
+          "ruleKey": "value.skips-cases",
+          "status": "rejected"
+        },
+        {
+          "id": "PM-cc143a769cf9e66c",
+          "ruleKey": "value.fails-with-change",
+          "status": "rejected"
+        },
+        {
+          "id": "PM-6eb077345c876167",
+          "ruleKey": "value.broken",
+          "status": "inconclusive"
+        },
+        {
+          "id": "PM-5a81b12162b89585",
+          "ruleKey": "value.rule",
+          "status": "rejected"
+        },
+        {
+          "id": "PM-36ca8a606210ef5b",
+          "ruleKey": "value.rule",
+          "status": "verified"
+        }
+      ],
+      "note": "Incomplete: misses dynamic imports, computed paths and aliases. Status comes from the ledger, without replay."
+    }
+  },
+  "rejected_cases/already-passes/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-ca24bce29d85d8b5",
+      "ruleKey": "value.already-passes",
+      "claim": "Use the proven value",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "e4401fb1046b02ee0a81f98b4633c365a357d7000cbffb8bcf4cc6388228d9e9",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "rejected",
+      "detail": "The test passes without the change, so it proves nothing",
+      "tests": [],
+      "seq": 2,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "rejected_cases/bad-patch/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-f0c9081bdcd1ec42",
+      "ruleKey": "value.bad-patch",
+      "claim": "Use the proven value",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "463fe63a5a36ada1de6858a7d5bf6aa9d4b797001093e28f9e0a6e7dad5606e3",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "rejected",
+      "detail": "The patch does not apply to baseSha",
+      "tests": [],
+      "seq": 4,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "rejected_cases/dash-test/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-4830733fd7930c6a",
+      "ruleKey": "value.dash-test",
+      "claim": "Use the proven value",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "1f4d23322d4f85d2df152bb80caaa7b1c1a67d1e6b2bb3a3b241995b0913e8e3",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "rejected",
+      "detail": "test/-dash.test.mjs has a test path segment starting with a dash",
+      "tests": [],
+      "seq": 9,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "rejected_cases/deleted-test/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-f431de76bd15005c",
+      "ruleKey": "value.deleted-test",
+      "claim": "Use the proven value",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "36ba317eded9d27971b3bb4e75515fa9f4c9e662bff33417b7ef64115e65d8cf",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "rejected",
+      "detail": "test/prior.test.mjs is deleted",
+      "tests": [],
+      "seq": 10,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "rejected_cases/disable-test/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-3cc5da8cf92296c4",
+      "ruleKey": "value.disable-test",
+      "claim": "Use the proven value",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "6d16b2fb920880494c8cef0c49500d126e6bccd83bb9c03e03d1819d41c4b2bc",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "rejected",
+      "detail": "test/suite.test.mjs disables or isolates a test",
+      "tests": [],
+      "seq": 11,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "rejected_cases/fails-with-change/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-cc143a769cf9e66c",
+      "ruleKey": "value.fails-with-change",
+      "claim": "Use the proven value",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "a723d8b51aa24789e13aee3be215f4b8c214f1011a7facd447a6e1432b8f39a6",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "rejected",
+      "detail": "The test fails with the change in 3 of 3 runs",
+      "tests": [],
+      "seq": 15,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "rejected_cases/no-test/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-d094e5a391424c0a",
+      "ruleKey": "value.no-test",
+      "claim": "Use the proven value",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "1baf81c463d3c349a753467a5dfcbe380ff0f68d3beb0e79bd83d558d44c8984",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "rejected",
+      "detail": "The patch has no test, so nothing proves the decision",
+      "tests": [],
+      "seq": 3,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "rejected_cases/only-tests/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-9b7efb5b52990925",
+      "ruleKey": "value.only-tests",
+      "claim": "Use the proven value",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "ab3af917d71bbd632a9a82c05b47cfe85a4badf663c56a6bc18997d7d5b22541",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "rejected",
+      "detail": "The patch changes only tests, so there is no change to prove",
+      "tests": [],
+      "seq": 8,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "rejected_cases/outside-path/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-ab95f1acf84d4a47",
+      "ruleKey": "value.outside-path",
+      "claim": "Use the proven value",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "817b1c50025820a615ec1bffaaa9e3093455378a64ec2536cb00049d635fd06d",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "rejected",
+      "detail": "other/file.mjs is outside the declared paths",
+      "tests": [],
+      "seq": 7,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "rejected_cases/protected/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-f77825dadaf93e4e",
+      "ruleKey": "value.protected",
+      "claim": "Use the proven value",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "9a82bae807bc8f9de6675dff7d57184417d49bacff7f5957ab914dd08423c605",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "rejected",
+      "detail": "node_modules/local.txt is protected",
+      "tests": [],
+      "seq": 6,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "rejected_cases/regression/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-5d40d4a770aba4a0",
+      "ruleKey": "value.regression",
+      "claim": "Use the proven value",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "5cfbcede1fda32c136f65e0dd4d1df988ce62f881ff9cdbe322592ca99896b8e",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "rejected",
+      "detail": "The change breaks test/suite.test.mjs: 'expects positive'",
+      "tests": [],
+      "seq": 5,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "rejected_cases/remove-assertion/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-d25bcef6a1309f91",
+      "ruleKey": "value.remove-assertion",
+      "claim": "Use the proven value",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "d22041ea6a925bd524c006c08d8546e6cdfef783dc6656d6a682ce43624a0257",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "rejected",
+      "detail": "test/suite.test.mjs removes assertions",
+      "tests": [],
+      "seq": 12,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "rejected_cases/remove-case/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-4a6a4586639125c1",
+      "ruleKey": "value.remove-case",
+      "claim": "Use the proven value",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "db24f9a3f47f8ae8c46f51ad23c06831cabe8201e9ae14af00866335b5809b67",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "rejected",
+      "detail": "test/suite.test.mjs removes test cases",
+      "tests": [],
+      "seq": 13,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "rejected_cases/skips-cases/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-adf2f991540c1634",
+      "ruleKey": "value.skips-cases",
+      "claim": "Use the proven value",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "4fdf6c860e283dc8ba54828d5888f407928f52ca41fd35272dbd14260ef523c7",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "rejected",
+      "detail": "The proof test skips cases",
+      "tests": [],
+      "seq": 14,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "unverified_and_retry/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-6eb077345c876167",
+      "ruleKey": "value.broken",
+      "claim": "Use the proven value",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "0763625c129324e1d316bd255bd4229ec057d3fe76c88cd97c97701105899534",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "inconclusive",
+      "detail": "The test did not run properly: 'fixture could not run'",
+      "tests": [],
+      "seq": 16,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "unverified_and_retry/gate-submit/02": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-6eb077345c876167",
+      "ruleKey": "value.broken",
+      "claim": "Use the proven value",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "0763625c129324e1d316bd255bd4229ec057d3fe76c88cd97c97701105899534",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "inconclusive",
+      "detail": "The test did not run properly: 'fixture could not run'",
+      "tests": [],
+      "seq": 17,
+      "prevHash": "<HASH>",
+      "hash": "<HASH>"
+    }
+  },
+  "validation/gate-schema": {
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ruleKey",
+        "claim",
+        "reason",
+        "paths",
+        "baseSha",
+        "patch",
+        "agent"
+      ],
+      "properties": {
+        "ruleKey": {
+          "type": "string",
+          "description": "Stable name for the rule, such as api.error-envelope."
+        },
+        "claim": {
+          "type": "string",
+          "description": "The rule in one or two sentences."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why the team follows it."
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Files or folders the change may touch, besides tests."
+        },
+        "baseSha": {
+          "type": "string",
+          "description": "Commit the patch applies to."
+        },
+        "patch": {
+          "type": "string",
+          "description": "Output of git diff --binary with the change and a node:test test that fails without it."
+        },
+        "agent": {
+          "type": "string",
+          "description": "Who proposes it, such as claude_code or codex."
+        },
+        "flaky": {
+          "type": "boolean",
+          "description": "True if the test is about a flaky failure. Runs 20 seeds from FLAKE_SEED."
+        }
+      }
+    }
+  },
+  "validation/gate-submit": {
+    "kind": "InvalidInput",
+    "message": "Unknown field: unexpected"
+  },
+  "validation/gate-submit/02": {
+    "kind": "InvalidInput",
+    "message": "claim must be text of 1 to 500 characters"
+  },
+  "validation/gate-submit/03": {
+    "kind": "InvalidInput",
+    "message": "Unsafe path: ../outside"
+  },
+  "validation/gate-submit/04": {
+    "kind": "InvalidInput",
+    "message": "baseSha is not a commit in this repository"
+  },
+  "validation/gate-submit/05": {
+    "kind": "InvalidInput",
+    "message": "flaky must be true or false"
+  },
+  "validation/gate-submit/06": {
+    "kind": "InvalidInput",
+    "message": "patch must be text of 1 to 200000 characters"
+  },
+  "verified_and_duplicate_with_CRLF_patch/gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-c09a93388383f1ac",
+      "ruleKey": "value.rule",
+      "claim": "Use the proven value",
+      "reason": "A focused proof",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "fa25e622d0221f8bb0dc71181fe045aef6165189a3ab24c614c1d8c0a2a71627",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "verified",
+      "detail": "",
+      "tests": [
+        {
+          "path": "test/proof.test.mjs",
+          "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('value', () => assert.equal(value, 2, 'requires the fix'));\n"
+        }
+      ],
+      "evidence": {
+        "withoutChange": [
+          {
+            "seed": 1,
+            "outcome": "fail"
+          },
+          {
+            "seed": 2,
+            "outcome": "fail"
+          },
+          {
+            "seed": 3,
+            "outcome": "fail"
+          }
+        ],
+        "withChange": [
+          {
+            "seed": 1,
+            "outcome": "pass"
+          },
+          {
+            "seed": 2,
+            "outcome": "pass"
+          },
+          {
+            "seed": 3,
+            "outcome": "pass"
+          }
+        ],
+        "failure": "requires the fix 1 !== 2",
+        "suiteFiles": 2,
+        "alreadyFailing": [
+          "test/prior.test.mjs"
+        ]
+      },
+      "seq": 1,
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "<HASH>"
+    }
+  },
+  "verified_and_duplicate_with_CRLF_patch/gate-submit/02": {
+    "result": {
+      "agent": "codex",
+      "at": "<TIMESTAMP>",
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "claim": "Use the proven value",
+      "detail": "",
+      "evidence": {
+        "alreadyFailing": [
+          "test/prior.test.mjs"
+        ],
+        "failure": "requires the fix 1 !== 2",
+        "suiteFiles": 2,
+        "withChange": [
+          {
+            "outcome": "pass",
+            "seed": 1
+          },
+          {
+            "outcome": "pass",
+            "seed": 2
+          },
+          {
+            "outcome": "pass",
+            "seed": 3
+          }
+        ],
+        "withoutChange": [
+          {
+            "outcome": "fail",
+            "seed": 1
+          },
+          {
+            "outcome": "fail",
+            "seed": 2
+          },
+          {
+            "outcome": "fail",
+            "seed": 3
+          }
+        ]
+      },
+      "hash": "<HASH>",
+      "id": "PM-c09a93388383f1ac",
+      "node": "<NODE>",
+      "patchHash": "fa25e622d0221f8bb0dc71181fe045aef6165189a3ab24c614c1d8c0a2a71627",
+      "paths": [
+        "src"
+      ],
+      "platform": "<PLATFORM>",
+      "policy": 1,
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "reason": "A focused proof",
+      "ruleKey": "value.rule",
+      "seq": 1,
+      "tests": [
+        {
+          "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { value } from '../src/value.mjs';\ntest('value', () => assert.equal(value, 2, 'requires the fix'));\n",
+          "path": "test/proof.test.mjs"
+        }
+      ],
+      "type": "receipt",
+      "verdict": "verified"
+    }
+  }
+}

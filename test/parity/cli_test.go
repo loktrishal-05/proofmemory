@@ -11,15 +11,19 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
 	"time"
 	"unicode/utf16"
+
+	"github.com/loktrishal-05/proofmemory/internal/jsjson"
 )
 
 const (
@@ -83,25 +87,21 @@ for (const file of readdirSync(new URL('../src/api/', import.meta.url))) {
 var (
 	cliGenesisHash = strings.Repeat("0", 64)
 	cliTimestampRE = regexp.MustCompile(`\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z`)
-	cliWorktreeRE  = regexp.MustCompile(`(/|\\+)proofmemory-(?:[A-Za-z0-9]{6}|\d+)(/|\\+)tree(/|\\+)`)
 	cliElapsedMSRE = regexp.MustCompile(`"elapsedMs":(\s*)(\d+)`)
 	cliBriefIDRE   = regexp.MustCompile(`^B-[0-9a-f]{16}$`)
 	cliGitConfig   = []string{"-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.autocrlf=false"}
 )
 
 type cliEnvConfig struct {
-	tsCLI   string
-	goBin   string
-	nodeBin string
-	gitBin  string
+	goBin  string
+	gitBin string
 }
 
-type cliPair struct {
-	cfg    cliEnvConfig
-	root   string
-	tsRepo string
-	goRepo string
-	base   string
+type cliFixture struct {
+	cfg  cliEnvConfig
+	root string
+	repo string
+	base string
 }
 
 type cliResult struct {
@@ -116,7 +116,6 @@ type cliCompareOpts struct {
 	stdin               string
 	cwdRel              string
 	normalizeElapsed    bool
-	normalizeDoctorHint bool
 	chainLedger         bool
 	chainBrief          bool
 	skipLedger          bool
@@ -162,36 +161,13 @@ func cliLoadEnv(t *testing.T) cliEnvConfig {
 	if err != nil {
 		t.Fatalf("resolve PROOFMEMORY_GO_BIN: %v", err)
 	}
-	tsCLI := ""
-	for _, candidate := range []string{
-		filepath.Join("..", "..", "src", "cli.ts"),
-		filepath.Join("src", "cli.ts"),
-	} {
-		abs, absErr := filepath.Abs(candidate)
-		if absErr != nil {
-			continue
-		}
-		if info, statErr := os.Stat(abs); statErr == nil && !info.IsDir() {
-			tsCLI = abs
-			break
-		}
-	}
-	if tsCLI == "" {
-		t.Fatal("could not locate src/cli.ts")
-	}
-	nodeBin, err := exec.LookPath("node")
-	if err != nil {
-		t.Fatalf("node not found: %v", err)
-	}
 	gitBin, err := exec.LookPath("git")
 	if err != nil {
 		t.Fatalf("git not found: %v", err)
 	}
 	return cliEnvConfig{
-		tsCLI:   tsCLI,
-		goBin:   absGo,
-		nodeBin: nodeBin,
-		gitBin:  gitBin,
+		goBin:  absGo,
+		gitBin: gitBin,
 	}
 }
 
@@ -209,7 +185,7 @@ func cliMakeWritable(root string) {
 	})
 }
 
-func cliNewPair(t *testing.T) *cliPair {
+func cliNewFixture(t *testing.T) *cliFixture {
 	t.Helper()
 	cfg := cliLoadEnv(t)
 	root := t.TempDir()
@@ -217,46 +193,17 @@ func cliNewPair(t *testing.T) *cliPair {
 	if realRoot, err := filepath.EvalSymlinks(root); err == nil {
 		root = realRoot
 	}
-	tsRepo := filepath.Join(root, "ts")
-	goRepo := filepath.Join(root, "go")
-	tsBase := cliInitShop(t, cfg, tsRepo)
-	goBase := cliInitShop(t, cfg, goRepo)
-	if tsBase != goBase {
-		t.Fatalf("fixture base SHA mismatch: ts=%s go=%s", tsBase, goBase)
-	}
-	return &cliPair{
-		cfg:    cfg,
-		root:   root,
-		tsRepo: tsRepo,
-		goRepo: goRepo,
-		base:   tsBase,
-	}
+	repo := filepath.Join(root, "repo")
+	base := cliInitShop(t, cfg, repo)
+	return &cliFixture{cfg: cfg, root: root, repo: repo, base: base}
 }
 
-func cliNewNonGitPair(t *testing.T) (cliEnvConfig, string, string) {
+func cliNewNonGit(t *testing.T) (cliEnvConfig, string) {
 	t.Helper()
 	cfg := cliLoadEnv(t)
 	root := t.TempDir()
-	t.Cleanup(func() { cliMakeWritable(root) })
-	if realRoot, err := filepath.EvalSymlinks(root); err == nil {
-		root = realRoot
-	}
-	// TMPDIR may be inside a checkout. Never let these commands discover it.
-	t.Setenv("GIT_CEILING_DIRECTORIES", root)
-	tsDir := filepath.Join(root, "ts")
-	goDir := filepath.Join(root, "go")
-	if err := os.MkdirAll(tsDir, 0o755); err != nil {
-		t.Fatalf("mkdir tsDir: %v", err)
-	}
-	if err := os.MkdirAll(goDir, 0o755); err != nil {
-		t.Fatalf("mkdir goDir: %v", err)
-	}
-	return cfg, tsDir, goDir
-}
-
-func cliApplyPair(p *cliPair, fn func(repo string)) {
-	fn(p.tsRepo)
-	fn(p.goRepo)
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(root))
+	return cfg, root
 }
 
 func cliInitShop(t *testing.T, cfg cliEnvConfig, dir string) string {
@@ -445,17 +392,11 @@ func cliNewRefunds() map[string]*string {
 	return map[string]*string{"src/api/refunds.js": cliStrPtr(cliNewOrders)}
 }
 
-func cliRun(t *testing.T, cfg cliEnvConfig, cwd string, isGo bool, args []string, stdin string, extraEnv map[string]string, unsetEnv []string) cliResult {
+func cliRun(t *testing.T, cfg cliEnvConfig, cwd string, args []string, stdin string, extraEnv map[string]string, unsetEnv []string) cliResult {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), cliCmdTimeout)
 	defer cancel()
-	var cmd *exec.Cmd
-	if isGo {
-		cmd = exec.CommandContext(ctx, cfg.goBin, args...)
-	} else {
-		full := append([]string{cfg.tsCLI}, args...)
-		cmd = exec.CommandContext(ctx, cfg.nodeBin, full...)
-	}
+	cmd := exec.CommandContext(ctx, cfg.goBin, args...)
 	cmd.Dir = cwd
 	cmd.Env = cliCleanEnv(extraEnv, unsetEnv)
 	if stdin != "" {
@@ -471,7 +412,7 @@ func cliRun(t *testing.T, cfg cliEnvConfig, cwd string, isGo bool, args []string
 		if errors.As(err, &exitErr) {
 			code = exitErr.ExitCode()
 		} else {
-			t.Fatalf("exec failed (isGo=%v args=%v cwd=%s): %v", isGo, args, cwd, err)
+			t.Fatalf("exec failed (args=%v cwd=%s): %v", args, cwd, err)
 		}
 	}
 	return cliResult{code: code, stdout: stdout.String(), stderr: stderr.String()}
@@ -755,9 +696,9 @@ func cliNormalizeText(s, repoDir string) string {
 	for _, v := range cliPathVariants(repoDir) {
 		out = strings.ReplaceAll(out, v, "<REPO>")
 	}
-	out = cliWorktreeRE.ReplaceAllString(out, "${1}proofmemory-<TMP>${2}tree${3}")
+	out = normalizeWorktree(out)
 	out = cliTimestampRE.ReplaceAllString(out, "<TIMESTAMP>")
-	return out
+	return portableEnvironment(out)
 }
 
 func cliNormalizeElapsed(s string) string {
@@ -997,239 +938,126 @@ func cliSnapshotTree(t *testing.T, repo string, skipLedger, skipBrief, ignoreHoo
 	return files
 }
 
-func cliCompareTrees(t *testing.T, label, tsRepo, goRepo string, opts cliCompareOpts) {
+func cliCompareRecords(t *testing.T, label, kind, repo string, records []map[string]any, exists bool, substitutions map[string]string) {
 	t.Helper()
-	tsFiles := cliSnapshotTree(t, tsRepo, opts.skipLedger || opts.chainLedger, opts.skipBrief || opts.chainBrief, opts.ignoreHookPreCommit, opts.ignoreRelPaths)
-	goFiles := cliSnapshotTree(t, goRepo, opts.skipLedger || opts.chainLedger, opts.skipBrief || opts.chainBrief, opts.ignoreHookPreCommit, opts.ignoreRelPaths)
-	keys := map[string]bool{}
-	for k := range tsFiles {
-		keys[k] = true
+	lines := make([]any, 0, len(records))
+	for _, rec := range records {
+		line := cliReplaceMap(cliNormalizeText(cliCanonicalJSON(t, rec), repo), substitutions)
+		lines = append(lines, parse(t, line))
 	}
-	for k := range goFiles {
-		keys[k] = true
-	}
-	sorted := make([]string, 0, len(keys))
-	for k := range keys {
-		sorted = append(sorted, k)
-	}
-	sort.Strings(sorted)
-	for _, k := range sorted {
-		tsData, tsOK := tsFiles[k]
-		goData, goOK := goFiles[k]
-		if tsOK != goOK {
-			t.Errorf("%s file presence mismatch for %s: ts=%v go=%v", label, k, tsOK, goOK)
-			continue
-		}
-		if !bytes.Equal(tsData, goData) {
-			t.Errorf("%s file content mismatch for %s:\n  ts: %q\n  go: %q", label, k, string(tsData), string(goData))
-		}
-	}
+	got := jsjson.New("exists", exists, "records", lines)
+	want := recordedObject(t, "chain-"+label+"-"+kind)
+	compareJSON(t, got, want)
 }
 
-func cliCompareRecords(t *testing.T, label, kind string, tsRecs, goRecs []map[string]any, tsExists, goExists bool, tsRepo, goRepo string, tsMap, goMap map[string]string) {
+func cliChanges(t *testing.T, before, after map[string][]byte) *jsjson.Object {
 	t.Helper()
-	if tsExists != goExists {
-		t.Errorf("%s %s existence mismatch: ts=%v go=%v", label, kind, tsExists, goExists)
-		return
-	}
-	if len(tsRecs) != len(goRecs) {
-		t.Errorf("%s %s record count mismatch: ts=%d go=%d", label, kind, len(tsRecs), len(goRecs))
-		return
-	}
-	for i := range tsRecs {
-		tsStr := cliReplaceMap(cliNormalizeText(cliCanonicalJSON(t, tsRecs[i]), tsRepo), tsMap)
-		goStr := cliReplaceMap(cliNormalizeText(cliCanonicalJSON(t, goRecs[i]), goRepo), goMap)
-		if tsStr != goStr {
-			t.Errorf("%s %s record %d mismatch:\n  ts: %s\n  go: %s", label, kind, i+1, tsStr, goStr)
+	changes := jsjson.New()
+	for name, old := range before {
+		current, exists := after[name]
+		if !exists {
+			changes.Set(name, nil)
+		} else if !bytes.Equal(old, current) {
+			changes.Set(name, string(current))
 		}
 	}
+	for name, current := range after {
+		if _, exists := before[name]; !exists {
+			changes.Set(name, string(current))
+		}
+	}
+	return changes
 }
 
-func cliParityDirs(t *testing.T, cfg cliEnvConfig, tsDir, goDir string, isGit bool, label string, args []string, opts cliCompareOpts) (cliResult, cliResult) {
+func cliParityDir(t *testing.T, cfg cliEnvConfig, repo string, isGit bool, label string, args []string, opts cliCompareOpts) cliResult {
 	t.Helper()
-	tsCwd := tsDir
-	goCwd := goDir
-	if opts.cwdRel != "" {
-		tsCwd = filepath.Join(tsDir, filepath.FromSlash(opts.cwdRel))
-		goCwd = filepath.Join(goDir, filepath.FromSlash(opts.cwdRel))
+	cwd := filepath.Join(repo, filepath.FromSlash(opts.cwdRel))
+	files := func() map[string][]byte {
+		return cliSnapshotTree(t, repo, opts.skipLedger || opts.chainLedger, opts.skipBrief || opts.chainBrief, opts.ignoreHookPreCommit, opts.ignoreRelPaths)
 	}
-	var tsIndexBefore, goIndexBefore []byte
+	before := files()
+	var head, index string
+	if isGit && !opts.skipHEAD {
+		head = cliGit(t, cfg, repo, "rev-parse", "HEAD")
+	}
+	indexPath := filepath.Join(repo, ".git", "index")
 	if isGit && opts.checkIndexUnchanged {
-		var err error
-		tsIndexBefore, err = os.ReadFile(filepath.Join(tsDir, ".git", "index"))
-		if err != nil {
-			t.Fatalf("%s read ts index before: %v", label, err)
-		}
-		goIndexBefore, err = os.ReadFile(filepath.Join(goDir, ".git", "index"))
-		if err != nil {
-			t.Fatalf("%s read go index before: %v", label, err)
-		}
+		index = cliReadFile(t, indexPath)
 	}
-
-	tsRes := cliRun(t, cfg, tsCwd, false, args, opts.stdin, opts.env, opts.unsetEnv)
-	goRes := cliRun(t, cfg, goCwd, true, args, opts.stdin, opts.env, opts.unsetEnv)
-
-	if tsRes.code != goRes.code {
-		t.Errorf("%s exit code mismatch: ts=%d go=%d\n  ts stdout: %q\n  ts stderr: %q\n  go stdout: %q\n  go stderr: %q",
-			label, tsRes.code, goRes.code, tsRes.stdout, tsRes.stderr, goRes.stdout, goRes.stderr)
-	}
-
-	tsMaps := map[string]string{}
-	goMaps := map[string]string{}
+	res := cliRun(t, cfg, cwd, args, opts.stdin, opts.env, opts.unsetEnv)
+	substitutions := map[string]string{}
 	if isGit && opts.chainLedger {
-		tsRecs, tsH, tsOK := cliVerifyLedger(t, label+" ts", cliLedgerPath(tsDir))
-		goRecs, goH, goOK := cliVerifyLedger(t, label+" go", cliLedgerPath(goDir))
-		for k, v := range tsH {
-			tsMaps[k] = v
-		}
-		for k, v := range goH {
-			goMaps[k] = v
-		}
-		cliCompareRecords(t, label, "ledger", tsRecs, goRecs, tsOK, goOK, tsDir, goDir, tsMaps, goMaps)
+		records, hashes, exists := cliVerifyLedger(t, label, cliLedgerPath(repo))
+		maps.Copy(substitutions, hashes)
+		cliCompareRecords(t, label, "ledger", repo, records, exists, substitutions)
 	}
 	if isGit && opts.chainBrief {
-		tsRecs, tsID, tsH, tsOK := cliVerifyBrief(t, label+" ts", cliBriefPath(tsDir))
-		goRecs, goID, goH, goOK := cliVerifyBrief(t, label+" go", cliBriefPath(goDir))
-		for k, v := range tsID {
-			tsMaps[k] = v
-		}
-		for k, v := range tsH {
-			tsMaps[k] = v
-		}
-		for k, v := range goID {
-			goMaps[k] = v
-		}
-		for k, v := range goH {
-			goMaps[k] = v
-		}
-		cliCompareRecords(t, label, "brief", tsRecs, goRecs, tsOK, goOK, tsDir, goDir, tsMaps, goMaps)
+		records, ids, hashes, exists := cliVerifyBrief(t, label, cliBriefPath(repo))
+		maps.Copy(substitutions, ids)
+		maps.Copy(substitutions, hashes)
+		cliCompareRecords(t, label, "brief", repo, records, exists, substitutions)
 	}
-
-	norm := func(s, dir string, m map[string]string) string {
-		out := cliReplaceMap(cliNormalizeText(s, dir), m)
+	norm := func(s string) string {
+		out := cliReplaceMap(cliNormalizeText(s, repo), substitutions)
 		if opts.normalizeElapsed {
 			out = cliNormalizeElapsed(out)
+			if slices.Contains(args, "--staged") {
+				out = stagedHead.ReplaceAllString(out, `"head": "<STAGED>"`)
+			}
 		}
 		return out
 	}
-
+	got := jsjson.New("exit", res.code, "files", cliChanges(t, before, files()))
 	if !opts.skipStdout {
-		tsOut := cliGoUsage(norm(tsRes.stdout, tsDir, tsMaps))
-		if opts.normalizeDoctorHint {
-			tsOut = strings.ReplaceAll(tsOut, "node src/cli.ts revoke ", "proofmemory revoke ")
-			tsOut = strings.ReplaceAll(tsOut, "For a replacement, run node src/cli.ts submit ", "For a replacement, run proofmemory submit ")
-		}
-		goOut := norm(goRes.stdout, goDir, goMaps)
-		if tsOut != goOut {
-			t.Errorf("%s stdout mismatch:\n  ts: %q\n  go: %q", label, tsOut, goOut)
-		}
+		got.Set("stdout", norm(res.stdout))
 	}
 	if !opts.skipStderr {
-		tsErr := cliGoUsage(norm(tsRes.stderr, tsDir, tsMaps))
-		goErr := norm(goRes.stderr, goDir, goMaps)
-		if tsErr != goErr {
-			t.Errorf("%s stderr mismatch:\n  ts: %q\n  go: %q", label, tsErr, goErr)
-		}
+		got.Set("stderr", norm(res.stderr))
 	}
+	compareJSON(t, got, recordedObject(t, "cli-"+label))
 
-	if isGit {
-		cliCompareTrees(t, label, tsDir, goDir, opts)
-		if !opts.skipHEAD {
-			tsHead := strings.TrimSpace(cliGit(t, cfg, tsDir, "rev-parse", "HEAD"))
-			goHead := strings.TrimSpace(cliGit(t, cfg, goDir, "rev-parse", "HEAD"))
-			if tsHead != goHead {
-				t.Errorf("%s HEAD mismatch: ts=%s go=%s", label, tsHead, goHead)
-			}
-		}
-		if opts.checkWorktrees {
-			for side, dir := range map[string]string{"ts": tsDir, "go": goDir} {
-				wt := strings.TrimSpace(cliGit(t, cfg, dir, "worktree", "list", "--porcelain"))
-				blocks := strings.Split(wt, "\n\n")
-				if len(blocks) != 1 {
-					t.Errorf("%s %s leaked worktrees (%d):\n%s", label, side, len(blocks), wt)
-				}
-			}
-		}
-		if opts.checkIndexUnchanged {
-			tsIndexAfter, err := os.ReadFile(filepath.Join(tsDir, ".git", "index"))
-			if err != nil {
-				t.Fatalf("%s read ts index after: %v", label, err)
-			}
-			goIndexAfter, err := os.ReadFile(filepath.Join(goDir, ".git", "index"))
-			if err != nil {
-				t.Fatalf("%s read go index after: %v", label, err)
-			}
-			if !bytes.Equal(tsIndexBefore, tsIndexAfter) {
-				t.Errorf("%s ts .git/index changed", label)
-			}
-			if !bytes.Equal(goIndexBefore, goIndexAfter) {
-				t.Errorf("%s go .git/index changed", label)
-			}
-		}
-	} else {
-		cliCompareTrees(t, label, tsDir, goDir, cliCompareOpts{skipLedger: true, skipBrief: true, ignoreHookPreCommit: true})
+	if isGit && !opts.skipHEAD && cliGit(t, cfg, repo, "rev-parse", "HEAD") != head {
+		t.Errorf("%s changed HEAD", label)
 	}
-	return tsRes, goRes
+	if opts.checkWorktrees {
+		worktrees := strings.TrimSpace(cliGit(t, cfg, repo, "worktree", "list", "--porcelain"))
+		if len(strings.Split(worktrees, "\n\n")) != 1 {
+			t.Errorf("%s leaked a worktree:\n%s", label, worktrees)
+		}
+	}
+	if opts.checkIndexUnchanged && cliReadFile(t, indexPath) != index {
+		t.Errorf("%s changed .git/index", label)
+	}
+	return res
 }
 
-func cliParity(t *testing.T, p *cliPair, label string, args []string, opts cliCompareOpts) (cliResult, cliResult) {
+func cliParity(t *testing.T, p *cliFixture, label string, args []string, opts cliCompareOpts) cliResult {
 	t.Helper()
-	return cliParityDirs(t, p.cfg, p.tsRepo, p.goRepo, true, label, args, opts)
+	return cliParityDir(t, p.cfg, p.repo, true, label, args, opts)
 }
 
-func cliMCPExchange(t *testing.T, p *cliPair, label string, requests []string, extraEnv map[string]string) ([]map[string]any, []map[string]any) {
+func cliMCPExchange(t *testing.T, p *cliFixture, label string, requests []string, extraEnv map[string]string) []map[string]any {
 	t.Helper()
 	stdin := strings.Join(requests, "\n") + "\n"
-	tsRes := cliRun(t, p.cfg, p.tsRepo, false, []string{"mcp"}, stdin, extraEnv, nil)
-	goRes := cliRun(t, p.cfg, p.goRepo, true, []string{"mcp"}, stdin, extraEnv, nil)
-	if tsRes.code != goRes.code {
-		t.Errorf("%s mcp exit code mismatch: ts=%d go=%d stderr ts=%q go=%q", label, tsRes.code, goRes.code, tsRes.stderr, goRes.stderr)
-	}
-	if cliNormalizeText(tsRes.stderr, p.tsRepo) != cliNormalizeText(goRes.stderr, p.goRepo) {
-		t.Errorf("%s mcp stderr mismatch: ts=%q go=%q", label, tsRes.stderr, goRes.stderr)
-	}
-	parseLines := func(side string, out string) []map[string]any {
-		trimmed := strings.TrimSuffix(out, "\n")
-		if trimmed == "" {
-			return nil
+	res := cliRun(t, p.cfg, p.repo, []string{"mcp"}, stdin, extraEnv, nil)
+	var replies []map[string]any
+	if res.stdout != "" {
+		if !strings.HasSuffix(res.stdout, "\n") {
+			t.Errorf("%s MCP output is missing its trailing newline", label)
 		}
-		if !strings.HasSuffix(out, "\n") {
-			t.Errorf("%s %s mcp output missing trailing newline", label, side)
+		for _, line := range strings.Split(strings.TrimSuffix(res.stdout, "\n"), "\n") {
+			replies = append(replies, cliDecodeJSONObject(t, line))
 		}
-		rawLines := strings.Split(trimmed, "\n")
-		replies := make([]map[string]any, len(rawLines))
-		for i, line := range rawLines {
-			replies[i] = cliDecodeJSONObject(t, line)
-		}
-		return replies
 	}
-	tsReplies := parseLines("ts", tsRes.stdout)
-	goReplies := parseLines("go", goRes.stdout)
-	if len(tsReplies) != len(goReplies) {
-		t.Fatalf("%s mcp reply count mismatch: ts=%d go=%d\n  ts: %s\n  go: %s", label, len(tsReplies), len(goReplies), tsRes.stdout, goRes.stdout)
-	}
-	return tsReplies, goReplies
+	got := jsjson.New("exit", res.code, "stderr", cliNormalizeText(res.stderr, p.repo), "replies", len(replies))
+	compareJSON(t, got, recordedObject(t, "mcp-"+label))
+	return replies
 }
 
-// The Go CLI has two extra commands. Compare the entire usage block, including
-// their wording and placement, on both the help and error paths.
-func cliGoUsage(output string) string {
-	if !strings.Contains(output, "Usage: proofmemory <command>") {
-		return output
-	}
-	const additions = "  resume [--since REF] [--max-bytes N]\n" +
-		"                                  Show the goal, open work, rules replayed at HEAD and changed paths (default 4000 bytes)\n" +
-		"  stats                           Print local usage totals as JSON\n"
-	return strings.Replace(output, "  map FILE [--ref REF]", additions+"  map FILE [--ref REF]", 1)
-}
-
-func cliAssertMCPTextEqual(t *testing.T, label string, tsReply, goReply map[string]any, tsRepo, goRepo string, tsMap, goMap map[string]string) {
+func cliAssertMCPReply(t *testing.T, label string, reply map[string]any, repo string, substitutions map[string]string) {
 	t.Helper()
-	tsJSON := cliReplaceMap(cliNormalizeText(cliCanonicalJSON(t, tsReply), tsRepo), tsMap)
-	goJSON := cliReplaceMap(cliNormalizeText(cliCanonicalJSON(t, goReply), goRepo), goMap)
-	if tsJSON != goJSON {
-		t.Errorf("%s mcp reply mismatch:\n  ts: %s\n  go: %s", label, tsJSON, goJSON)
-	}
+	got := cliReplaceMap(cliNormalizeText(cliCanonicalJSON(t, reply), repo), substitutions)
+	compareRecordedText(t, got+"\n", recordedText(t, "mcp-reply-"+label))
 }
 
 func cliContainsFold(haystack, needle string) bool {
@@ -1237,7 +1065,7 @@ func cliContainsFold(haystack, needle string) bool {
 }
 
 func TestCLIHelpAndArgValidation(t *testing.T) {
-	p := cliNewPair(t)
+	p := cliNewFixture(t)
 	cases := []struct {
 		name string
 		args []string
@@ -1286,7 +1114,7 @@ func TestCLIHelpAndArgValidation(t *testing.T) {
 		{"handoff-bogus", []string{"handoff", "bogus", "--file", "absent.json"}, 2},
 		{"handoff-create-missing-file", []string{"handoff", "create"}, 2},
 		{"handoff-check-missing-file", []string{"handoff", "check"}, 2},
-		// src/cli.ts reads --file before checking --results, so a missing a.json exits 1.
+		// The reference CLI reads --file before checking --results, so a missing a.json exits 1.
 		{"handoff-check-missing-results", []string{"handoff", "check", "--file", "a.json"}, 1},
 		{"handoff-create-results-flag", []string{"handoff", "create", "--file", "a.json", "--results", "b.json"}, 2},
 		{"handoff-check-query-flag", []string{"handoff", "check", "--file", "a.json", "--results", "b.json", "--query", "x"}, 2},
@@ -1311,21 +1139,32 @@ func TestCLIHelpAndArgValidation(t *testing.T) {
 			if tc.name == "handoff-check-missing-results" {
 				opts.skipStderr = true
 			}
-			tsRes, goRes := cliParity(t, p, tc.name, tc.args, opts)
-			if tsRes.code != tc.want {
-				t.Errorf("expected TS exit %d for %v, got %d (stderr=%q)", tc.want, tc.args, tsRes.code, tsRes.stderr)
+			var got cliResult
+			switch tc.name {
+			case "share-missing-id", "share-yes-removed", "standards-missing-file":
+				got = cliRun(t, p.cfg, p.repo, tc.args, "", nil, nil)
+				want := map[string]string{
+					"share-missing-id":       "ID is required",
+					"share-yes-removed":      "Unknown option '--yes'",
+					"standards-missing-file": "FILE is required",
+				}
+				if got.stdout != "" || !strings.HasPrefix(got.stderr, want[tc.name]) {
+					t.Errorf("%v: unexpected output %+v", tc.args, got)
+				}
+			default:
+				got = cliParity(t, p, tc.name, tc.args, opts)
+			}
+			if got.code != tc.want {
+				t.Errorf("expected exit %d for %v, got %d (stderr=%q)", tc.want, tc.args, got.code, got.stderr)
 			}
 			if tc.name == "handoff-check-missing-results" {
-				if !strings.Contains(tsRes.stderr, "ENOENT") || !strings.Contains(tsRes.stderr, "a.json") {
-					t.Errorf("unexpected TS stderr for missing a.json: %q", tsRes.stderr)
-				}
-				if !strings.Contains(goRes.stderr, "a.json") || (!cliContainsFold(goRes.stderr, "no such file") && !cliContainsFold(goRes.stderr, "cannot find")) {
-					t.Errorf("unexpected Go stderr for missing a.json: %q", goRes.stderr)
+				if !strings.Contains(got.stderr, "a.json") || (!cliContainsFold(got.stderr, "no such file") && !cliContainsFold(got.stderr, "cannot find")) {
+					t.Errorf("unexpected stderr for missing a.json: %q", got.stderr)
 				}
 			}
 			if tc.name == "no-args" || tc.name == "help-flag" || tc.name == "unknown-with-help" {
-				if !strings.Contains(tsRes.stdout, "Usage:") {
-					t.Errorf("unexpected usage stdout:\n%s", tsRes.stdout)
+				if !strings.Contains(got.stdout, "Usage:") {
+					t.Errorf("unexpected usage stdout:\n%s", got.stdout)
 				}
 			}
 		})
@@ -1333,54 +1172,42 @@ func TestCLIHelpAndArgValidation(t *testing.T) {
 }
 
 func TestCLIMCPConfigAndNonGit(t *testing.T) {
-	cfg, tsDir, goDir := cliNewNonGitPair(t)
+	cfg, dir := cliNewNonGit(t)
 
-	tsRes, goRes := cliParityDirs(t, cfg, tsDir, goDir, false, "mcp-config", []string{"mcp-config"}, cliCompareOpts{skipStdout: true})
-	if tsRes.code != 0 || goRes.code != 0 {
-		t.Fatalf("mcp-config failed: ts=%d go=%d", tsRes.code, goRes.code)
+	res := cliParityDir(t, cfg, dir, false, "mcp-config", []string{"mcp-config"}, cliCompareOpts{skipStdout: true})
+	if res.code != 0 {
+		t.Fatalf("mcp-config failed: %d (%s)", res.code, res.stderr)
 	}
-	for side, res := range map[string]cliResult{"ts": tsRes, "go": goRes} {
-		if !strings.HasSuffix(res.stdout, "\n") {
-			t.Errorf("%s mcp-config missing trailing newline", side)
-		}
-		obj := cliDecodeJSONObject(t, res.stdout)
-		servers, ok := obj["mcpServers"].(map[string]any)
-		if !ok {
-			t.Fatalf("%s mcp-config missing mcpServers: %s", side, res.stdout)
-		}
-		pm, ok := servers["proofmemory"].(map[string]any)
-		if !ok {
-			t.Fatalf("%s mcp-config missing proofmemory: %s", side, res.stdout)
-		}
-		if _, ok := pm["command"].(string); !ok {
-			t.Errorf("%s mcp-config command not string: %v", side, pm["command"])
-		}
-		args, ok := pm["args"].([]any)
-		if !ok || len(args) == 0 || args[len(args)-1] != "mcp" {
-			t.Errorf("%s mcp-config args must end with mcp: %v", side, pm["args"])
-		}
-		wantPretty := fmt.Sprintf(
-			"{\n  \"mcpServers\": {\n    \"proofmemory\": {\n      \"command\": %s,\n      \"args\": %s\n    }\n  }\n}\n",
-			cliJSONNoEscape(t, pm["command"]),
-			strings.ReplaceAll(cliPrettyJSON(t, args), "\n", "\n      "),
-		)
-		if res.stdout != wantPretty {
-			t.Errorf("%s mcp-config not pretty 2-space JSON:\n  got:  %q\n  want: %q", side, res.stdout, wantPretty)
-		}
+	obj := cliDecodeJSONObject(t, res.stdout)
+	servers, ok := obj["mcpServers"].(map[string]any)
+	if !ok {
+		t.Fatalf("mcp-config missing mcpServers: %s", res.stdout)
 	}
+	pm, ok := servers["proofmemory"].(map[string]any)
+	if !ok {
+		t.Fatalf("mcp-config missing proofmemory: %s", res.stdout)
+	}
+	if _, ok := pm["command"].(string); !ok {
+		t.Errorf("mcp-config command is not a string: %v", pm["command"])
+	}
+	args, ok := pm["args"].([]any)
+	if !ok || len(args) == 0 || args[len(args)-1] != "mcp" {
+		t.Errorf("mcp-config args must end with mcp: %v", pm["args"])
+	}
+	wantPretty := fmt.Sprintf(
+		"{\n  \"mcpServers\": {\n    \"proofmemory\": {\n      \"command\": %s,\n      \"args\": %s\n    }\n  }\n}\n",
+		cliJSONNoEscape(t, pm["command"]),
+		strings.ReplaceAll(cliPrettyJSON(t, args), "\n", "\n      "),
+	)
+	compareRecordedText(t, res.stdout, wantPretty)
 
-	// brief show outside git repo is silent exit 0.
-	cliParityDirs(t, cfg, tsDir, goDir, false, "brief-show-nongit", []string{"brief", "show"}, cliCompareOpts{})
-	cliParityDirs(t, cfg, tsDir, goDir, false, "brief-show-nongit-zero", []string{"brief", "show", "--max-bytes", "0"}, cliCompareOpts{})
+	cliParityDir(t, cfg, dir, false, "brief-show-nongit", []string{"brief", "show"}, cliCompareOpts{})
+	cliParityDir(t, cfg, dir, false, "brief-show-nongit-zero", []string{"brief", "show", "--max-bytes", "0"}, cliCompareOpts{})
 
-	// Other repo-requiring commands fail with exit 1 outside git.
 	for _, args := range [][]string{{"list"}, {"brief", "goal", "x"}, {"mcp"}} {
-		tsR, goR := cliParityDirs(t, cfg, tsDir, goDir, false, strings.Join(args, "-"), args, cliCompareOpts{skipStderr: true})
-		if tsR.code != 1 || goR.code != 1 {
-			t.Errorf("%v outside git expected exit 1, got ts=%d go=%d", args, tsR.code, goR.code)
-		}
-		if !cliContainsFold(tsR.stderr, "not a git repository") || !cliContainsFold(goR.stderr, "not a git repository") {
-			t.Errorf("%v outside git stderr missing 'not a git repository': ts=%q go=%q", args, tsR.stderr, goR.stderr)
+		res := cliParityDir(t, cfg, dir, false, strings.Join(args, "-"), args, cliCompareOpts{skipStderr: true})
+		if res.code != 1 || !cliContainsFold(res.stderr, "not a git repository") {
+			t.Errorf("%v outside Git: exit %d, stderr %q", args, res.code, res.stderr)
 		}
 	}
 }
@@ -1397,37 +1224,30 @@ func cliPrettyJSON(t *testing.T, v any) string {
 	return strings.TrimSuffix(buf.String(), "\n")
 }
 
-func cliWriteDecision(t *testing.T, p *cliPair, filename string, files map[string]*string, overrides map[string]any, bomCRLF bool) string {
+func cliWriteDecision(t *testing.T, p *cliFixture, filename string, files map[string]*string, overrides map[string]any, bomCRLF bool) string {
 	t.Helper()
-	tsDec := cliMakeDecision(t, p.cfg, p.tsRepo, p.base, files, overrides)
-	goDec := cliMakeDecision(t, p.cfg, p.goRepo, p.base, files, overrides)
-	tsRaw := cliJSONNoEscape(t, tsDec)
-	goRaw := cliJSONNoEscape(t, goDec)
-	if tsRaw != goRaw {
-		t.Fatalf("decision mismatch:\n  ts: %s\n  go: %s", tsRaw, goRaw)
-	}
+	decision := cliMakeDecision(t, p.cfg, p.repo, p.base, files, overrides)
+	raw := cliJSONNoEscape(t, decision)
 	if bomCRLF {
-		tsRaw = "\uFEFF" + strings.ReplaceAll(tsRaw, "\n", "\r\n")
-		goRaw = tsRaw
+		raw = "\uFEFF" + strings.ReplaceAll(raw, "\n", "\r\n")
 	}
-	cliWriteFile(t, filepath.Join(p.tsRepo, filename), tsRaw)
-	cliWriteFile(t, filepath.Join(p.goRepo, filename), goRaw)
+	cliWriteFile(t, filepath.Join(p.repo, filename), raw)
 	return filename
 }
 
 func TestCLISubmit(t *testing.T) {
 	t.Run("verified-idempotent-and-flaky-flag", func(t *testing.T) {
-		p := cliNewPair(t)
+		p := cliNewFixture(t)
 		// Include Unicode and HTML characters to catch escaping or UTF-16 issues.
 		file := cliWriteDecision(t, p, "good.json", cliGoodChange(), map[string]any{
 			"claim": "Use <error> & \"code\" with é and 🧭.",
 		}, true)
 		opts := cliCompareOpts{chainLedger: true, checkWorktrees: true, checkIndexUnchanged: true}
-		tsRes, _ := cliParity(t, p, "submit-good", []string{"submit", "--file", file}, opts)
-		if tsRes.code != 0 {
-			t.Fatalf("expected exit 0, got %d: %s", tsRes.code, tsRes.stderr)
+		res := cliParity(t, p, "submit-good", []string{"submit", "--file", file}, opts)
+		if res.code != 0 {
+			t.Fatalf("expected exit 0, got %d: %s", res.code, res.stderr)
 		}
-		firstObj := cliDecodeJSONObject(t, tsRes.stdout)
+		firstObj := cliDecodeJSONObject(t, res.stdout)
 		firstID := cliAsString(t, firstObj["id"])
 		testsArr, ok := firstObj["tests"].([]any)
 		if !ok || len(testsArr) != 1 || testsArr[0] != "test/error-envelope.test.js" {
@@ -1437,9 +1257,9 @@ func TestCLISubmit(t *testing.T) {
 		// Idempotent resubmission must return same hash/receipt and not append.
 		// Compare canonically: first submit returns appendLine's insertion-ordered
 		// object, whereas resubmission returns the canonical-key-ordered ledger record.
-		tsAgain, _ := cliParity(t, p, "submit-again", []string{"submit", "--file", file}, opts)
-		if tsAgain.code != 0 || cliCanonicalJSON(t, cliDecodeJSON(t, tsAgain.stdout)) != cliCanonicalJSON(t, cliDecodeJSON(t, tsRes.stdout)) {
-			t.Fatalf("idempotent submit mismatch:\n  first: %s\n  again: %s", tsRes.stdout, tsAgain.stdout)
+		again := cliParity(t, p, "submit-again", []string{"submit", "--file", file}, opts)
+		if again.code != 0 || cliCanonicalJSON(t, cliDecodeJSON(t, again.stdout)) != cliCanonicalJSON(t, cliDecodeJSON(t, res.stdout)) {
+			t.Fatalf("idempotent submit mismatch:\n  first: %s\n  again: %s", res.stdout, again.stdout)
 		}
 
 		// Explicit flaky: false produces a distinct PM- receipt ID from omitted flaky.
@@ -1447,18 +1267,18 @@ func TestCLISubmit(t *testing.T) {
 			"claim": "Use <error> & \"code\" with é and 🧭.",
 			"flaky": false,
 		}, false)
-		tsFalse, _ := cliParity(t, p, "submit-flaky-false", []string{"submit", "--file", falseFile}, opts)
-		if tsFalse.code != 0 {
-			t.Fatalf("flaky:false submit failed: %s", tsFalse.stderr)
+		withoutFlaky := cliParity(t, p, "submit-flaky-false", []string{"submit", "--file", falseFile}, opts)
+		if withoutFlaky.code != 0 {
+			t.Fatalf("flaky:false submit failed: %s", withoutFlaky.stderr)
 		}
-		falseID := cliAsString(t, cliDecodeJSONObject(t, tsFalse.stdout)["id"])
+		falseID := cliAsString(t, cliDecodeJSONObject(t, withoutFlaky.stdout)["id"])
 		if falseID == firstID {
 			t.Fatalf("flaky:false must produce distinct receipt ID from omitted flaky (%s)", firstID)
 		}
 	})
 
 	t.Run("flaky-20-seeds-and-crlf-patch", func(t *testing.T) {
-		p := cliNewPair(t)
+		p := cliNewFixture(t)
 		seeded := map[string]*string{
 			"src/api/seed.js": cliStrPtr("export const fixed = true;\n"),
 			"test/seed.test.js": cliStrPtr(`import { test } from 'node:test';
@@ -1472,76 +1292,66 @@ test('order does not matter', () => {
 		}
 		opts := cliCompareOpts{chainLedger: true, checkWorktrees: true}
 		plain := cliWriteDecision(t, p, "plain-flaky.json", seeded, nil, false)
-		tsPlain, _ := cliParity(t, p, "flaky-without-flag", []string{"submit", "--file", plain}, opts)
-		if tsPlain.code != 3 {
-			t.Fatalf("expected rejected exit 3, got %d: %s", tsPlain.code, tsPlain.stdout)
+		unmarked := cliParity(t, p, "flaky-without-flag", []string{"submit", "--file", plain}, opts)
+		if unmarked.code != 3 {
+			t.Fatalf("expected rejected exit 3, got %d: %s", unmarked.code, unmarked.stdout)
 		}
 
 		flakyFile := cliWriteDecision(t, p, "flaky-true.json", seeded, map[string]any{"flaky": true}, false)
-		tsFlaky, _ := cliParity(t, p, "flaky-with-flag", []string{"submit", "--file", flakyFile}, opts)
-		if tsFlaky.code != 0 {
-			t.Fatalf("expected exit 0, got %d: %s", tsFlaky.code, tsFlaky.stdout)
+		flaky := cliParity(t, p, "flaky-with-flag", []string{"submit", "--file", flakyFile}, opts)
+		if flaky.code != 0 {
+			t.Fatalf("expected exit 0, got %d: %s", flaky.code, flaky.stdout)
 		}
 
 		// CRLF-converted patch must apply cleanly and keep LF in stored proof bytes.
-		dec := cliMakeDecision(t, p.cfg, p.tsRepo, p.base, cliGoodChange(), map[string]any{"ruleKey": "api.windows"})
+		dec := cliMakeDecision(t, p.cfg, p.repo, p.base, cliGoodChange(), map[string]any{"ruleKey": "api.windows"})
 		crlfPatch := strings.ReplaceAll(cliAsString(t, dec["patch"]), "\n", "\r\n")
 		crlfFile := cliWriteDecision(t, p, "crlf.json", cliGoodChange(), map[string]any{
 			"ruleKey": "api.windows",
 			"patch":   crlfPatch,
 		}, false)
-		tsCRLF, _ := cliParity(t, p, "crlf-patch", []string{"submit", "--file", crlfFile}, opts)
-		if tsCRLF.code != 0 {
-			t.Fatalf("expected CRLF submit exit 0, got %d: %s", tsCRLF.code, tsCRLF.stdout)
+		cRLF := cliParity(t, p, "crlf-patch", []string{"submit", "--file", crlfFile}, opts)
+		if cRLF.code != 0 {
+			t.Fatalf("expected CRLF submit exit 0, got %d: %s", cRLF.code, cRLF.stdout)
 		}
 	})
 
 	t.Run("already-failing-and-replacement-proof", func(t *testing.T) {
-		p := cliNewPair(t)
+		p := cliNewFixture(t)
 		broken := `import { test } from 'node:test';
 import assert from 'node:assert/strict';
 test('broken', () => assert.ok(false));
 `
-		tsBase := cliCommit(t, p.cfg, p.tsRepo, map[string]*string{"test/broken.test.js": cliStrPtr(broken)}, "Add broken test")
-		goBase := cliCommit(t, p.cfg, p.goRepo, map[string]*string{"test/broken.test.js": cliStrPtr(broken)}, "Add broken test")
-		if tsBase != goBase {
-			t.Fatalf("broken-test commit SHA mismatch: ts=%s go=%s", tsBase, goBase)
-		}
-		p.base = tsBase
+		baseWithBrokenTest := cliCommit(t, p.cfg, p.repo, map[string]*string{"test/broken.test.js": cliStrPtr(broken)}, "Add broken test")
+		p.base = baseWithBrokenTest
 		opts := cliCompareOpts{chainLedger: true, checkWorktrees: true}
 		firstFile := cliWriteDecision(t, p, "first.json", cliGoodChange(), nil, false)
-		tsFirst, _ := cliParity(t, p, "submit-with-already-failing", []string{"submit", "--file", firstFile}, opts)
-		if tsFirst.code != 0 {
-			t.Fatalf("expected exit 0, got %d: %s", tsFirst.code, tsFirst.stderr)
+		first := cliParity(t, p, "submit-with-already-failing", []string{"submit", "--file", firstFile}, opts)
+		if first.code != 0 {
+			t.Fatalf("expected exit 0, got %d: %s", first.code, first.stderr)
 		}
-		firstID := cliAsString(t, cliDecodeJSONObject(t, tsFirst.stdout)["id"])
-		cliApplyPair(p, func(repo string) {
-			cliRecord(t, repo, map[string]any{"type": "shared", "receiptId": firstID, "confirmedBy": "reported", "at": cliFixedTime})
-		})
-		tsNextBase := cliCommit(t, p.cfg, p.tsRepo, cliGoodChange(), "Use coded errors")
-		goNextBase := cliCommit(t, p.cfg, p.goRepo, cliGoodChange(), "Use coded errors")
-		if tsNextBase != goNextBase {
-			t.Fatalf("next-base commit SHA mismatch: ts=%s go=%s", tsNextBase, goNextBase)
-		}
-		p.base = tsNextBase
+		firstID := cliAsString(t, cliDecodeJSONObject(t, first.stdout)["id"])
+		cliRecord(t, p.repo, map[string]any{"type": "shared", "receiptId": firstID, "confirmedBy": "reported", "at": cliFixedTime})
+		nextBase := cliCommit(t, p.cfg, p.repo, cliGoodChange(), "Use coded errors")
+		p.base = nextBase
 		upgraded := map[string]*string{
 			"src/api/orders.js":           cliStrPtr(strings.ReplaceAll(cliNewOrders, "code:", "kind:")),
 			"test/error-envelope.test.js": cliStrPtr(strings.ReplaceAll(cliFullEnvelopeTest, "error.code", "error.kind")),
 		}
 		secondFile := cliWriteDecision(t, p, "second.json", upgraded, nil, false)
-		tsSecond, _ := cliParity(t, p, "submit-replacement", []string{"submit", "--file", secondFile}, opts)
-		if tsSecond.code != 0 {
-			t.Fatalf("expected exit 0, got %d: %s", tsSecond.code, tsSecond.stderr)
+		second := cliParity(t, p, "submit-replacement", []string{"submit", "--file", secondFile}, opts)
+		if second.code != 0 {
+			t.Fatalf("expected exit 0, got %d: %s", second.code, second.stderr)
 		}
 	})
 
 	t.Run("rejections", func(t *testing.T) {
-		p := cliNewPair(t)
+		p := cliNewFixture(t)
 		opts := cliCompareOpts{chainLedger: true, checkWorktrees: true}
 		addedPatch := func(path, mode string) string {
 			return fmt.Sprintf("diff --git a/%s b/%s\nnew file mode %s\n--- /dev/null\n+++ b/%s\n@@ -0,0 +1 @@\n+../../outside\n\\ No newline at end of file\n", path, path, mode, path)
 		}
-		goodDec := cliMakeDecision(t, p.cfg, p.tsRepo, p.base, cliGoodChange(), nil)
+		goodDec := cliMakeDecision(t, p.cfg, p.repo, p.base, cliGoodChange(), nil)
 		goodPatch := cliAsString(t, goodDec["patch"])
 
 		cases := []struct {
@@ -1680,16 +1490,16 @@ test('always fails', () => assert.ok(false));
 		for i, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
 				file := cliWriteDecision(t, p, fmt.Sprintf("rej-%d.json", i), tc.files, tc.overrides, false)
-				tsRes, _ := cliParity(t, p, tc.name, []string{"submit", "--file", file}, opts)
-				if tsRes.code != 3 {
-					t.Errorf("expected exit 3 for %s, got %d (stdout=%s stderr=%s)", tc.name, tsRes.code, tsRes.stdout, tsRes.stderr)
+				res := cliParity(t, p, tc.name, []string{"submit", "--file", file}, opts)
+				if res.code != 3 {
+					t.Errorf("expected exit 3 for %s, got %d (stdout=%s stderr=%s)", tc.name, res.code, res.stdout, res.stderr)
 				}
 			})
 		}
 	})
 
 	t.Run("inconclusive-retry-and-revoke", func(t *testing.T) {
-		p := cliNewPair(t)
+		p := cliNewFixture(t)
 		files := map[string]*string{
 			"src/api/tax.js": cliStrPtr("export const rate = 1;\n"),
 			"test/tax.test.js": cliStrPtr(`import { test } from 'node:test';
@@ -1700,27 +1510,27 @@ test('rate', () => assert.equal(rate, 1));
 		}
 		file := cliWriteDecision(t, p, "inc.json", files, nil, false)
 		opts := cliCompareOpts{chainLedger: true, checkWorktrees: true}
-		tsFirst, _ := cliParity(t, p, "inconclusive-first", []string{"submit", "--file", file}, opts)
-		if tsFirst.code != 5 {
-			t.Fatalf("expected exit 5, got %d: %s", tsFirst.code, tsFirst.stdout)
+		first := cliParity(t, p, "inconclusive-first", []string{"submit", "--file", file}, opts)
+		if first.code != 5 {
+			t.Fatalf("expected exit 5, got %d: %s", first.code, first.stdout)
 		}
-		id := cliAsString(t, cliDecodeJSONObject(t, tsFirst.stdout)["id"])
+		id := cliAsString(t, cliDecodeJSONObject(t, first.stdout)["id"])
 		// Retry of inconclusive appends a new record.
-		tsRetry, _ := cliParity(t, p, "inconclusive-retry", []string{"submit", "--file", file}, opts)
-		if tsRetry.code != 5 {
-			t.Fatalf("expected retry exit 5, got %d", tsRetry.code)
+		retry := cliParity(t, p, "inconclusive-retry", []string{"submit", "--file", file}, opts)
+		if retry.code != 5 {
+			t.Fatalf("expected retry exit 5, got %d", retry.code)
 		}
 		cliParity(t, p, "revoke-inconclusive", []string{"revoke", id, "--reason", "Withdrawn"}, opts)
 		// Revoked receipt is no longer inconclusive, so submit returns it without appending.
-		tsAfter, _ := cliParity(t, p, "submit-after-revoke", []string{"submit", "--file", file}, opts)
-		if tsAfter.code != 5 {
-			t.Fatalf("expected exit 5 after revoke, got %d", tsAfter.code)
+		after := cliParity(t, p, "submit-after-revoke", []string{"submit", "--file", file}, opts)
+		if after.code != 5 {
+			t.Fatalf("expected exit 5 after revoke, got %d", after.code)
 		}
 	})
 
 	t.Run("validation-errors", func(t *testing.T) {
-		p := cliNewPair(t)
-		good := cliMakeDecision(t, p.cfg, p.tsRepo, p.base, cliGoodChange(), nil)
+		p := cliNewFixture(t)
+		good := cliMakeDecision(t, p.cfg, p.repo, p.base, cliGoodChange(), nil)
 		fakeKey := "ghp_" + strings.Repeat("a1B2", 9)
 		clone := func(k string, v any) map[string]any {
 			m := make(map[string]any, len(good)+1)
@@ -1754,23 +1564,23 @@ test('rate', () => assert.equal(rate, 1));
 		for _, tc := range badRaw {
 			t.Run(tc.Key, func(t *testing.T) {
 				fname := "bad-" + tc.Key + ".json"
-				cliApplyPair(p, func(repo string) { cliWriteFile(t, filepath.Join(repo, fname), tc.Raw) })
-				tsRes, _ := cliParity(t, p, tc.Key, []string{"submit", "--file", fname}, cliCompareOpts{})
-				if tsRes.code != 2 {
-					t.Errorf("expected exit 2 for %s, got %d (stderr=%q)", tc.Key, tsRes.code, tsRes.stderr)
+				cliWriteFile(t, filepath.Join(p.repo, fname), tc.Raw)
+				res := cliParity(t, p, tc.Key, []string{"submit", "--file", fname}, cliCompareOpts{})
+				if res.code != 2 {
+					t.Errorf("expected exit 2 for %s, got %d (stderr=%q)", tc.Key, res.code, res.stderr)
 				}
 			})
 		}
 		// Non-existent decision file exits 1.
-		tsMiss, goMiss := cliParity(t, p, "missing-decision-file", []string{"submit", "--file", "absent.json"}, cliCompareOpts{skipStderr: true})
-		if tsMiss.code != 1 || goMiss.code != 1 {
-			t.Errorf("missing file expected exit 1, got ts=%d go=%d", tsMiss.code, goMiss.code)
+		miss := cliParity(t, p, "missing-decision-file", []string{"submit", "--file", "absent.json"}, cliCompareOpts{skipStderr: true})
+		if miss.code != 1 {
+			t.Errorf("missing file expected exit 1, got %d", miss.code)
 		}
 	})
 }
 
 func TestCLIListAndShow(t *testing.T) {
-	p := cliNewPair(t)
+	p := cliNewFixture(t)
 	// Missing ledger returns [] and does not create .proofmemory.
 	cliParity(t, p, "list-empty", []string{"list"}, cliCompareOpts{})
 	cliParity(t, p, "show-missing-empty", []string{"show", "PM-0000000000000000"}, cliCompareOpts{})
@@ -1781,36 +1591,33 @@ func TestCLIListAndShow(t *testing.T) {
 	idB := "PM-000000000000000b"
 	idC := "PM-000000000000000c"
 	idD := "PM-000000000000000d"
-	cliApplyPair(p, func(repo string) {
-		cliRecord(t, repo, map[string]any{"type": "receipt", "id": idA, "ruleKey": "k.a", "claim": "A", "detail": "err", "verdict": "inconclusive", "tests": []any{}})
-		cliRecord(t, repo, map[string]any{"type": "receipt", "id": idB, "ruleKey": "k.b", "claim": "B", "detail": "", "verdict": "verified", "tests": []map[string]any{{"path": "test/b.test.js", "content": "export {};\n"}}})
-		cliRecord(t, repo, map[string]any{"type": "receipt", "id": idA, "ruleKey": "k.a", "claim": "A", "detail": "", "verdict": "verified", "tests": []map[string]any{{"path": "test/a.test.js", "content": "export {};\n"}}})
-		cliRecord(t, repo, map[string]any{"type": "shared", "receiptId": idB, "confirmedBy": "person"})
-		cliRecord(t, repo, map[string]any{"type": "receipt", "id": idC, "ruleKey": "k.b", "claim": "C", "detail": "", "verdict": "verified", "tests": []map[string]any{{"path": "test/c.test.js", "content": "export {};\n"}}})
-		cliRecord(t, repo, map[string]any{"type": "shared", "receiptId": idC, "confirmedBy": "meko"})
-		cliRecord(t, repo, map[string]any{"type": "revoked", "receiptId": idC, "reason": "done"})
-		cliRecord(t, repo, map[string]any{"type": "receipt", "id": idD, "ruleKey": "k.d", "claim": "D", "detail": "bad", "verdict": "rejected", "tests": []any{}})
-	})
+	cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": idA, "ruleKey": "k.a", "claim": "A", "detail": "err", "verdict": "inconclusive", "tests": []any{}})
+	cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": idB, "ruleKey": "k.b", "claim": "B", "detail": "", "verdict": "verified", "tests": []map[string]any{{"path": "test/b.test.js", "content": "export {};\n"}}})
+	cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": idA, "ruleKey": "k.a", "claim": "A", "detail": "", "verdict": "verified", "tests": []map[string]any{{"path": "test/a.test.js", "content": "export {};\n"}}})
+	cliRecord(t, p.repo, map[string]any{"type": "shared", "receiptId": idB, "confirmedBy": "person"})
+	cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": idC, "ruleKey": "k.b", "claim": "C", "detail": "", "verdict": "verified", "tests": []map[string]any{{"path": "test/c.test.js", "content": "export {};\n"}}})
+	cliRecord(t, p.repo, map[string]any{"type": "shared", "receiptId": idC, "confirmedBy": "meko"})
+	cliRecord(t, p.repo, map[string]any{"type": "revoked", "receiptId": idC, "reason": "done"})
+	cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": idD, "ruleKey": "k.d", "claim": "D", "detail": "bad", "verdict": "rejected", "tests": []any{}})
 	cliParity(t, p, "list-ordered", []string{"list"}, cliCompareOpts{})
 	for _, id := range []string{idA, idB, idC, idD, "PM-ffffffffffffffff"} {
 		cliParity(t, p, "show-"+id, []string{"show", id}, cliCompareOpts{})
 	}
 
 	// Complete record missing final newline fails list and show with exit 1.
-	cliApplyPair(p, func(repo string) {
-		raw := cliReadFile(t, cliLedgerPath(repo))
-		cliWriteFile(t, cliLedgerPath(repo), strings.TrimSuffix(raw, "\n"))
-	})
+	raw := cliReadFile(t, cliLedgerPath(p.repo))
+	cliWriteFile(t, cliLedgerPath(p.repo), strings.TrimSuffix(raw, "\n"))
 	cliParity(t, p, "list-missing-newline", []string{"list"}, cliCompareOpts{})
 	cliParity(t, p, "show-missing-newline", []string{"show", idA}, cliCompareOpts{})
 }
 
 func TestCLIBrief(t *testing.T) {
 	t.Run("goal-guard-and-retries", func(t *testing.T) {
-		p := cliNewPair(t)
-		for _, repo := range []string{p.tsRepo, p.goRepo} {
+		p := cliNewFixture(t)
+		{
+			repo := p.repo
 			run := func(code int, args ...string) string {
-				res := cliRun(t, p.cfg, repo, repo == p.goRepo, append([]string{"brief"}, args...), "", nil, nil)
+				res := cliRun(t, p.cfg, repo, append([]string{"brief"}, args...), "", nil, nil)
 				if res.code != code {
 					t.Errorf("%v exited %d, want %d: %s", args, res.code, code, res.stderr)
 				}
@@ -1840,7 +1647,7 @@ func TestCLIBrief(t *testing.T) {
 		}
 	})
 	t.Run("lifecycle-replace-worktree-and-budget", func(t *testing.T) {
-		p := cliNewPair(t)
+		p := cliNewFixture(t)
 		opts := cliCompareOpts{chainBrief: true}
 		// Before goal: show silent (no file), add/close exit 3, check exit 2.
 		cliParity(t, p, "show-no-goal", []string{"brief", "show"}, cliCompareOpts{})
@@ -1851,154 +1658,128 @@ func TestCLIBrief(t *testing.T) {
 
 		cliParity(t, p, "goal-first", []string{"brief", "goal", "Fix 🛠 <tag> & \"q\"", "--path", "./src/", "--path", "test"}, opts)
 		cliParity(t, p, "goal-duplicate-blocked", []string{"brief", "goal", "Second"}, opts)
-		tsCon, goCon := cliParity(t, p, "add-constraint", []string{"brief", "add", "constraint", "Keep \"é\""}, opts)
-		tsConID := strings.TrimSpace(tsCon.stdout)
-		goConID := strings.TrimSpace(goCon.stdout)
+		con := cliParity(t, p, "add-constraint", []string{"brief", "add", "constraint", "Keep \"é\""}, opts)
+		conID := strings.TrimSpace(con.stdout)
 		// Mandatory-only exact byte boundary before adding optional notes.
-		tsMandatory, _ := cliParity(t, p, "show-mandatory", []string{"brief", "show"}, opts)
-		mandatoryLen := len([]byte(tsMandatory.stdout))
+		mandatory := cliParity(t, p, "show-mandatory", []string{"brief", "show"}, opts)
+		mandatoryLen := len([]byte(mandatory.stdout))
 		cliParity(t, p, "show-mandatory-exact", []string{"brief", "show", "--max-bytes", fmt.Sprintf("%d", mandatoryLen)}, opts)
 		cliParity(t, p, "show-mandatory-minus1", []string{"brief", "show", "--max-bytes", fmt.Sprintf("%d", mandatoryLen-1)}, opts)
 		// Closing a constraint must fail with exit 2.
-		tsCloseCon := cliRun(t, p.cfg, p.tsRepo, false, []string{"brief", "close", tsConID}, "", nil, nil)
-		goCloseCon := cliRun(t, p.cfg, p.goRepo, true, []string{"brief", "close", goConID}, "", nil, nil)
-		if tsCloseCon.code != 2 || goCloseCon.code != 2 || tsCloseCon.stderr != goCloseCon.stderr {
-			t.Errorf("close constraint mismatch: ts=(%d,%q) go=(%d,%q)", tsCloseCon.code, tsCloseCon.stderr, goCloseCon.code, goCloseCon.stderr)
+		closedConstraint := cliRun(t, p.cfg, p.repo, []string{"brief", "close", conID}, "", nil, nil)
+		if closedConstraint.code != 2 {
+			t.Errorf("close constraint exited %d", closedConstraint.code)
 		}
-		tsNext, goNext := cliParity(t, p, "add-next", []string{"brief", "add", "next", "Work on orders", "--agent", "A"}, opts)
-		tsNextID := strings.TrimSpace(tsNext.stdout)
-		goNextID := strings.TrimSpace(goNext.stdout)
+		compareRecordedText(t, closedConstraint.stderr, recordedText(t, "brief-close-constraint"))
+		next := cliParity(t, p, "add-next", []string{"brief", "add", "next", "Work on orders", "--agent", "A"}, opts)
+		nextID := strings.TrimSpace(next.stdout)
 		cliParity(t, p, "add-decision", []string{"brief", "add", "decision", "Use coded errors"}, opts)
 		cliParity(t, p, "add-done", []string{"brief", "add", "done", "old"}, opts)
 		cliParity(t, p, "add-large", []string{"brief", "add", "decision", strings.Repeat("large", 200)}, opts)
 		cliParity(t, p, "add-new", []string{"brief", "add", "done", "new"}, opts)
-		tsQ, goQ := cliParity(t, p, "add-question", []string{"brief", "add", "question", "Ready?"}, opts)
-		tsQID := strings.TrimSpace(tsQ.stdout)
-		goQID := strings.TrimSpace(goQ.stdout)
+		question := cliParity(t, p, "add-question", []string{"brief", "add", "question", "Ready?"}, opts)
+		questionID := strings.TrimSpace(question.stdout)
 
 		// Default 2000-byte budget skips large newer note while keeping smaller older ones.
-		shown, _ := cliParity(t, p, "show-default", []string{"brief", "show"}, opts)
+		shown := cliParity(t, p, "show-default", []string{"brief", "show"}, opts)
 		work, _, _ := strings.Cut(shown.stdout, "[unproven] done ")
 		if !strings.Contains(work, "[unproven] next ") || !strings.Contains(work, "[unproven] question ") {
 			t.Error("expected both open notes before newer progress")
 		}
-		// Exact fit and omitted-footer boundary checks using TS output byte length.
-		tsSmall, _ := cliParity(t, p, "show-exact-check", []string{"brief", "show", "--max-bytes", "500"}, opts)
-		exact := len([]byte(tsSmall.stdout))
+		// Exact fit and omitted-footer boundary checks using the byte length of the Go output.
+		small := cliParity(t, p, "show-exact-check", []string{"brief", "show", "--max-bytes", "500"}, opts)
+		exact := len([]byte(small.stdout))
 		cliParity(t, p, "show-exact-fit", []string{"brief", "show", "--max-bytes", fmt.Sprintf("%d", exact)}, opts)
 		cliParity(t, p, "show-omitted-footer", []string{"brief", "show", "--max-bytes", fmt.Sprintf("%d", mandatoryLen+10)}, opts)
 		cliParity(t, p, "show-too-small", []string{"brief", "show", "--max-bytes", fmt.Sprintf("%d", mandatoryLen+9)}, opts)
 
 		// Linked worktree reads the same brief.
-		tsWT := filepath.Join(p.root, "ts-wt")
-		goWT := filepath.Join(p.root, "go-wt")
-		cliGit(t, p.cfg, p.tsRepo, "worktree", "add", "--detach", "--quiet", tsWT, p.base)
-		cliGit(t, p.cfg, p.goRepo, "worktree", "add", "--detach", "--quiet", goWT, p.base)
+		wt := filepath.Join(p.root, "linked")
+		cliGit(t, p.cfg, p.repo, "worktree", "add", "--detach", "--quiet", wt, p.base)
 		t.Cleanup(func() {
-			cliGitExec(p.cfg, p.tsRepo, true, "worktree", "remove", "--force", tsWT)
-			cliGitExec(p.cfg, p.goRepo, true, "worktree", "remove", "--force", goWT)
+			cliGitExec(p.cfg, p.repo, true, "worktree", "remove", "--force", wt)
 		})
-		tsWTRes := cliRun(t, p.cfg, tsWT, false, []string{"brief", "show"}, "", nil, nil)
-		goWTRes := cliRun(t, p.cfg, goWT, true, []string{"brief", "show"}, "", nil, nil)
-		if tsWTRes.code != 0 || goWTRes.code != 0 {
-			t.Errorf("worktree brief show exit: ts=%d go=%d", tsWTRes.code, goWTRes.code)
+		shownInWorktree := cliRun(t, p.cfg, wt, []string{"brief", "show"}, "", nil, nil)
+		if shownInWorktree.code != 0 {
+			t.Errorf("worktree brief show exited %d", shownInWorktree.code)
 		}
-		_, tsIDMap, _, _ := cliVerifyBrief(t, "ts-wt", cliBriefPath(p.tsRepo))
-		_, goIDMap, _, _ := cliVerifyBrief(t, "go-wt", cliBriefPath(p.goRepo))
-		if cliReplaceMap(tsWTRes.stdout, tsIDMap) != cliReplaceMap(goWTRes.stdout, goIDMap) {
-			t.Errorf("worktree brief show mismatch:\n  ts: %q\n  go: %q", tsWTRes.stdout, goWTRes.stdout)
-		}
+		_, ids, _, _ := cliVerifyBrief(t, "worktree", cliBriefPath(p.repo))
+		compareRecordedText(t, cliReplaceMap(shownInWorktree.stdout, ids), recordedText(t, "brief-worktree"))
 
-		// Constraints and unknown IDs cannot be closed.
 		cliParity(t, p, "close-unknown", []string{"brief", "close", "unknown"}, opts)
-		tsCloseBad := cliRun(t, p.cfg, p.tsRepo, false, []string{"brief", "close", "B-0000000000000000"}, "", nil, nil)
-		goCloseBad := cliRun(t, p.cfg, p.goRepo, true, []string{"brief", "close", "B-0000000000000000"}, "", nil, nil)
-		if tsCloseBad.code != 2 || goCloseBad.code != 2 || tsCloseBad.stderr != goCloseBad.stderr {
-			t.Errorf("close unknown mismatch: ts=(%d,%q) go=(%d,%q)", tsCloseBad.code, tsCloseBad.stderr, goCloseBad.code, goCloseBad.stderr)
+		bad := cliRun(t, p.cfg, p.repo, []string{"brief", "close", "B-0000000000000000"}, "", nil, nil)
+		if bad.code != 2 {
+			t.Errorf("close unknown ID exited %d", bad.code)
 		}
-		// A retry must return the original close ID.
-		tsC1 := cliRun(t, p.cfg, p.tsRepo, false, []string{"brief", "close", tsNextID}, "", nil, nil)
-		goC1 := cliRun(t, p.cfg, p.goRepo, true, []string{"brief", "close", goNextID}, "", nil, nil)
-		if tsC1.code != 0 || goC1.code != 0 || !cliBriefIDRE.MatchString(strings.TrimSpace(tsC1.stdout)) || !cliBriefIDRE.MatchString(strings.TrimSpace(goC1.stdout)) {
-			t.Fatalf("close next failed: ts=(%d,%q,%q) go=(%d,%q,%q)", tsC1.code, tsC1.stdout, tsC1.stderr, goC1.code, goC1.stdout, goC1.stderr)
+		compareRecordedText(t, bad.stderr, recordedText(t, "brief-close-unknown"))
+
+		first := cliRun(t, p.cfg, p.repo, []string{"brief", "close", nextID}, "", nil, nil)
+		if first.code != 0 || !cliBriefIDRE.MatchString(strings.TrimSpace(first.stdout)) {
+			t.Fatalf("close next returned %+v", first)
 		}
-		tsC2 := cliRun(t, p.cfg, p.tsRepo, false, []string{"brief", "close", tsNextID}, "", nil, nil)
-		goC2 := cliRun(t, p.cfg, p.goRepo, true, []string{"brief", "close", goNextID}, "", nil, nil)
-		if tsC2.code != 0 || goC2.code != 0 || tsC2.stdout != tsC1.stdout || goC2.stdout != goC1.stdout {
-			t.Errorf("double close mismatch: ts=(%d,%q) go=(%d,%q)", tsC2.code, tsC2.stdout, goC2.code, goC2.stdout)
+		again := cliRun(t, p.cfg, p.repo, []string{"brief", "close", nextID}, "", nil, nil)
+		if again.code != 0 || again.stdout != first.stdout {
+			t.Errorf("repeated close returned %+v, first close returned %+v", again, first)
 		}
 
 		// Replace goal retires previous notes and starts a fresh scope.
-		cliApplyPair(p, func(repo string) {
-			cliCommit(t, p.cfg, repo, map[string]*string{"new.txt": cliStrPtr("new")}, "Before replacement")
-		})
+		cliCommit(t, p.cfg, p.repo, map[string]*string{"new.txt": cliStrPtr("new")}, "Before replacement")
 		cliParity(t, p, "goal-replace", []string{"brief", "goal", "Second", "--replace"}, opts)
 		// Closing a pre-replace open question must fail with exit 2.
-		tsCloseOld := cliRun(t, p.cfg, p.tsRepo, false, []string{"brief", "close", tsQID}, "", nil, nil)
-		goCloseOld := cliRun(t, p.cfg, p.goRepo, true, []string{"brief", "close", goQID}, "", nil, nil)
-		if tsCloseOld.code != 2 || goCloseOld.code != 2 || tsCloseOld.stderr != goCloseOld.stderr {
-			t.Errorf("close retired question mismatch: ts=(%d,%q) go=(%d,%q)", tsCloseOld.code, tsCloseOld.stderr, goCloseOld.code, goCloseOld.stderr)
+		retired := cliRun(t, p.cfg, p.repo, []string{"brief", "close", questionID}, "", nil, nil)
+		if retired.code != 2 {
+			t.Errorf("close retired question exited %d", retired.code)
 		}
+		compareRecordedText(t, retired.stderr, recordedText(t, "brief-close-retired"))
 		cliParity(t, p, "check-unrestricted", []string{"brief", "check"}, opts)
 	})
 
 	t.Run("check-scope-and-redaction", func(t *testing.T) {
-		p := cliNewPair(t)
+		p := cliNewFixture(t)
 		opts := cliCompareOpts{chainBrief: true}
 		// .env must redact secrets AND must NOT redirect GIT_COMMON_DIR.
 		// Ignore .env in Git so it does not appear as an untracked outside-scope file.
-		cliApplyPair(p, func(repo string) {
-			cliCommit(t, p.cfg, repo, map[string]*string{".gitignore": cliStrPtr(".env\n")}, "Ignore .env")
-			cliWriteFile(t, filepath.Join(repo, ".env"), "SHOP_TOKEN=old-value\nSHOP_TOKEN=private-example-value\nGIT_COMMON_DIR=redirect\n")
-		})
+		cliCommit(t, p.cfg, p.repo, map[string]*string{".gitignore": cliStrPtr(".env\n")}, "Ignore .env")
+		cliWriteFile(t, filepath.Join(p.repo, ".env"), "SHOP_TOKEN=old-value\nSHOP_TOKEN=private-example-value\nGIT_COMMON_DIR=redirect\n")
 		cliParity(t, p, "goal-redacted", []string{"brief", "goal", "Check password=hidden123", "--path", "src/api", "--path", "package.json"}, opts)
 		cliParity(t, p, "add-redacted", []string{"brief", "add", "decision", "private-example-value\nnext fake", "--agent", "ghp_example123456"}, opts)
-		rawTS := cliReadFile(t, cliBriefPath(p.tsRepo))
-		rawGO := cliReadFile(t, cliBriefPath(p.goRepo))
-		for side, raw := range map[string]string{"ts": rawTS, "go": rawGO} {
-			for _, secret := range []string{"hidden123", "private-example-value", "ghp_"} {
-				if strings.Contains(raw, secret) {
-					t.Errorf("%s brief.jsonl leaked %q", side, secret)
-				}
+		briefData := cliReadFile(t, cliBriefPath(p.repo))
+		for _, secret := range []string{"hidden123", "private-example-value", "ghp_"} {
+			if strings.Contains(briefData, secret) {
+				t.Errorf("brief.jsonl leaked %q", secret)
 			}
 		}
 		cliParity(t, p, "show-after-redact", []string{"brief", "show"}, opts)
 
 		// Check in-scope commit (exit 0).
-		cliApplyPair(p, func(repo string) {
-			cliCommit(t, p.cfg, repo, map[string]*string{"src/api/file.js": cliStrPtr("ok")}, "Inside scope")
-		})
-		tsOK, _ := cliParity(t, p, "check-in-scope", []string{"brief", "check"}, opts)
-		if tsOK.code != 0 {
-			t.Errorf("expected in-scope check exit 0, got %d", tsOK.code)
+		cliCommit(t, p.cfg, p.repo, map[string]*string{"src/api/file.js": cliStrPtr("ok")}, "Inside scope")
+		oK := cliParity(t, p, "check-in-scope", []string{"brief", "check"}, opts)
+		if oK.code != 0 {
+			t.Errorf("expected in-scope check exit 0, got %d", oK.code)
 		}
 
 		// Commit+revert outside file, git mv into scope, modify package.json, add untracked Unicode file.
-		cliApplyPair(p, func(repo string) {
-			cliCommit(t, p.cfg, repo, map[string]*string{"outside.md": cliStrPtr("x")}, "Outside commit")
-			cliCommit(t, p.cfg, repo, map[string]*string{"outside.md": nil}, "Revert outside")
-			cliGit(t, p.cfg, repo, "mv", "test/orders.test.js", "src/api/moved.js")
-			cliWriteFile(t, filepath.Join(repo, "package.json"), "{}")
-			cliWriteFile(t, filepath.Join(repo, "src/api2 資料.js"), "")
-			cliWriteFile(t, filepath.Join(repo, "src/api/orders.js"), "")
-		})
-		tsOut, _ := cliParity(t, p, "check-outside-scope", []string{"brief", "check"}, cliCompareOpts{chainBrief: true, cwdRel: "src"})
-		if tsOut.code != 3 {
-			t.Errorf("expected outside-scope exit 3, got %d", tsOut.code)
+		cliCommit(t, p.cfg, p.repo, map[string]*string{"outside.md": cliStrPtr("x")}, "Outside commit")
+		cliCommit(t, p.cfg, p.repo, map[string]*string{"outside.md": nil}, "Revert outside")
+		cliGit(t, p.cfg, p.repo, "mv", "test/orders.test.js", "src/api/moved.js")
+		cliWriteFile(t, filepath.Join(p.repo, "package.json"), "{}")
+		cliWriteFile(t, filepath.Join(p.repo, "src/api2 資料.js"), "")
+		cliWriteFile(t, filepath.Join(p.repo, "src/api/orders.js"), "")
+		out := cliParity(t, p, "check-outside-scope", []string{"brief", "check"}, cliCompareOpts{chainBrief: true, cwdRel: "src"})
+		if out.code != 3 {
+			t.Errorf("expected outside-scope exit 3, got %d", out.code)
 		}
 
 		// Damaged brief fails show, add, close, check with exit 1.
-		cliApplyPair(p, func(repo string) {
-			raw := cliReadFile(t, cliBriefPath(repo))
-			cliWriteFile(t, cliBriefPath(repo), strings.Replace(raw, "fake", "changed", 1))
-		})
+		briefData = cliReadFile(t, cliBriefPath(p.repo))
+		cliWriteFile(t, cliBriefPath(p.repo), strings.Replace(briefData, "fake", "changed", 1))
 		cliParity(t, p, "damaged-show", []string{"brief", "show"}, cliCompareOpts{skipBrief: true})
 		cliParity(t, p, "damaged-add", []string{"brief", "add", "next", "More"}, cliCompareOpts{skipBrief: true})
 		cliParity(t, p, "damaged-check", []string{"brief", "check"}, cliCompareOpts{skipBrief: true})
 	})
 
 	t.Run("torn-tail-and-validation-errors", func(t *testing.T) {
-		p := cliNewPair(t)
+		p := cliNewFixture(t)
 		badCases := [][]string{
 			{"brief", "goal", "  "},
 			{"brief", "goal", "x", "y"},
@@ -2019,30 +1800,27 @@ func TestCLIBrief(t *testing.T) {
 			{"brief", "check", "--path", "src"},
 		}
 		for i, args := range badCases {
-			tsRes, _ := cliParity(t, p, fmt.Sprintf("brief-bad-%d", i), args, cliCompareOpts{})
-			if tsRes.code != 2 {
-				t.Errorf("%v expected exit 2, got %d", args, tsRes.code)
+			res := cliParity(t, p, fmt.Sprintf("brief-bad-%d", i), args, cliCompareOpts{})
+			if res.code != 2 {
+				t.Errorf("%v expected exit 2, got %d", args, res.code)
 			}
 		}
 		// Unlike ledger, brief rejects a torn trailing line with exit 1.
 		cliParity(t, p, "goal-before-torn", []string{"brief", "goal", "Original"}, cliCompareOpts{chainBrief: true})
-		cliApplyPair(p, func(repo string) {
-			path := cliBriefPath(repo)
-			cliWriteFile(t, path, cliReadFile(t, path)+`{"kind":"next`)
-		})
-		tsTorn, _ := cliParity(t, p, "brief-torn-tail", []string{"brief", "show"}, cliCompareOpts{skipBrief: true})
-		if tsTorn.code != 1 {
-			t.Errorf("brief torn tail expected exit 1, got %d", tsTorn.code)
+		path := cliBriefPath(p.repo)
+		cliWriteFile(t, path, cliReadFile(t, path)+`{"kind":"next`)
+		torn := cliParity(t, p, "brief-torn-tail", []string{"brief", "show"}, cliCompareOpts{skipBrief: true})
+		if torn.code != 1 {
+			t.Errorf("brief torn tail expected exit 1, got %d", torn.code)
 		}
 	})
 }
 
 func TestCLIMap(t *testing.T) {
-	p := cliNewPair(t)
+	p := cliNewFixture(t)
 	file := "src/api/orders.js"
-	cliApplyPair(p, func(repo string) {
-		cliCommit(t, p.cfg, repo, map[string]*string{
-			file: cliStrPtr(`import {
+	cliCommit(t, p.cfg, p.repo, map[string]*string{
+		file: cliStrPtr(`import {
   value
 } from /* local */ '../value';
 import './setup.js';
@@ -2053,44 +1831,43 @@ import './missing';
 import 'node:fs';
 throw new Error('never execute project code');
 `),
-			"src/value.ts":                cliStrPtr("export const value = 1;"),
-			"src/api/setup.js":            cliStrPtr(""),
-			"src/api/tools/index.ts":      cliStrPtr(""),
-			"src/helper.cjs":              cliStrPtr(""),
-			"src/資料 set.js":               cliStrPtr(""),
-			"src/資料 set/index.js":         cliStrPtr(""),
-			"src/資料 set/local.js":         cliStrPtr("require('.');\r\n"),
-			"src/資料 set/sub/test.spec.ts": cliStrPtr("require('..');\r\n"),
-			"src/api/ambiguous.js":        cliStrPtr(""),
-			"src/api/ambiguous.ts":        cliStrPtr(""),
-			"src/index.ts":                cliStrPtr("export { handler } from './api/orders.js';"),
-			"test/orders.spec.ts":         cliStrPtr("import '../src/api/orders';\nimport '../src/api/orders.js';"),
-			"test/orders.test.tsx":        cliStrPtr("import '../src/api/orders.js';"),
-			"test/dynamic.test.js":        cliStrPtr("await import('../src/api/orders.js');"),
-			"src/decoys.js": cliStrPtr(`// import './api/orders.js'
+		"src/value.ts":                cliStrPtr("export const value = 1;"),
+		"src/api/setup.js":            cliStrPtr(""),
+		"src/api/tools/index.ts":      cliStrPtr(""),
+		"src/helper.cjs":              cliStrPtr(""),
+		"src/資料 set.js":               cliStrPtr(""),
+		"src/資料 set/index.js":         cliStrPtr(""),
+		"src/資料 set/local.js":         cliStrPtr("require('.');\r\n"),
+		"src/資料 set/sub/test.spec.ts": cliStrPtr("require('..');\r\n"),
+		"src/api/ambiguous.js":        cliStrPtr(""),
+		"src/api/ambiguous.ts":        cliStrPtr(""),
+		"src/index.ts":                cliStrPtr("export { handler } from './api/orders.js';"),
+		"test/orders.spec.ts":         cliStrPtr("import '../src/api/orders';\nimport '../src/api/orders.js';"),
+		"test/orders.test.tsx":        cliStrPtr("import '../src/api/orders.js';"),
+		"test/dynamic.test.js":        cliStrPtr("await import('../src/api/orders.js');"),
+		"src/decoys.js": cliStrPtr(`// import './api/orders.js'
 /* export * from './api/orders.js' */
 const example = "import { handler } from './api/orders.js'";
 const quoted = 'require("./api/orders.js")';
 const template = ` + "`export * from './api/orders.js'`" + `;
 require('./api/orders.js' + suffix);
 `),
-		}, "Add import examples")
-		// Working tree edits must be ignored by map.
-		cliWriteFile(t, filepath.Join(repo, file), "")
-		cliWriteFile(t, filepath.Join(repo, "src/index.ts"), "")
-		cliRecord(t, repo, map[string]any{"type": "receipt", "id": "one", "ruleKey": "api", "paths": []string{"src/api"}, "verdict": "verified"})
-		cliRecord(t, repo, map[string]any{"type": "revoked", "receiptId": "one"})
-		cliRecord(t, repo, map[string]any{"type": "receipt", "id": "two", "ruleKey": "other", "paths": []string{"src/ap"}, "verdict": "rejected"})
-	})
+	}, "Add import examples")
+	// Working tree edits must be ignored by map.
+	cliWriteFile(t, filepath.Join(p.repo, file), "")
+	cliWriteFile(t, filepath.Join(p.repo, "src/index.ts"), "")
+	cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": "one", "ruleKey": "api", "paths": []string{"src/api"}, "verdict": "verified"})
+	cliRecord(t, p.repo, map[string]any{"type": "revoked", "receiptId": "one"})
+	cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": "two", "ruleKey": "other", "paths": []string{"src/ap"}, "verdict": "rejected"})
 
 	// Clear GIT_* overrides.
 	bogusGit := map[string]string{
 		"GIT_DIR":       filepath.Join(p.root, "bogus-git"),
 		"GIT_WORK_TREE": filepath.Join(p.root, "bogus-wt"),
 	}
-	tsRes, _ := cliParity(t, p, "map-head", []string{"map", file}, cliCompareOpts{env: bogusGit})
-	if tsRes.code != 0 {
-		t.Fatalf("map HEAD failed: %s", tsRes.stderr)
+	res := cliParity(t, p, "map-head", []string{"map", file}, cliCompareOpts{env: bogusGit})
+	if res.code != 0 {
+		t.Fatalf("map HEAD failed: %s", res.stderr)
 	}
 	cliParity(t, p, "map-base", []string{"map", file, "--ref", p.base}, cliCompareOpts{})
 	cliParity(t, p, "map-windows-unicode", []string{"map", `src\資料 set\index.js`}, cliCompareOpts{})
@@ -2100,14 +1877,12 @@ require('./api/orders.js' + suffix);
 	cliParity(t, p, "map-bad-ref", []string{"map", file, "--ref", "absent"}, cliCompareOpts{})
 
 	// Damaged ledger returns exit 1.
-	cliApplyPair(p, func(repo string) {
-		cliWriteFile(t, cliLedgerPath(repo), "{bad\n")
-	})
+	cliWriteFile(t, cliLedgerPath(p.repo), "{bad\n")
 	cliParity(t, p, "map-damaged-ledger", []string{"map", file}, cliCompareOpts{})
 }
 
 func TestCLICounter(t *testing.T) {
-	p := cliNewPair(t)
+	p := cliNewFixture(t)
 	id := "PM-0123456789abcdef"
 	proof := "test/proof.test.js"
 	content := `import { test } from 'node:test';
@@ -2128,39 +1903,37 @@ test('check', t => {
 const skip = value.startsWith('bad-') && process.env.FLAKE_SEED === '37';
 test('another case', { skip }, () => {});
 `
-	cliApplyPair(p, func(repo string) {
-		cliRecord(t, repo, map[string]any{
-			"type":     "receipt",
-			"id":       id,
-			"verdict":  "verified",
-			"tests":    []map[string]any{{"path": proof, "content": content}},
-			"flaky":    true,
-			"evidence": map[string]any{"withChange": []map[string]any{{"seed": 1}, {"seed": 37}}},
-		})
-		cliRecord(t, repo, map[string]any{"type": "receipt", "id": "rejected", "verdict": "rejected", "tests": []any{}})
-		cliCommit(t, p.cfg, repo, map[string]*string{"value": cliStrPtr("bad\n")}, "Fail the saved test")
-		cliCommit(t, p.cfg, repo, map[string]*string{"value": cliStrPtr("good\n"), proof: cliStrPtr("throw new Error();\n")}, "Pass only the saved test")
-		for _, val := range []string{"bad", "other", "skip", "bad-skip", "bad-early", "error"} {
-			cliWriteFile(t, filepath.Join(repo, val), fmt.Sprintf("--- a/value\n+++ b/value\n@@ -1 +1 @@\n-good\n+%s\n", val))
-		}
-		cliWriteFile(t, filepath.Join(repo, "stale"), "--- a/value\n+++ b/value\n@@ -1 +1 @@\n-old\n+bad\n")
-		cliWriteFile(t, filepath.Join(repo, "empty.patch"), "")
-		cliWriteFile(t, filepath.Join(repo, "régression 1.patch"), "--- a/value\r\n+++ b/value\r\n@@ -1 +1 @@\r\n-good\r\n+bad\r\n")
-		cliWriteFile(t, filepath.Join(repo, "unsafe-proof.patch"), fmt.Sprintf("--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-throw new Error();\n+assert.fail();\n", proof, proof))
-		cliWriteFile(t, filepath.Join(repo, "unsafe-proof-upper.patch"), fmt.Sprintf("--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-throw new Error();\n+assert.fail();\n", strings.ToUpper(proof), strings.ToUpper(proof)))
-		for i, path := range []string{".proofmemory/ledger.jsonl", "../escape", "link"} {
-			mode := "100644"
-			if path == "link" {
-				mode = "120000"
-			}
-			cliWriteFile(t, filepath.Join(repo, fmt.Sprintf("unsafe-%d.patch", i)),
-				fmt.Sprintf("diff --git a/%s b/%s\nnew file mode %s\n--- /dev/null\n+++ b/%s\n@@ -0,0 +1 @@\n+../../outside\n\\ No newline at end of file\n", path, path, mode, path))
-		}
-		// Leave staged + unstaged edits on value to confirm counter never touches them.
-		cliWriteFile(t, filepath.Join(repo, "value"), "staged")
-		cliGit(t, p.cfg, repo, "add", "value")
-		cliWriteFile(t, filepath.Join(repo, "value"), "unstaged")
+	cliRecord(t, p.repo, map[string]any{
+		"type":     "receipt",
+		"id":       id,
+		"verdict":  "verified",
+		"tests":    []map[string]any{{"path": proof, "content": content}},
+		"flaky":    true,
+		"evidence": map[string]any{"withChange": []map[string]any{{"seed": 1}, {"seed": 37}}},
 	})
+	cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": "rejected", "verdict": "rejected", "tests": []any{}})
+	cliCommit(t, p.cfg, p.repo, map[string]*string{"value": cliStrPtr("bad\n")}, "Fail the saved test")
+	cliCommit(t, p.cfg, p.repo, map[string]*string{"value": cliStrPtr("good\n"), proof: cliStrPtr("throw new Error();\n")}, "Pass only the saved test")
+	for _, val := range []string{"bad", "other", "skip", "bad-skip", "bad-early", "error"} {
+		cliWriteFile(t, filepath.Join(p.repo, val), fmt.Sprintf("--- a/value\n+++ b/value\n@@ -1 +1 @@\n-good\n+%s\n", val))
+	}
+	cliWriteFile(t, filepath.Join(p.repo, "stale"), "--- a/value\n+++ b/value\n@@ -1 +1 @@\n-old\n+bad\n")
+	cliWriteFile(t, filepath.Join(p.repo, "empty.patch"), "")
+	cliWriteFile(t, filepath.Join(p.repo, "régression 1.patch"), "--- a/value\r\n+++ b/value\r\n@@ -1 +1 @@\r\n-good\r\n+bad\r\n")
+	cliWriteFile(t, filepath.Join(p.repo, "unsafe-proof.patch"), fmt.Sprintf("--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-throw new Error();\n+assert.fail();\n", proof, proof))
+	cliWriteFile(t, filepath.Join(p.repo, "unsafe-proof-upper.patch"), fmt.Sprintf("--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-throw new Error();\n+assert.fail();\n", strings.ToUpper(proof), strings.ToUpper(proof)))
+	for i, path := range []string{".proofmemory/ledger.jsonl", "../escape", "link"} {
+		mode := "100644"
+		if path == "link" {
+			mode = "120000"
+		}
+		cliWriteFile(t, filepath.Join(p.repo, fmt.Sprintf("unsafe-%d.patch", i)),
+			fmt.Sprintf("diff --git a/%s b/%s\nnew file mode %s\n--- /dev/null\n+++ b/%s\n@@ -0,0 +1 @@\n+../../outside\n\\ No newline at end of file\n", path, path, mode, path))
+	}
+	// Leave staged + unstaged edits on value to confirm counter never touches them.
+	cliWriteFile(t, filepath.Join(p.repo, "value"), "staged")
+	cliGit(t, p.cfg, p.repo, "add", "value")
+	cliWriteFile(t, filepath.Join(p.repo, "value"), "unstaged")
 
 	opts := cliCompareOpts{
 		checkWorktrees:      true,
@@ -2171,53 +1944,51 @@ test('another case', { skip }, () => {});
 	cliParity(t, p, "counter-rejected", []string{"counter", "rejected", "--patch", "bad"}, cliCompareOpts{})
 	cliParity(t, p, "counter-bad-ref", []string{"counter", id, "--patch", "bad", "--ref", "absent"}, cliCompareOpts{})
 
-	ts0, _ := cliParity(t, p, "counter-all-caught", []string{"counter", id, "--patch", "bad", "--patch", "bad"}, opts)
+	ts0 := cliParity(t, p, "counter-all-caught", []string{"counter", id, "--patch", "bad", "--patch", "bad"}, opts)
 	if ts0.code != 0 {
 		t.Errorf("expected exit 0, got %d", ts0.code)
 	}
-	ts3, _ := cliParity(t, p, "counter-mixed-survived", []string{"counter", id, "--patch", "bad", "--patch", "missing", "--patch", "other"}, opts)
+	ts3 := cliParity(t, p, "counter-mixed-survived", []string{"counter", id, "--patch", "bad", "--patch", "missing", "--patch", "other"}, opts)
 	if ts3.code != 3 {
 		t.Errorf("expected exit 3, got %d", ts3.code)
 	}
-	tsCRLF, _ := cliParity(t, p, "counter-crlf-unicode", []string{"counter", id, "--patch", "régression 1.patch"}, opts)
-	if tsCRLF.code != 0 {
-		t.Errorf("expected CRLF exit 0, got %d", tsCRLF.code)
+	cRLF := cliParity(t, p, "counter-crlf-unicode", []string{"counter", id, "--patch", "régression 1.patch"}, opts)
+	if cRLF.code != 0 {
+		t.Errorf("expected CRLF exit 0, got %d", cRLF.code)
 	}
-	tsBaseFail, _ := cliParity(t, p, "counter-baseline-fail", []string{"counter", id, "--patch", "bad", "--patch", "other", "--ref", "HEAD^"}, opts)
-	if tsBaseFail.code != 5 {
-		t.Errorf("expected exit 5, got %d", tsBaseFail.code)
+	baseWithBrokenTestFail := cliParity(t, p, "counter-baseline-fail", []string{"counter", id, "--patch", "bad", "--patch", "other", "--ref", "HEAD^"}, opts)
+	if baseWithBrokenTestFail.code != 5 {
+		t.Errorf("expected exit 5, got %d", baseWithBrokenTestFail.code)
 	}
-	ts5, _ := cliParity(t, p, "counter-unchecked-and-caught", []string{"counter", id, "--patch", "error", "--patch", "skip", "--patch", "bad-skip", "--patch", "stale", "--patch", "bad"}, opts)
+	ts5 := cliParity(t, p, "counter-unchecked-and-caught", []string{"counter", id, "--patch", "error", "--patch", "skip", "--patch", "bad-skip", "--patch", "stale", "--patch", "bad"}, opts)
 	if ts5.code != 5 {
 		t.Errorf("expected exit 5, got %d", ts5.code)
 	}
-	tsEarly, _ := cliParity(t, p, "counter-fail-then-skip", []string{"counter", id, "--patch", "bad-early"}, opts)
-	if tsEarly.code != 5 {
-		t.Errorf("expected exit 5, got %d", tsEarly.code)
+	early := cliParity(t, p, "counter-fail-then-skip", []string{"counter", id, "--patch", "bad-early"}, opts)
+	if early.code != 5 {
+		t.Errorf("expected exit 5, got %d", early.code)
 	}
-	tsUnsafe, _ := cliParity(t, p, "counter-unsafe", []string{"counter", id, "--patch", "unsafe-proof.patch", "--patch", "unsafe-proof-upper.patch", "--patch", "unsafe-0.patch", "--patch", "unsafe-1.patch", "--patch", "unsafe-2.patch", "--patch", "empty.patch"}, opts)
-	if tsUnsafe.code != 5 {
-		t.Errorf("expected exit 5, got %d", tsUnsafe.code)
+	unsafe := cliParity(t, p, "counter-unsafe", []string{"counter", id, "--patch", "unsafe-proof.patch", "--patch", "unsafe-proof-upper.patch", "--patch", "unsafe-0.patch", "--patch", "unsafe-1.patch", "--patch", "unsafe-2.patch", "--patch", "empty.patch"}, opts)
+	if unsafe.code != 5 {
+		t.Errorf("expected exit 5, got %d", unsafe.code)
 	}
 }
 
 func TestCLIShareAndStandards(t *testing.T) {
-	p := cliNewPair(t)
-	dec := cliMakeDecision(t, p.cfg, p.tsRepo, p.base, cliGoodChange(), map[string]any{
+	p := cliNewFixture(t)
+	dec := cliMakeDecision(t, p.cfg, p.repo, p.base, cliGoodChange(), map[string]any{
 		"claim": "Return <error> & \"code\" with é.",
 	})
 	tests := []map[string]any{{"path": "test/error-envelope.test.js", "content": cliEnvelopeTest}}
 	var id, rejectedID, revokedID, inconclusiveID, sharedID, nextID string
-	cliApplyPair(p, func(repo string) {
-		id = cliSeedVerified(t, repo, "api.error-envelope", "Return <error> & \"code\" with é.", "Clients switch on error.code.", []string{"src/api"}, p.base, "claude_code", cliAsString(t, dec["patch"]), nil, tests, "orders.js must return { error: { code, message } }")
-		rejectedID = cliRecord(t, repo, map[string]any{"type": "receipt", "id": "PM-1111111111111111", "ruleKey": "r.rej", "verdict": "rejected", "tests": []any{}})["id"].(string)
-		inconclusiveID = cliRecord(t, repo, map[string]any{"type": "receipt", "id": "PM-2222222222222222", "ruleKey": "r.inc", "verdict": "inconclusive", "tests": []any{}})["id"].(string)
-		revokedID = cliSeedVerified(t, repo, "r.rev", "Revoked claim", "Why", []string{"src"}, p.base, "cli", "p1", nil, tests, "fail")
-		cliRecord(t, repo, map[string]any{"type": "revoked", "receiptId": revokedID, "reason": "old", "at": cliFixedTime})
-		sharedID = cliSeedVerified(t, repo, "r.sh", "Shared claim", "Why", []string{"src"}, p.base, "cli", "p2", nil, tests, "fail")
-		cliRecord(t, repo, map[string]any{"type": "shared", "receiptId": sharedID, "confirmedBy": "meko", "memoryId": "m1", "at": cliFixedTime})
-		nextID = cliSeedVerified(t, repo, "r.sh", "Replacement claim", "Why2", []string{"src"}, p.base, "cli", "p3", nil, tests, "fail2")
-	})
+	id = cliSeedVerified(t, p.repo, "api.error-envelope", "Return <error> & \"code\" with é.", "Clients switch on error.code.", []string{"src/api"}, p.base, "claude_code", cliAsString(t, dec["patch"]), nil, tests, "orders.js must return { error: { code, message } }")
+	rejectedID = cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": "PM-1111111111111111", "ruleKey": "r.rej", "verdict": "rejected", "tests": []any{}})["id"].(string)
+	inconclusiveID = cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": "PM-2222222222222222", "ruleKey": "r.inc", "verdict": "inconclusive", "tests": []any{}})["id"].(string)
+	revokedID = cliSeedVerified(t, p.repo, "r.rev", "Revoked claim", "Why", []string{"src"}, p.base, "cli", "p1", nil, tests, "fail")
+	cliRecord(t, p.repo, map[string]any{"type": "revoked", "receiptId": revokedID, "reason": "old", "at": cliFixedTime})
+	sharedID = cliSeedVerified(t, p.repo, "r.sh", "Shared claim", "Why", []string{"src"}, p.base, "cli", "p2", nil, tests, "fail")
+	cliRecord(t, p.repo, map[string]any{"type": "shared", "receiptId": sharedID, "confirmedBy": "meko", "memoryId": "m1", "at": cliFixedTime})
+	nextID = cliSeedVerified(t, p.repo, "r.sh", "Replacement claim", "Why2", []string{"src"}, p.base, "cli", "p3", nil, tests, "fail2")
 
 	withCreds := map[string]string{"MEKO_API_KEY": "never-print-this", "MEKO_DATAPACK_ID": "d1"}
 	onlyDP := map[string]string{"MEKO_DATAPACK_ID": "d1"}
@@ -2246,18 +2017,14 @@ func TestCLIShareAndStandards(t *testing.T) {
 	}
 
 	// Standards preview (non-canonical insertion-order digest) and confirm errors.
-	cliApplyPair(p, func(repo string) {
-		cliWriteFile(t, filepath.Join(repo, "guide.md"), "# Standards\n")
-	})
+	cliWriteFile(t, filepath.Join(p.repo, "guide.md"), "# Standards\n")
 	cliParity(t, p, "standards-no-env", []string{"standards", "package.json"}, cliCompareOpts{})
-	cliApplyPair(p, func(repo string) {
-		cliWriteFile(t, filepath.Join(repo, "leak.md"), "# Guide\nUse "+"ghp_"+strings.Repeat("FAKEfakeFAKEfake1234", 2)+" in examples.\n")
-	})
-	tsLeak, goLeak := cliParity(t, p, "standards-secret-content", []string{"standards", "leak.md"}, cliCompareOpts{})
-	if tsLeak.code != 2 || goLeak.code != 2 {
-		t.Errorf("standards secret content expected exit 2, got ts=%d go=%d", tsLeak.code, goLeak.code)
+	cliWriteFile(t, filepath.Join(p.repo, "leak.md"), "# Guide\nUse "+"ghp_"+strings.Repeat("FAKEfakeFAKEfake1234", 2)+" in examples.\n")
+	leak := cliParity(t, p, "standards-secret-content", []string{"standards", "leak.md"}, cliCompareOpts{})
+	if leak.code != 2 {
+		t.Errorf("standards secret content expected exit 2, got %d", leak.code)
 	}
-	for _, r := range []cliResult{tsLeak, goLeak} {
+	for _, r := range []cliResult{leak} {
 		if r.stdout != "" || !strings.Contains(r.stderr, "leak.md") || strings.Contains(r.stderr, "FAKEfake") {
 			t.Errorf("standards secret content must name leak.md only: stdout=%q stderr=%q", r.stdout, r.stderr)
 		}
@@ -2266,40 +2033,34 @@ func TestCLIShareAndStandards(t *testing.T) {
 	cliParity(t, p, "standards-confirm-no-key", []string{"standards", "package.json", "--confirm"}, cliCompareOpts{stdin: "x\n"})
 	cliParity(t, p, "standards-confirm-piped", []string{"standards", "package.json", "--confirm"}, cliCompareOpts{env: withCreds, stdin: "x\n"})
 	cliParity(t, p, "standards-secret-dp", []string{"standards", "package.json"}, cliCompareOpts{env: secretDP})
-	tsStdMiss, goStdMiss := cliParity(t, p, "standards-missing-file", []string{"standards", "nope.md"}, cliCompareOpts{skipStderr: true})
-	if tsStdMiss.code != 1 || goStdMiss.code != 1 {
-		t.Errorf("standards missing file expected exit 1, got ts=%d go=%d", tsStdMiss.code, goStdMiss.code)
+	stdMiss := cliParity(t, p, "standards-missing-file", []string{"standards", "nope.md"}, cliCompareOpts{skipStderr: true})
+	if stdMiss.code != 1 {
+		t.Errorf("standards missing file expected exit 1, got %d", stdMiss.code)
 	}
 
 	// Torn tail blocks share preview (exit 3).
-	cliApplyPair(p, func(repo string) {
-		path := cliLedgerPath(repo)
-		cliWriteFile(t, path, cliReadFile(t, path)+`{"type":"no`)
-	})
+	path := cliLedgerPath(p.repo)
+	cliWriteFile(t, path, cliReadFile(t, path)+`{"type":"no`)
 	cliParity(t, p, "share-torn-tail", []string{"share", id}, cliCompareOpts{})
 
 	// Failed audit order blocks share preview (exit 3).
-	p2 := cliNewPair(t)
-	cliApplyPair(p2, func(repo string) {
-		cliRecord(t, repo, map[string]any{"type": "shared", "receiptId": "PM-0000000000000001", "confirmedBy": "meko"})
-		cliRecord(t, repo, map[string]any{"type": "receipt", "id": "PM-0000000000000001", "verdict": "verified"})
-	})
+	p2 := cliNewFixture(t)
+	cliRecord(t, p2.repo, map[string]any{"type": "shared", "receiptId": "PM-0000000000000001", "confirmedBy": "meko"})
+	cliRecord(t, p2.repo, map[string]any{"type": "receipt", "id": "PM-0000000000000001", "verdict": "verified"})
 	cliParity(t, p2, "share-audit-failed", []string{"share", "PM-0000000000000001"}, cliCompareOpts{})
 }
 
 func TestCLIRecall(t *testing.T) {
 	t.Run("formatting-budgets-unicode-and-explain", func(t *testing.T) {
-		p := cliNewPair(t)
+		p := cliNewFixture(t)
 		claim := "Use \"é\" & <tag> and 🧭.\nKeep \\ verbatim."
 		reason := "Old clients expect this."
-		dec := cliMakeDecision(t, p.cfg, p.tsRepo, p.base, cliGoodChange(), map[string]any{"claim": claim, "reason": reason})
+		dec := cliMakeDecision(t, p.cfg, p.repo, p.base, cliGoodChange(), map[string]any{"claim": claim, "reason": reason})
 		tests := []map[string]any{{"path": "test/error-envelope.test.js", "content": cliEnvelopeTest}}
 		var id string
-		cliApplyPair(p, func(repo string) {
-			id = cliSeedVerified(t, repo, "api.error-envelope", claim, reason, []string{"src/api"}, p.base, "claude_code", cliAsString(t, dec["patch"]), nil, tests, "orders.js must return")
-			cliRecord(t, repo, map[string]any{"type": "shared", "receiptId": id, "confirmedBy": "reported", "at": cliFixedTime})
-			cliCommit(t, p.cfg, repo, cliGoodChange(), "Use coded errors")
-		})
+		id = cliSeedVerified(t, p.repo, "api.error-envelope", claim, reason, []string{"src/api"}, p.base, "claude_code", cliAsString(t, dec["patch"]), nil, tests, "orders.js must return")
+		cliRecord(t, p.repo, map[string]any{"type": "shared", "receiptId": id, "confirmedBy": "reported", "at": cliFixedTime})
+		cliCommit(t, p.cfg, p.repo, cliGoodChange(), "Use coded errors")
 		answer := cliJSONNoEscape(t, map[string]any{"results": []map[string]any{{"chunk_text": id}}})
 
 		// Empty results: pretty JSON with trailing newline, no commit field.
@@ -2307,20 +2068,20 @@ func TestCLIRecall(t *testing.T) {
 		// UTF-8 BOM + CRLF stdin.
 		cliParity(t, p, "recall-bom-crlf", []string{"recall", "--meko-answer", "-"}, cliCompareOpts{stdin: "\uFEFF{\r\n\"results\":[]\r\n}"})
 		// Compact JSON with NO trailing newline when brief/explain/max-response-bytes is set.
-		tsBrief, _ := cliParity(t, p, "recall-brief", []string{"recall", "--meko-answer", "-", "--brief"}, cliCompareOpts{stdin: answer})
-		if strings.HasSuffix(tsBrief.stdout, "\n") {
-			t.Errorf("recall --brief must not end with newline: %q", tsBrief.stdout)
+		brief := cliParity(t, p, "recall-brief", []string{"recall", "--meko-answer", "-", "--brief"}, cliCompareOpts{stdin: answer})
+		if strings.HasSuffix(brief.stdout, "\n") {
+			t.Errorf("recall --brief must not end with newline: %q", brief.stdout)
 		}
 		cliParity(t, p, "recall-explain", []string{"recall", "--meko-answer", "-", "--explain"}, cliCompareOpts{stdin: answer})
 
-		size := len([]byte(tsBrief.stdout))
+		size := len([]byte(brief.stdout))
 		cliParity(t, p, "recall-max-resp-exact", []string{"recall", "--meko-answer", "-", "--brief", "--max-response-bytes", fmt.Sprintf("%d", size)}, cliCompareOpts{stdin: answer})
 		cliParity(t, p, "recall-max-resp-minus1", []string{"recall", "--meko-answer", "-", "--brief", "--max-response-bytes", fmt.Sprintf("%d", size-1)}, cliCompareOpts{stdin: answer})
 		cliParity(t, p, "recall-max-resp-zero", []string{"recall", "--meko-answer", "-", "--brief", "--max-response-bytes", "0"}, cliCompareOpts{stdin: answer})
 
 		// With --brief --explain, dropping the rule flips its event status from "passed" to "omitted".
-		tsBE, _ := cliParity(t, p, "recall-brief-explain", []string{"recall", "--meko-answer", "-", "--brief", "--explain"}, cliCompareOpts{stdin: answer})
-		beSize := len([]byte(tsBE.stdout))
+		bE := cliParity(t, p, "recall-brief-explain", []string{"recall", "--meko-answer", "-", "--brief", "--explain"}, cliCompareOpts{stdin: answer})
+		beSize := len([]byte(bE.stdout))
 		cliParity(t, p, "recall-brief-explain-exact", []string{"recall", "--meko-answer", "-", "--brief", "--explain", "--max-response-bytes", fmt.Sprintf("%d", beSize)}, cliCompareOpts{stdin: answer})
 		cliParity(t, p, "recall-brief-explain-minus1", []string{"recall", "--meko-answer", "-", "--brief", "--explain", "--max-response-bytes", fmt.Sprintf("%d", beSize-1)}, cliCompareOpts{stdin: answer})
 
@@ -2340,7 +2101,7 @@ func TestCLIRecall(t *testing.T) {
 	})
 
 	t.Run("priority-withheld-superseded-and-errors", func(t *testing.T) {
-		p := cliNewPair(t)
+		p := cliNewFixture(t)
 		first := "PM-0000000000000001"
 		match := "PM-0000000000000002"
 		stale := "PM-0000000000000003"
@@ -2352,23 +2113,21 @@ func TestCLIRecall(t *testing.T) {
 		secretReason := "The client needs the phrase."
 		msg := cliJSONNoEscape(t, secretClaim+" "+secretReason)
 		passTest := []map[string]any{{"path": "test/proof.test.js", "content": "import { test } from 'node:test';\ntest('proof', () => {});"}}
-		cliApplyPair(p, func(repo string) {
-			cliRecord(t, repo, map[string]any{"type": "receipt", "id": first, "ruleKey": "k.1", "verdict": "verified", "claim": "rule", "reason": "why", "agent": "cli", "paths": []string{"docs"}, "tests": passTest})
-			cliRecord(t, repo, map[string]any{"type": "shared", "receiptId": first})
-			cliRecord(t, repo, map[string]any{"type": "receipt", "id": match, "ruleKey": "k.2", "verdict": "verified", "claim": "rule", "reason": "why", "agent": "cli", "paths": []string{"src/api"}, "tests": passTest})
-			cliRecord(t, repo, map[string]any{"type": "shared", "receiptId": match})
-			cliRecord(t, repo, map[string]any{"type": "receipt", "id": stale, "ruleKey": "k.stale", "verdict": "verified", "claim": secretClaim, "reason": secretReason, "agent": "test", "paths": []string{"src"}, "tests": []map[string]any{{"path": "test/s.test.js", "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\ntest('p', () => { assert.fail(" + msg + "); });"}}})
-			cliRecord(t, repo, map[string]any{"type": "shared", "receiptId": stale})
-			cliRecord(t, repo, map[string]any{"type": "receipt", "id": broken, "ruleKey": "k.broken", "verdict": "verified", "claim": secretClaim, "reason": secretReason, "agent": "test", "paths": []string{"src"}, "tests": []map[string]any{{"path": "test/b.test.js", "content": "import { test } from 'node:test';\ntest('p', () => { throw new Error(" + msg + "); });"}}})
-			cliRecord(t, repo, map[string]any{"type": "shared", "receiptId": broken})
-			cliRecord(t, repo, map[string]any{"type": "receipt", "id": supA, "ruleKey": "k.chain", "verdict": "verified", "claim": "Old A", "reason": "RA", "agent": "cli", "paths": []string{"src"}, "tests": passTest})
-			cliRecord(t, repo, map[string]any{"type": "shared", "receiptId": supA})
-			cliRecord(t, repo, map[string]any{"type": "receipt", "id": supB, "ruleKey": "k.chain", "verdict": "verified", "claim": "Old B", "reason": "RB", "agent": "cli", "paths": []string{"src"}, "tests": passTest})
-			cliRecord(t, repo, map[string]any{"type": "shared", "receiptId": supB})
-			cliRecord(t, repo, map[string]any{"type": "receipt", "id": rev, "ruleKey": "k.rev", "verdict": "verified", "claim": "Rev", "reason": "RR", "agent": "cli", "paths": []string{"src"}, "tests": passTest})
-			cliRecord(t, repo, map[string]any{"type": "shared", "receiptId": rev})
-			cliRecord(t, repo, map[string]any{"type": "revoked", "receiptId": rev})
-		})
+		cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": first, "ruleKey": "k.1", "verdict": "verified", "claim": "rule", "reason": "why", "agent": "cli", "paths": []string{"docs"}, "tests": passTest})
+		cliRecord(t, p.repo, map[string]any{"type": "shared", "receiptId": first})
+		cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": match, "ruleKey": "k.2", "verdict": "verified", "claim": "rule", "reason": "why", "agent": "cli", "paths": []string{"src/api"}, "tests": passTest})
+		cliRecord(t, p.repo, map[string]any{"type": "shared", "receiptId": match})
+		cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": stale, "ruleKey": "k.stale", "verdict": "verified", "claim": secretClaim, "reason": secretReason, "agent": "test", "paths": []string{"src"}, "tests": []map[string]any{{"path": "test/s.test.js", "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\ntest('p', () => { assert.fail(" + msg + "); });"}}})
+		cliRecord(t, p.repo, map[string]any{"type": "shared", "receiptId": stale})
+		cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": broken, "ruleKey": "k.broken", "verdict": "verified", "claim": secretClaim, "reason": secretReason, "agent": "test", "paths": []string{"src"}, "tests": []map[string]any{{"path": "test/b.test.js", "content": "import { test } from 'node:test';\ntest('p', () => { throw new Error(" + msg + "); });"}}})
+		cliRecord(t, p.repo, map[string]any{"type": "shared", "receiptId": broken})
+		cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": supA, "ruleKey": "k.chain", "verdict": "verified", "claim": "Old A", "reason": "RA", "agent": "cli", "paths": []string{"src"}, "tests": passTest})
+		cliRecord(t, p.repo, map[string]any{"type": "shared", "receiptId": supA})
+		cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": supB, "ruleKey": "k.chain", "verdict": "verified", "claim": "Old B", "reason": "RB", "agent": "cli", "paths": []string{"src"}, "tests": passTest})
+		cliRecord(t, p.repo, map[string]any{"type": "shared", "receiptId": supB})
+		cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": rev, "ruleKey": "k.rev", "verdict": "verified", "claim": "Rev", "reason": "RR", "agent": "cli", "paths": []string{"src"}, "tests": passTest})
+		cliRecord(t, p.repo, map[string]any{"type": "shared", "receiptId": rev})
+		cliRecord(t, p.repo, map[string]any{"type": "revoked", "receiptId": rev})
 
 		// Path priority + shared byte budget + explain.
 		prioAns := cliJSONNoEscape(t, map[string]any{"results": []map[string]any{{"chunk_text": first + match}}})
@@ -2413,16 +2172,16 @@ func TestCLIRecall(t *testing.T) {
 		} {
 			cliParity(t, p, "recall-bad-stdin-"+name, []string{"recall", "--meko-answer", "-"}, cliCompareOpts{stdin: input})
 		}
-		tsErr, _ := cliParity(t, p, "recall-error-payload", []string{"recall", "--meko-answer", "-"}, cliCompareOpts{stdin: `{"error":"access denied","results":[]}`})
-		if tsErr.code != 4 {
-			t.Errorf("error payload expected exit 4, got %d", tsErr.code)
+		err := cliParity(t, p, "recall-error-payload", []string{"recall", "--meko-answer", "-"}, cliCompareOpts{stdin: `{"error":"access denied","results":[]}`})
+		if err.code != 4 {
+			t.Errorf("error payload expected exit 4, got %d", err.code)
 		}
 	})
 }
 
 func TestCLIReviewAndHook(t *testing.T) {
 	t.Run("default-strict-and-staged", func(t *testing.T) {
-		p := cliNewPair(t)
+		p := cliNewFixture(t)
 		opts := cliCompareOpts{normalizeElapsed: true, checkWorktrees: true}
 
 		// Empty ledger: default/staged exit 0, strict exits 5.
@@ -2433,9 +2192,9 @@ func TestCLIReviewAndHook(t *testing.T) {
 		cliParity(t, p, "review-bad-base", []string{"review", "--base", "absent", "--head", "HEAD"}, opts)
 
 		// Verified ordinary proof regressing ONLY on FLAKE_SEED === '2'.
-		dec := cliMakeDecision(t, p.cfg, p.tsRepo, p.base, cliGoodChange(), nil)
+		dec := cliMakeDecision(t, p.cfg, p.repo, p.base, cliGoodChange(), nil)
 		tests := []map[string]any{{"path": "test/error-envelope.test.js", "content": cliEnvelopeTest}}
-		var healthy, brokenHead string
+		var healthy string
 		brokenOrders := strings.ReplaceAll(cliNewOrders, "code: 'MISSING_ID'", "code: process.env.FLAKE_SEED === '2' ? null : 'MISSING_ID'")
 		setupReview := func(repo string) (string, string) {
 			cliSeedVerified(t, repo, "api.error-envelope", cliAsString(t, dec["claim"]), cliAsString(t, dec["reason"]), []string{"src/api"}, p.base, "claude_code", cliAsString(t, dec["patch"]), nil, tests, "orders.js must return")
@@ -2443,158 +2202,120 @@ func TestCLIReviewAndHook(t *testing.T) {
 			b := cliCommit(t, p.cfg, repo, map[string]*string{"src/api/orders.js": cliStrPtr(brokenOrders)}, "Break seed two")
 			return h, b
 		}
-		tsHealthy, tsBroken := setupReview(p.tsRepo)
-		goHealthy, goBroken := setupReview(p.goRepo)
-		if tsHealthy != goHealthy || tsBroken != goBroken {
-			t.Fatalf("review fixture SHA mismatch: ts=(%s,%s) go=(%s,%s)", tsHealthy, tsBroken, goHealthy, goBroken)
-		}
-		healthy, brokenHead = tsHealthy, tsBroken
-		_ = brokenHead
+		healthy, _ = setupReview(p.repo)
 
 		// Default ignores seed 2 (exit 0); strict catches seed 2 (exit 3).
 		cliParity(t, p, "review-default-seed2", []string{"review", "--base", healthy, "--head", "HEAD"}, opts)
 		cliParity(t, p, "review-strict-clean", []string{"review", "--base", healthy, "--head", healthy, "--strict"}, opts)
-		tsStrict3, _ := cliParity(t, p, "review-strict-seed2", []string{"review", "--base", healthy, "--head", "HEAD", "--strict"}, opts)
-		if tsStrict3.code != 3 {
-			t.Errorf("strict seed2 expected exit 3, got %d", tsStrict3.code)
+		strict3 := cliParity(t, p, "review-strict-seed2", []string{"review", "--base", healthy, "--head", "HEAD", "--strict"}, opts)
+		if strict3.code != 3 {
+			t.Errorf("strict seed2 expected exit 3, got %d", strict3.code)
 		}
 		cliParity(t, p, "review-strict-reversed", []string{"review", "--base", "HEAD", "--head", healthy, "--strict"}, opts)
 		cliParity(t, p, "review-default-finding", []string{"review", "--base", healthy, "--head", p.base}, opts)
 		cliParity(t, p, "review-default-stale", []string{"review", "--base", p.base, "--head", p.base}, opts)
 
 		// Mixed invalid receipt: strict exits 5 when clean, exit 3 when finding exists (finding beats incomplete).
-		cliApplyPair(p, func(repo string) {
-			cliRecord(t, repo, map[string]any{"type": "receipt", "id": "invalid", "verdict": "verified", "tests": tests})
-		})
+		cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": "invalid", "verdict": "verified", "tests": tests})
 		cliParity(t, p, "review-strict-invalid-clean", []string{"review", "--base", healthy, "--head", healthy, "--strict"}, opts)
 		cliParity(t, p, "review-strict-invalid-finding", []string{"review", "--base", healthy, "--head", "HEAD", "--strict"}, opts)
 
 		// Base error (missing import) -> inconclusive exit 5 with stderr notice when checked == 0.
-		p2 := cliNewPair(t)
-		cliApplyPair(p2, func(repo string) {
-			cliRecord(t, repo, map[string]any{
-				"type":    "receipt",
-				"id":      "PM-0123456789abcdef",
-				"ruleKey": "shop.config",
-				"verdict": "verified",
-				"tests":   []map[string]any{{"path": "test/config.test.js", "content": "import './missing.js';"}},
-			})
+		p2 := cliNewFixture(t)
+		cliRecord(t, p2.repo, map[string]any{
+			"type":    "receipt",
+			"id":      "PM-0123456789abcdef",
+			"ruleKey": "shop.config",
+			"verdict": "verified",
+			"tests":   []map[string]any{{"path": "test/config.test.js", "content": "import './missing.js';"}},
 		})
-		tsInc, _ := cliParity(t, p2, "review-base-error-inconclusive", []string{"review", "--staged"}, opts)
-		if tsInc.code != 5 {
-			t.Errorf("base error review expected exit 5, got %d", tsInc.code)
+		inc := cliParity(t, p2, "review-base-error-inconclusive", []string{"review", "--staged"}, opts)
+		if inc.code != 5 {
+			t.Errorf("base error review expected exit 5, got %d", inc.code)
 		}
 
 		// Mixed: 1 passing + 1 base error -> exit 0, inconclusive: false.
-		cliApplyPair(p2, func(repo string) {
-			cliSeedVerified(t, repo, "api.error-envelope", "claim", "reason", []string{"src/api"}, p2.base, "claude_code", cliAsString(t, dec["patch"]), nil, tests, "orders.js must return")
-			cliCommit(t, p2.cfg, repo, cliGoodChange(), "Use coded errors")
-		})
+		cliSeedVerified(t, p2.repo, "api.error-envelope", "claim", "reason", []string{"src/api"}, p2.base, "claude_code", cliAsString(t, dec["patch"]), nil, tests, "orders.js must return")
+		cliCommit(t, p2.cfg, p2.repo, cliGoodChange(), "Use coded errors")
 		cliParity(t, p2, "review-mixed-ok", []string{"review", "--base", "HEAD", "--head", "HEAD"}, opts)
 
 		// Partial seed flaky fixture: strict rejects evidence (exit 5).
-		p3 := cliNewPair(t)
-		cliApplyPair(p3, func(repo string) {
-			cliRecord(t, repo, map[string]any{
-				"type":     "receipt",
-				"id":       "PM-0123456789abcdef",
-				"verdict":  "verified",
-				"tests":    tests,
-				"flaky":    true,
-				"evidence": map[string]any{"withChange": []map[string]any{{"seed": 1}, {"seed": 37}}},
-			})
+		p3 := cliNewFixture(t)
+		cliRecord(t, p3.repo, map[string]any{
+			"type":     "receipt",
+			"id":       "PM-0123456789abcdef",
+			"verdict":  "verified",
+			"tests":    tests,
+			"flaky":    true,
+			"evidence": map[string]any{"withChange": []map[string]any{{"seed": 1}, {"seed": 37}}},
 		})
 		cliParity(t, p3, "review-strict-partial-seeds", []string{"review", "--base", "HEAD", "--head", "HEAD", "--strict"}, opts)
 	})
 
 	t.Run("staged-and-hook-install", func(t *testing.T) {
-		p := cliNewPair(t)
-		dec := cliMakeDecision(t, p.cfg, p.tsRepo, p.base, cliGoodChange(), nil)
+		p := cliNewFixture(t)
+		dec := cliMakeDecision(t, p.cfg, p.repo, p.base, cliGoodChange(), nil)
 		tests := []map[string]any{{"path": "test/error-envelope.test.js", "content": cliEnvelopeTest}}
-		cliApplyPair(p, func(repo string) {
-			cliSeedVerified(t, repo, "api.error-envelope", cliAsString(t, dec["claim"]), cliAsString(t, dec["reason"]), []string{"src/api"}, p.base, "claude_code", cliAsString(t, dec["patch"]), nil, tests, "orders.js must return")
-			cliCommit(t, p.cfg, repo, cliGoodChange(), "Use coded errors")
-			// Stage good refunds, overwrite working tree with bad refunds.
-			cliWriteFiles(t, repo, cliNewRefunds())
-			cliGit(t, p.cfg, repo, "add", "src/api/refunds.js")
-			cliWriteFiles(t, repo, cliOldRefunds())
-		})
+		cliSeedVerified(t, p.repo, "api.error-envelope", cliAsString(t, dec["claim"]), cliAsString(t, dec["reason"]), []string{"src/api"}, p.base, "claude_code", cliAsString(t, dec["patch"]), nil, tests, "orders.js must return")
+		cliCommit(t, p.cfg, p.repo, cliGoodChange(), "Use coded errors")
+		// Stage good refunds, overwrite working tree with bad refunds.
+		cliWriteFiles(t, p.repo, cliNewRefunds())
+		cliGit(t, p.cfg, p.repo, "add", "src/api/refunds.js")
+		cliWriteFiles(t, p.repo, cliOldRefunds())
 		opts := cliCompareOpts{normalizeElapsed: true, checkWorktrees: true, checkIndexUnchanged: true}
-		tsAllow, _ := cliParity(t, p, "review-staged-allow", []string{"review", "--staged"}, opts)
-		if tsAllow.code != 0 {
-			t.Errorf("staged allow expected exit 0, got %d", tsAllow.code)
+		allow := cliParity(t, p, "review-staged-allow", []string{"review", "--staged"}, opts)
+		if allow.code != 0 {
+			t.Errorf("staged allow expected exit 0, got %d", allow.code)
 		}
 
 		// Stage bad refunds, overwrite working tree with good refunds.
-		cliApplyPair(p, func(repo string) {
-			cliGit(t, p.cfg, repo, "add", "src/api/refunds.js")
-			cliWriteFiles(t, repo, cliNewRefunds())
-		})
-		tsBlock, _ := cliParity(t, p, "review-staged-block", []string{"review", "--staged"}, opts)
-		if tsBlock.code != 3 {
-			t.Errorf("staged block expected exit 3, got %d", tsBlock.code)
+		cliGit(t, p.cfg, p.repo, "add", "src/api/refunds.js")
+		cliWriteFiles(t, p.repo, cliNewRefunds())
+		block := cliParity(t, p, "review-staged-block", []string{"review", "--staged"}, opts)
+		if block.code != 3 {
+			t.Errorf("staged block expected exit 3, got %d", block.code)
 		}
 
 		// hook install with core.hooksPath containing a space.
-		cliApplyPair(p, func(repo string) {
-			cliGit(t, p.cfg, repo, "config", "core.hooksPath", "team hooks")
-		})
+		cliGit(t, p.cfg, p.repo, "config", "core.hooksPath", "team hooks")
 		hookRel := "team hooks/pre-commit"
-		tsInst, goInst := cliParity(t, p, "hook-install-space", []string{"hook", "install"}, cliCompareOpts{ignoreRelPaths: []string{hookRel}})
-		if tsInst.code != 0 || goInst.code != 0 {
-			t.Fatalf("hook install failed: ts=%d(%s) go=%d(%s)", tsInst.code, tsInst.stderr, goInst.code, goInst.stderr)
+		installed := cliParity(t, p, "hook-install-space", []string{"hook", "install"}, cliCompareOpts{ignoreRelPaths: []string{hookRel}})
+		if installed.code != 0 {
+			t.Fatalf("hook install failed: %d (%s)", installed.code, installed.stderr)
 		}
-		for side, dir := range map[string]string{"ts": p.tsRepo, "go": p.goRepo} {
-			body := cliReadFile(t, filepath.Join(dir, "team hooks", "pre-commit"))
-			if !strings.HasPrefix(body, "#!/bin/sh\n") || !strings.HasSuffix(body, " review --staged || exit $?\n") {
-				t.Errorf("%s unexpected hook body: %q", side, body)
-			}
+		hookPath := filepath.Join(p.repo, filepath.FromSlash(hookRel))
+		body := cliReadFile(t, hookPath)
+		if !strings.HasPrefix(body, "#!/bin/sh\n") || !strings.HasSuffix(body, " review --staged || exit $?\n") {
+			t.Errorf("unexpected hook body: %q", body)
 		}
-		// Run real git commit through the installed pre-commit hook.
-		tsCommitBad := cliGitExec(p.cfg, p.tsRepo, false, "commit", "-m", "Break refunds")
-		goCommitBad := cliGitExec(p.cfg, p.goRepo, false, "commit", "-m", "Break refunds")
-		if tsCommitBad.code != 1 || goCommitBad.code != 1 {
-			t.Errorf("hook should block bad commit: ts=%d go=%d\n  ts err: %s\n  go err: %s", tsCommitBad.code, goCommitBad.code, tsCommitBad.stderr, goCommitBad.stderr)
+		blocked := cliGitExec(p.cfg, p.repo, false, "commit", "-m", "Break refunds")
+		if blocked.code != 1 {
+			t.Errorf("hook should block bad commit: exit %d, stderr %s", blocked.code, blocked.stderr)
 		}
-		if cliNormalizeElapsed(cliNormalizeText(tsCommitBad.stderr, p.tsRepo)) != cliNormalizeElapsed(cliNormalizeText(goCommitBad.stderr, p.goRepo)) {
-			t.Errorf("hook bad commit stderr mismatch:\n  ts: %q\n  go: %q", tsCommitBad.stderr, goCommitBad.stderr)
-		}
-		// Path-limited commit gives the hook a fixed index and succeeds.
-		tsCommitGood := cliGitExec(p.cfg, p.tsRepo, false, "commit", "-m", "Fix refunds", "--only", "src/api/refunds.js")
-		goCommitGood := cliGitExec(p.cfg, p.goRepo, false, "commit", "-m", "Fix refunds", "--only", "src/api/refunds.js")
-		if tsCommitGood.code != 0 || goCommitGood.code != 0 {
-			t.Errorf("hook should allow fixed --only commit: ts=%d(%s) go=%d(%s)", tsCommitGood.code, tsCommitGood.stderr, goCommitGood.code, goCommitGood.stderr)
+		compareRecordedText(t, stagedHead.ReplaceAllString(cliNormalizeElapsed(cliNormalizeText(blocked.stderr, p.repo)), `"head": "<STAGED>"`), recordedText(t, "hook-blocked"))
+
+		fixed := cliGitExec(p.cfg, p.repo, false, "commit", "-m", "Fix refunds", "--only", "src/api/refunds.js")
+		if fixed.code != 0 {
+			t.Errorf("hook should allow fixed --only commit: exit %d, stderr %s", fixed.code, fixed.stderr)
 		}
 
-		// Second hook install leaves existing hook untouched and exits 2.
-		tsExist, goExist := cliParity(t, p, "hook-install-exists", []string{"hook", "install"}, cliCompareOpts{skipStderr: true, ignoreRelPaths: []string{hookRel}})
-		if tsExist.code != 2 || goExist.code != 2 {
-			t.Errorf("existing hook install expected exit 2, got ts=%d go=%d", tsExist.code, goExist.code)
+		exists := cliParity(t, p, "hook-install-exists", []string{"hook", "install"}, cliCompareOpts{skipStderr: true, ignoreRelPaths: []string{hookRel}})
+		if exists.code != 2 || !strings.Contains(exists.stderr, "already exists") || !strings.Contains(exists.stderr, "review --staged") {
+			t.Errorf("existing hook returned %+v", exists)
 		}
-		if !strings.Contains(tsExist.stderr, "already exists") || !strings.Contains(goExist.stderr, "already exists") {
-			t.Errorf("existing hook stderr missing 'already exists': ts=%q go=%q", tsExist.stderr, goExist.stderr)
-		}
-		if !strings.Contains(tsExist.stderr, "review --staged") || !strings.Contains(goExist.stderr, "review --staged") {
-			t.Errorf("existing hook stderr missing 'review --staged': ts=%q go=%q", tsExist.stderr, goExist.stderr)
+		compareRecordedText(t, cliReadFile(t, hookPath), body)
+
+		cliGit(t, p.cfg, p.repo, "rm", "--cached", "src/api/refunds.js")
+		coverage := cliGitExec(p.cfg, p.repo, false, "commit", "-m", "Remove refunds")
+		if coverage.code != 0 || !strings.Contains(coverage.stderr, "coverageReduced") {
+			t.Errorf("coverageReduced commit returned %+v", coverage)
 		}
 
-		// coverageReduced prints warning to stderr and allows commit.
-		cliApplyPair(p, func(repo string) {
-			cliGit(t, p.cfg, repo, "rm", "--cached", "src/api/refunds.js")
-		})
-		tsCov := cliGitExec(p.cfg, p.tsRepo, false, "commit", "-m", "Remove refunds")
-		goCov := cliGitExec(p.cfg, p.goRepo, false, "commit", "-m", "Remove refunds")
-		if tsCov.code != 0 || goCov.code != 0 {
-			t.Errorf("coverageReduced commit should succeed: ts=%d go=%d", tsCov.code, goCov.code)
-		}
-		if !strings.Contains(tsCov.stderr, "coverageReduced") || !strings.Contains(goCov.stderr, "coverageReduced") {
-			t.Errorf("coverageReduced missing in stderr: ts=%q go=%q", tsCov.stderr, goCov.stderr)
-		}
 	})
 }
 
 func TestCLIHandoff(t *testing.T) {
-	p := cliNewPair(t)
+	p := cliNewFixture(t)
 	id := "PM-0000000000000001"
 	refunds := "src/api/refunds.js"
 	returns := "src/api/returns.js"
@@ -2618,11 +2339,7 @@ func TestCLIHandoff(t *testing.T) {
 		cliGit(t, p.cfg, repo, "switch", "-q", "main")
 		return b, s0, s1, mv, br
 	}
-	base, w0, w1, move, broken := setupHandoff(p.tsRepo)
-	goBase, goW0, goW1, goMove, goBroken := setupHandoff(p.goRepo)
-	if base != goBase || w0 != goW0 || w1 != goW1 || move != goMove || broken != goBroken {
-		t.Fatalf("handoff fixture SHA mismatch: ts=(%s,%s,%s,%s,%s) go=(%s,%s,%s,%s,%s)", base, w0, w1, move, broken, goBase, goW0, goW1, goMove, goBroken)
-	}
+	base, w0, w1, move, broken := setupHandoff(p.repo)
 
 	tasks := []map[string]any{
 		{"goal": "Add " + refunds + " <1> & 2", "paths": []string{"./" + refunds}, "acceptanceCriteria": []string{"Return coded errors"}, "receiptIds": []string{id, id}},
@@ -2630,16 +2347,16 @@ func TestCLIHandoff(t *testing.T) {
 	}
 	taskFile := "tâches locales.json"
 	rawTasks := "\uFEFF" + strings.ReplaceAll(cliPrettyJSON(t, tasks), "\n", "\r\n")
-	cliApplyPair(p, func(repo string) { cliWriteFile(t, filepath.Join(repo, taskFile), rawTasks) })
+	cliWriteFile(t, filepath.Join(p.repo, taskFile), rawTasks)
 
 	// Create with GIT_* override cleared, BOM + CRLF + Unicode filename, duplicate receiptIds, HTML chars.
-	tsCreate, _ := cliParity(t, p, "handoff-create", []string{"handoff", "create", "--file", taskFile}, cliCompareOpts{
+	create := cliParity(t, p, "handoff-create", []string{"handoff", "create", "--file", taskFile}, cliCompareOpts{
 		env: map[string]string{"GIT_DIR": filepath.Join(p.root, "bogus")},
 	})
-	if tsCreate.code != 0 {
-		t.Fatalf("handoff create failed: %s", tsCreate.stderr)
+	if create.code != 0 {
+		t.Fatalf("handoff create failed: %s", create.stderr)
 	}
-	assignmentsRaw := tsCreate.stdout
+	assignmentsRaw := create.stdout
 	assignments := cliDecodeJSON(t, assignmentsRaw).([]any)
 	a0 := assignments[0].(map[string]any)
 	a1 := assignments[1].(map[string]any)
@@ -2647,18 +2364,16 @@ func TestCLIHandoff(t *testing.T) {
 		{"digest": a1["digest"], "candidateSha": w1, "citations": []string{id}, "outstanding": []string{}},
 		{"digest": a0["digest"], "candidateSha": w0, "citations": []string{id}, "outstanding": []string{}},
 	}
-	cliApplyPair(p, func(repo string) {
-		cliWriteFile(t, filepath.Join(repo, "assignments.json"), assignmentsRaw)
-		cliWriteFile(t, filepath.Join(repo, "results.json"), cliJSONNoEscape(t, results))
-	})
+	cliWriteFile(t, filepath.Join(p.repo, "assignments.json"), assignmentsRaw)
+	cliWriteFile(t, filepath.Join(p.repo, "results.json"), cliJSONNoEscape(t, results))
 
 	// Reversed results.json with --head in assignment order succeeds.
-	tsCheck, _ := cliParity(t, p, "handoff-check-ok", []string{
+	check := cliParity(t, p, "handoff-check-ok", []string{
 		"handoff", "check", "--file", "assignments.json", "--results", "results.json",
 		"--head", "worker-0", "--head", "worker-1",
 	}, cliCompareOpts{normalizeElapsed: true, checkWorktrees: true})
-	if tsCheck.code != 0 {
-		t.Errorf("handoff check expected exit 0, got %d: %s", tsCheck.code, tsCheck.stderr)
+	if check.code != 0 {
+		t.Errorf("handoff check expected exit 0, got %d: %s", check.code, check.stderr)
 	}
 
 	// Create error cases.
@@ -2677,7 +2392,7 @@ func TestCLIHandoff(t *testing.T) {
 	}
 	for name, raw := range badCreates {
 		fname := "bad-create-" + name + ".json"
-		cliApplyPair(p, func(repo string) { cliWriteFile(t, filepath.Join(repo, fname), raw) })
+		cliWriteFile(t, filepath.Join(p.repo, fname), raw)
 		cliParity(t, p, "handoff-create-"+name, []string{"handoff", "create", "--file", fname}, cliCompareOpts{})
 	}
 	cliParity(t, p, "handoff-create-query-no-creds", []string{"handoff", "create", "--file", taskFile, "--query", "shop"}, cliCompareOpts{})
@@ -2689,16 +2404,12 @@ func TestCLIHandoff(t *testing.T) {
 
 	// Uncited broken rule is caught and rejected (exit 3).
 	uncitedTask := []map[string]any{{"goal": "Uncited", "paths": []string{refunds}, "acceptanceCriteria": []string{"ok"}, "receiptIds": []string{}}}
-	cliApplyPair(p, func(repo string) {
-		cliWriteFile(t, filepath.Join(repo, "uncited.json"), cliJSONNoEscape(t, uncitedTask))
-	})
-	tsUncited, _ := cliParity(t, p, "handoff-create-uncited", []string{"handoff", "create", "--file", "uncited.json"}, cliCompareOpts{})
-	uAssign := cliDecodeJSON(t, tsUncited.stdout).([]any)[0].(map[string]any)
+	cliWriteFile(t, filepath.Join(p.repo, "uncited.json"), cliJSONNoEscape(t, uncitedTask))
+	uncited := cliParity(t, p, "handoff-create-uncited", []string{"handoff", "create", "--file", "uncited.json"}, cliCompareOpts{})
+	uAssign := cliDecodeJSON(t, uncited.stdout).([]any)[0].(map[string]any)
 	uWorkers := []map[string]any{{"digest": uAssign["digest"], "candidateSha": broken, "citations": []string{}, "outstanding": []string{}}}
-	cliApplyPair(p, func(repo string) {
-		cliWriteFile(t, filepath.Join(repo, "u-assign.json"), tsUncited.stdout)
-		cliWriteFile(t, filepath.Join(repo, "u-res.json"), cliJSONNoEscape(t, uWorkers))
-	})
+	cliWriteFile(t, filepath.Join(p.repo, "u-assign.json"), uncited.stdout)
+	cliWriteFile(t, filepath.Join(p.repo, "u-res.json"), cliJSONNoEscape(t, uWorkers))
 	cliParity(t, p, "handoff-check-uncited-broken", []string{"handoff", "check", "--file", "u-assign.json", "--results", "u-res.json", "--head", "broken"}, cliCompareOpts{normalizeElapsed: true, checkWorktrees: true})
 
 	// Duplicate citation, outstanding work, non-descendant, no changes, unexpected path.
@@ -2707,14 +2418,12 @@ func TestCLIHandoff(t *testing.T) {
 	noChgWorkers := []map[string]any{{"digest": a0["digest"], "candidateSha": base, "citations": []string{id}, "outstanding": []string{}}}
 	nonDescWorkers := []map[string]any{{"digest": a0["digest"], "candidateSha": p.base, "citations": []string{id}, "outstanding": []string{}}}
 	moveWorkers := []map[string]any{{"digest": a0["digest"], "candidateSha": move, "citations": []string{id}, "outstanding": []string{}}}
-	cliApplyPair(p, func(repo string) {
-		cliWriteFile(t, filepath.Join(repo, "a0.json"), cliJSONNoEscape(t, []any{a0}))
-		cliWriteFile(t, filepath.Join(repo, "dup.json"), cliJSONNoEscape(t, dupWorkers))
-		cliWriteFile(t, filepath.Join(repo, "out.json"), cliJSONNoEscape(t, outWorkers))
-		cliWriteFile(t, filepath.Join(repo, "nochg.json"), cliJSONNoEscape(t, noChgWorkers))
-		cliWriteFile(t, filepath.Join(repo, "nondesc.json"), cliJSONNoEscape(t, nonDescWorkers))
-		cliWriteFile(t, filepath.Join(repo, "move.json"), cliJSONNoEscape(t, moveWorkers))
-	})
+	cliWriteFile(t, filepath.Join(p.repo, "a0.json"), cliJSONNoEscape(t, []any{a0}))
+	cliWriteFile(t, filepath.Join(p.repo, "dup.json"), cliJSONNoEscape(t, dupWorkers))
+	cliWriteFile(t, filepath.Join(p.repo, "out.json"), cliJSONNoEscape(t, outWorkers))
+	cliWriteFile(t, filepath.Join(p.repo, "nochg.json"), cliJSONNoEscape(t, noChgWorkers))
+	cliWriteFile(t, filepath.Join(p.repo, "nondesc.json"), cliJSONNoEscape(t, nonDescWorkers))
+	cliWriteFile(t, filepath.Join(p.repo, "move.json"), cliJSONNoEscape(t, moveWorkers))
 	cliParity(t, p, "handoff-dup-citation", []string{"handoff", "check", "--file", "a0.json", "--results", "dup.json", "--head", "worker-0"}, cliCompareOpts{})
 	cliParity(t, p, "handoff-outstanding", []string{"handoff", "check", "--file", "a0.json", "--results", "out.json", "--head", "worker-0"}, cliCompareOpts{})
 	cliParity(t, p, "handoff-no-changes", []string{"handoff", "check", "--file", "a0.json", "--results", "nochg.json", "--head", "main"}, cliCompareOpts{})
@@ -2723,57 +2432,51 @@ func TestCLIHandoff(t *testing.T) {
 
 	// coverageReduced needs explicit --resolve token bound to exact candidate SHA.
 	wideTask := []map[string]any{{"goal": "Wide", "paths": []string{"src/api"}, "acceptanceCriteria": []string{"ok"}, "receiptIds": []string{id}}}
-	cliApplyPair(p, func(repo string) { cliWriteFile(t, filepath.Join(repo, "wide.json"), cliJSONNoEscape(t, wideTask)) })
-	tsWide, _ := cliParity(t, p, "handoff-create-wide", []string{"handoff", "create", "--file", "wide.json"}, cliCompareOpts{})
-	wideAssign := cliDecodeJSON(t, tsWide.stdout).([]any)[0].(map[string]any)
+	cliWriteFile(t, filepath.Join(p.repo, "wide.json"), cliJSONNoEscape(t, wideTask))
+	wide := cliParity(t, p, "handoff-create-wide", []string{"handoff", "create", "--file", "wide.json"}, cliCompareOpts{})
+	wideAssign := cliDecodeJSON(t, wide.stdout).([]any)[0].(map[string]any)
 	wideRes := []map[string]any{{"digest": wideAssign["digest"], "candidateSha": move, "citations": []string{id}, "outstanding": []string{}}}
-	cliApplyPair(p, func(repo string) {
-		cliWriteFile(t, filepath.Join(repo, "w-assign.json"), tsWide.stdout)
-		cliWriteFile(t, filepath.Join(repo, "w-res.json"), cliJSONNoEscape(t, wideRes))
-	})
-	tsRed, _ := cliParity(t, p, "handoff-coverage-reduced", []string{"handoff", "check", "--file", "w-assign.json", "--results", "w-res.json", "--head", "move"}, cliCompareOpts{normalizeElapsed: true, checkWorktrees: true})
-	if tsRed.code != 5 {
-		t.Fatalf("coverageReduced expected exit 5, got %d", tsRed.code)
+	cliWriteFile(t, filepath.Join(p.repo, "w-assign.json"), wide.stdout)
+	cliWriteFile(t, filepath.Join(p.repo, "w-res.json"), cliJSONNoEscape(t, wideRes))
+	red := cliParity(t, p, "handoff-coverage-reduced", []string{"handoff", "check", "--file", "w-assign.json", "--results", "w-res.json", "--head", "move"}, cliCompareOpts{normalizeElapsed: true, checkWorktrees: true})
+	if red.code != 5 {
+		t.Fatalf("coverageReduced expected exit 5, got %d", red.code)
 	}
-	redObj := cliDecodeJSONObject(t, tsRed.stdout)
+	redObj := cliDecodeJSONObject(t, red.stdout)
 	token := cliAsString(t, redObj["checks"].([]any)[0].(map[string]any)["resolution"])
-	tsResolved, _ := cliParity(t, p, "handoff-resolved", []string{"handoff", "check", "--file", "w-assign.json", "--results", "w-res.json", "--head", "move", "--resolve", token}, cliCompareOpts{normalizeElapsed: true, checkWorktrees: true})
-	if tsResolved.code != 0 {
-		t.Errorf("resolved handoff expected exit 0, got %d", tsResolved.code)
+	resolved := cliParity(t, p, "handoff-resolved", []string{"handoff", "check", "--file", "w-assign.json", "--results", "w-res.json", "--head", "move", "--resolve", token}, cliCompareOpts{normalizeElapsed: true, checkWorktrees: true})
+	if resolved.code != 0 {
+		t.Errorf("resolved handoff expected exit 0, got %d", resolved.code)
 	}
 	// One more commit on move invalidates the resolution token.
 	var nextMove string
-	cliApplyPair(p, func(repo string) {
-		cliGit(t, p.cfg, repo, "switch", "-q", "move")
-		nextMove = cliCommit(t, p.cfg, repo, map[string]*string{refunds: cliStrPtr(cliNewOrders + "\n")}, "Revise")
-		cliGit(t, p.cfg, repo, "switch", "-q", "main")
-		nextRes := []map[string]any{{"digest": wideAssign["digest"], "candidateSha": nextMove, "citations": []string{id}, "outstanding": []string{}}}
-		cliWriteFile(t, filepath.Join(repo, "w-res2.json"), cliJSONNoEscape(t, nextRes))
-	})
-	tsStaleTok, _ := cliParity(t, p, "handoff-stale-token", []string{"handoff", "check", "--file", "w-assign.json", "--results", "w-res2.json", "--head", "move", "--resolve", token}, cliCompareOpts{normalizeElapsed: true, checkWorktrees: true})
-	if tsStaleTok.code != 5 {
-		t.Errorf("stale token expected exit 5, got %d", tsStaleTok.code)
+	cliGit(t, p.cfg, p.repo, "switch", "-q", "move")
+	nextMove = cliCommit(t, p.cfg, p.repo, map[string]*string{refunds: cliStrPtr(cliNewOrders + "\n")}, "Revise")
+	cliGit(t, p.cfg, p.repo, "switch", "-q", "main")
+	nextRes := []map[string]any{{"digest": wideAssign["digest"], "candidateSha": nextMove, "citations": []string{id}, "outstanding": []string{}}}
+	cliWriteFile(t, filepath.Join(p.repo, "w-res2.json"), cliJSONNoEscape(t, nextRes))
+	staleTok := cliParity(t, p, "handoff-stale-token", []string{"handoff", "check", "--file", "w-assign.json", "--results", "w-res2.json", "--head", "move", "--resolve", token}, cliCompareOpts{normalizeElapsed: true, checkWorktrees: true})
+	if staleTok.code != 5 {
+		t.Errorf("stale token expected exit 5, got %d", staleTok.code)
 	}
 
 	// Revoking receipt invalidates check and leaves zero checked proofs inconclusive with no resolution token.
-	cliApplyPair(p, func(repo string) { cliRecord(t, repo, map[string]any{"type": "revoked", "receiptId": id}) })
+	cliRecord(t, p.repo, map[string]any{"type": "revoked", "receiptId": id})
 	cliParity(t, p, "handoff-revoked-cite", []string{"handoff", "check", "--file", "a0.json", "--results", "dup.json", "--head", "worker-0"}, cliCompareOpts{})
 	uZero := []map[string]any{{"digest": uAssign["digest"], "candidateSha": w0, "citations": []string{}, "outstanding": []string{}}}
-	cliApplyPair(p, func(repo string) { cliWriteFile(t, filepath.Join(repo, "u-zero.json"), cliJSONNoEscape(t, uZero)) })
+	cliWriteFile(t, filepath.Join(p.repo, "u-zero.json"), cliJSONNoEscape(t, uZero))
 	cliParity(t, p, "handoff-zero-checked", []string{"handoff", "check", "--file", "u-assign.json", "--results", "u-zero.json", "--head", "worker-0"}, cliCompareOpts{normalizeElapsed: true, checkWorktrees: true})
 }
 
 func TestCLIRevoke(t *testing.T) {
-	p := cliNewPair(t)
-	cliApplyPair(p, func(repo string) {
-		cliRecord(t, repo, map[string]any{"type": "receipt", "id": "PM-0000000000000001", "ruleKey": "k.v", "verdict": "verified"})
-		cliRecord(t, repo, map[string]any{"type": "receipt", "id": "PM-0000000000000002", "ruleKey": "k.s", "verdict": "verified"})
-		cliRecord(t, repo, map[string]any{"type": "shared", "receiptId": "PM-0000000000000002"})
-		cliRecord(t, repo, map[string]any{"type": "receipt", "id": "PM-0000000000000003", "ruleKey": "k.s", "verdict": "verified"})
-		cliRecord(t, repo, map[string]any{"type": "shared", "receiptId": "PM-0000000000000003"})
-		cliRecord(t, repo, map[string]any{"type": "receipt", "id": "PM-0000000000000004", "ruleKey": "k.r", "verdict": "rejected"})
-		cliRecord(t, repo, map[string]any{"type": "receipt", "id": "PM-0000000000000005", "ruleKey": "k.i", "verdict": "inconclusive"})
-	})
+	p := cliNewFixture(t)
+	cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": "PM-0000000000000001", "ruleKey": "k.v", "verdict": "verified"})
+	cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": "PM-0000000000000002", "ruleKey": "k.s", "verdict": "verified"})
+	cliRecord(t, p.repo, map[string]any{"type": "shared", "receiptId": "PM-0000000000000002"})
+	cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": "PM-0000000000000003", "ruleKey": "k.s", "verdict": "verified"})
+	cliRecord(t, p.repo, map[string]any{"type": "shared", "receiptId": "PM-0000000000000003"})
+	cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": "PM-0000000000000004", "ruleKey": "k.r", "verdict": "rejected"})
+	cliRecord(t, p.repo, map[string]any{"type": "receipt", "id": "PM-0000000000000005", "ruleKey": "k.i", "verdict": "inconclusive"})
 	opts := cliCompareOpts{chainLedger: true}
 	cliParity(t, p, "revoke-missing", []string{"revoke", "PM-ffffffffffffffff", "--reason", "nope"}, opts)
 	cliParity(t, p, "revoke-verified", []string{"revoke", "PM-0000000000000001", "--reason", "outdated"}, opts)
@@ -2787,15 +2490,13 @@ func TestCLIRevoke(t *testing.T) {
 
 func TestCLIAudit(t *testing.T) {
 	// Missing ledger exits 0 with 0 records.
-	p0 := cliNewPair(t)
+	p0 := cliNewFixture(t)
 	cliParity(t, p0, "audit-empty", []string{"audit"}, cliCompareOpts{})
 
 	// Valid complex ledger including inconclusive retry and flaky 20-seed proof.
-	cliApplyPair(p0, func(repo string) {
-		cliRecord(t, repo, map[string]any{"type": "note", "n": 0})
-		cliRecord(t, repo, map[string]any{"type": "receipt", "id": "a", "ruleKey": "shop", "verdict": "inconclusive"})
-		cliSeedVerified(t, repo, "shop", "Claim", "Reason", []string{"src"}, strings.Repeat("a", 40), "cli", "p", cliBoolPtr(true), nil, "fail")
-	})
+	cliRecord(t, p0.repo, map[string]any{"type": "note", "n": 0})
+	cliRecord(t, p0.repo, map[string]any{"type": "receipt", "id": "a", "ruleKey": "shop", "verdict": "inconclusive"})
+	cliSeedVerified(t, p0.repo, "shop", "Claim", "Reason", []string{"src"}, strings.Repeat("a", 40), "cli", "p", cliBoolPtr(true), nil, "fail")
 	cliParity(t, p0, "audit-valid-complex", []string{"audit"}, cliCompareOpts{})
 
 	// Recoverable torn tails exit 0 with droppedTail: true without modifying the file.
@@ -2806,14 +2507,12 @@ func TestCLIAudit(t *testing.T) {
 		"no-close":   `{"type":"note"`,
 	} {
 		t.Run("torn-"+name, func(t *testing.T) {
-			p := cliNewPair(t)
-			cliApplyPair(p, func(repo string) {
-				cliRecord(t, repo, map[string]any{"type": "note"})
-				cliWriteFile(t, cliLedgerPath(repo), cliReadFile(t, cliLedgerPath(repo))+partial)
-			})
-			tsRes, _ := cliParity(t, p, "audit-torn-"+name, []string{"audit"}, cliCompareOpts{})
-			if tsRes.code != 0 {
-				t.Errorf("recoverable torn tail %q expected exit 0, got %d", partial, tsRes.code)
+			p := cliNewFixture(t)
+			cliRecord(t, p.repo, map[string]any{"type": "note"})
+			cliWriteFile(t, cliLedgerPath(p.repo), cliReadFile(t, cliLedgerPath(p.repo))+partial)
+			res := cliParity(t, p, "audit-torn-"+name, []string{"audit"}, cliCompareOpts{})
+			if res.code != 0 {
+				t.Errorf("recoverable torn tail %q expected exit 0, got %d", partial, res.code)
 			}
 		})
 	}
@@ -2826,52 +2525,44 @@ func TestCLIAudit(t *testing.T) {
 		"bad-crlf-line": "{bad\r\n",
 	} {
 		t.Run("bad-tail-"+name, func(t *testing.T) {
-			p := cliNewPair(t)
-			cliApplyPair(p, func(repo string) {
-				cliRecord(t, repo, map[string]any{"type": "note"})
-				cliWriteFile(t, cliLedgerPath(repo), cliReadFile(t, cliLedgerPath(repo))+rawTail)
-			})
-			tsRes, _ := cliParity(t, p, "audit-bad-"+name, []string{"audit"}, cliCompareOpts{})
-			if tsRes.code != 1 {
-				t.Errorf("bad tail %q expected exit 1, got %d", rawTail, tsRes.code)
+			p := cliNewFixture(t)
+			cliRecord(t, p.repo, map[string]any{"type": "note"})
+			cliWriteFile(t, cliLedgerPath(p.repo), cliReadFile(t, cliLedgerPath(p.repo))+rawTail)
+			res := cliParity(t, p, "audit-bad-"+name, []string{"audit"}, cliCompareOpts{})
+			if res.code != 1 {
+				t.Errorf("bad tail %q expected exit 1, got %d", rawTail, res.code)
 			}
 		})
 	}
 
 	// Complete record missing final newline exits 1.
 	t.Run("missing-newline", func(t *testing.T) {
-		p := cliNewPair(t)
-		cliApplyPair(p, func(repo string) {
-			cliRecord(t, repo, map[string]any{"type": "note"})
-			raw := cliReadFile(t, cliLedgerPath(repo))
-			cliWriteFile(t, cliLedgerPath(repo), strings.TrimSuffix(raw, "\n"))
-		})
-		tsRes, _ := cliParity(t, p, "audit-missing-newline", []string{"audit"}, cliCompareOpts{})
-		if tsRes.code != 1 {
-			t.Errorf("missing newline expected exit 1, got %d", tsRes.code)
+		p := cliNewFixture(t)
+		cliRecord(t, p.repo, map[string]any{"type": "note"})
+		raw := cliReadFile(t, cliLedgerPath(p.repo))
+		cliWriteFile(t, cliLedgerPath(p.repo), strings.TrimSuffix(raw, "\n"))
+		res := cliParity(t, p, "audit-missing-newline", []string{"audit"}, cliCompareOpts{})
+		if res.code != 1 {
+			t.Errorf("missing newline expected exit 1, got %d", res.code)
 		}
 	})
 
 	// Tampered field triggers hash mismatch (exit 1).
 	t.Run("hash-mismatch", func(t *testing.T) {
-		p := cliNewPair(t)
-		cliApplyPair(p, func(repo string) {
-			cliRecord(t, repo, map[string]any{"type": "note", "n": 5})
-			raw := cliReadFile(t, cliLedgerPath(repo))
-			cliWriteFile(t, cliLedgerPath(repo), strings.Replace(raw, `"n":5`, `"n":6`, 1))
-		})
+		p := cliNewFixture(t)
+		cliRecord(t, p.repo, map[string]any{"type": "note", "n": 5})
+		raw := cliReadFile(t, cliLedgerPath(p.repo))
+		cliWriteFile(t, cliLedgerPath(p.repo), strings.Replace(raw, `"n":5`, `"n":6`, 1))
 		cliParity(t, p, "audit-hash-mismatch", []string{"audit"}, cliCompareOpts{})
 	})
 
 	// Forged receipt ID on intact chain exits 1.
 	t.Run("forged-id", func(t *testing.T) {
-		p := cliNewPair(t)
-		cliApplyPair(p, func(repo string) {
-			cliRecord(t, repo, map[string]any{
-				"type": "receipt", "id": "PM-0000000000000000", "ruleKey": "shop", "claim": "c", "reason": "r",
-				"paths": []string{"src"}, "baseSha": strings.Repeat("a", 40), "patchHash": strings.Repeat("b", 64), "policy": 1,
-				"verdict": "rejected", "tests": []any{},
-			})
+		p := cliNewFixture(t)
+		cliRecord(t, p.repo, map[string]any{
+			"type": "receipt", "id": "PM-0000000000000000", "ruleKey": "shop", "claim": "c", "reason": "r",
+			"paths": []string{"src"}, "baseSha": strings.Repeat("a", 40), "patchHash": strings.Repeat("b", 64), "policy": 1,
+			"verdict": "rejected", "tests": []any{},
 		})
 		cliParity(t, p, "audit-forged-id", []string{"audit"}, cliCompareOpts{})
 	})
@@ -2903,12 +2594,10 @@ func TestCLIAudit(t *testing.T) {
 	}
 	for name, entries := range transitions {
 		t.Run("transition-"+name, func(t *testing.T) {
-			p := cliNewPair(t)
-			cliApplyPair(p, func(repo string) {
-				for _, e := range entries {
-					cliRecord(t, repo, e)
-				}
-			})
+			p := cliNewFixture(t)
+			for _, e := range entries {
+				cliRecord(t, p.repo, e)
+			}
 			cliParity(t, p, "audit-"+name, []string{"audit"}, cliCompareOpts{})
 		})
 	}
@@ -2928,64 +2617,56 @@ func TestCLIAudit(t *testing.T) {
 	}
 	for name, e := range badEv {
 		t.Run("evidence-"+name, func(t *testing.T) {
-			p := cliNewPair(t)
-			cliApplyPair(p, func(repo string) {
-				entry := map[string]any{"type": "receipt", "id": "a", "ruleKey": "shop", "verdict": "verified"}
-				if e == "flaky3" {
-					entry["flaky"] = true
-					entry["evidence"] = ev
-				} else if e != nil {
-					entry["evidence"] = e
-				}
-				cliRecord(t, repo, entry)
-			})
+			p := cliNewFixture(t)
+			entry := map[string]any{"type": "receipt", "id": "a", "ruleKey": "shop", "verdict": "verified"}
+			if e == "flaky3" {
+				entry["flaky"] = true
+				entry["evidence"] = ev
+			} else if e != nil {
+				entry["evidence"] = e
+			}
+			cliRecord(t, p.repo, entry)
 			cliParity(t, p, "audit-ev-"+name, []string{"audit"}, cliCompareOpts{})
 		})
 	}
 }
 
 func TestCLIDoctor(t *testing.T) {
-	p := cliNewPair(t)
+	p := cliNewFixture(t)
 	// Healthy repo, missing Meko creds -> exit 4.
-	tsDoc, _ := cliParity(t, p, "doctor-no-creds", []string{"doctor"}, cliCompareOpts{})
-	if tsDoc.code != 4 {
-		t.Errorf("doctor without creds expected exit 4, got %d", tsDoc.code)
+	doc := cliParity(t, p, "doctor-no-creds", []string{"doctor"}, cliCompareOpts{})
+	if doc.code != 4 {
+		t.Errorf("doctor without creds expected exit 4, got %d", doc.code)
 	}
 
 	// Empty ledger doctor --rules -> exit 0.
 	cliParity(t, p, "doctor-rules-empty", []string{"doctor", "--rules"}, cliCompareOpts{})
 	cliParity(t, p, "doctor-rules-bad-ref", []string{"doctor", "--rules", "--ref", "absent"}, cliCompareOpts{})
 
-	dec := cliMakeDecision(t, p.cfg, p.tsRepo, p.base, cliGoodChange(), nil)
+	dec := cliMakeDecision(t, p.cfg, p.repo, p.base, cliGoodChange(), nil)
 	tests := []map[string]any{{"path": "test/error-envelope.test.js", "content": cliEnvelopeTest}}
-	cliApplyPair(p, func(repo string) {
-		cliSeedVerified(t, repo, "api.error-envelope", cliAsString(t, dec["claim"]), cliAsString(t, dec["reason"]), []string{"src/api"}, p.base, "claude_code", cliAsString(t, dec["patch"]), nil, tests, "orders.js must return")
-		cliCommit(t, p.cfg, repo, cliGoodChange(), "Use coded errors")
-	})
+	cliSeedVerified(t, p.repo, "api.error-envelope", cliAsString(t, dec["claim"]), cliAsString(t, dec["reason"]), []string{"src/api"}, p.base, "claude_code", cliAsString(t, dec["patch"]), nil, tests, "orders.js must return")
+	cliCommit(t, p.cfg, p.repo, cliGoodChange(), "Use coded errors")
 	cliParity(t, p, "doctor-rules-pass", []string{"doctor", "--rules"}, cliCompareOpts{checkWorktrees: true})
 
 	// Add an erroring rule -> exit 5.
-	cliApplyPair(p, func(repo string) {
-		cliRecord(t, repo, map[string]any{
-			"type": "receipt", "id": "PM-0123456789abcdef", "ruleKey": "shop.config", "claim": "The configuration loads", "verdict": "verified",
-			"tests": []map[string]any{{"path": "test/config.test.js", "content": "import { test } from 'node:test';\ntest('config', () => { throw new Error('Missing configuration'); });"}},
-		})
+	cliRecord(t, p.repo, map[string]any{
+		"type": "receipt", "id": "PM-0123456789abcdef", "ruleKey": "shop.config", "claim": "The configuration loads", "verdict": "verified",
+		"tests": []map[string]any{{"path": "test/config.test.js", "content": "import { test } from 'node:test';\ntest('config', () => { throw new Error('Missing configuration'); });"}},
 	})
-	ts5, _ := cliParity(t, p, "doctor-rules-mixed-error", []string{"doctor", "--rules"}, cliCompareOpts{checkWorktrees: true})
+	ts5 := cliParity(t, p, "doctor-rules-mixed-error", []string{"doctor", "--rules"}, cliCompareOpts{checkWorktrees: true})
 	if ts5.code != 5 {
 		t.Errorf("doctor --rules with error expected exit 5, got %d", ts5.code)
 	}
 	// At base ref, rule is broken AND other errors -> exit 3 (broken beats couldNotCheck).
-	ts3, _ := cliParity(t, p, "doctor-rules-broken-and-error", []string{"doctor", "--rules", "--ref", p.base}, cliCompareOpts{checkWorktrees: true, normalizeDoctorHint: true})
+	ts3 := cliParity(t, p, "doctor-rules-broken-and-error", []string{"doctor", "--rules", "--ref", p.base}, cliCompareOpts{checkWorktrees: true})
 	if ts3.code != 3 {
 		t.Errorf("doctor --rules with broken expected exit 3, got %d", ts3.code)
 	}
 
 	// Corrupted ledger AND missing Meko creds -> exit 1 (local failure beats exit 4).
-	cliApplyPair(p, func(repo string) {
-		cliWriteFile(t, cliLedgerPath(repo), "{bad\n")
-	})
-	ts1, _ := cliParity(t, p, "doctor-corrupt-ledger", []string{"doctor"}, cliCompareOpts{})
+	cliWriteFile(t, cliLedgerPath(p.repo), "{bad\n")
+	ts1 := cliParity(t, p, "doctor-corrupt-ledger", []string{"doctor"}, cliCompareOpts{})
 	if ts1.code != 1 {
 		t.Errorf("doctor corrupt ledger expected exit 1, got %d", ts1.code)
 	}
@@ -2993,7 +2674,7 @@ func TestCLIDoctor(t *testing.T) {
 }
 
 func TestMCPLineParity(t *testing.T) {
-	p := cliNewPair(t)
+	p := cliNewFixture(t)
 	ping := func(repo, exe string, args ...string) string {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -3017,16 +2698,15 @@ func TestMCPLineParity(t *testing.T) {
 		check(t, err)
 		return line
 	}
-	want := ping(p.tsRepo, p.cfg.nodeBin, p.cfg.tsCLI, "mcp")
-	if got := ping(p.goRepo, p.cfg.goBin, "mcp"); got != want || want == "" {
-		t.Fatalf("MCP ping Go %q TS %q", got, want)
-	}
+	want := recordedText(t, "mcp-ping")
+	got := ping(p.repo, p.cfg.goBin, "mcp")
+	compareRecordedText(t, got, want)
 }
 
 func TestCLIMCP(t *testing.T) {
 	t.Run("handshake-malformed-and-tools", func(t *testing.T) {
-		p := cliNewPair(t)
-		dec := cliMakeDecision(t, p.cfg, p.tsRepo, p.base, cliGoodChange(), map[string]any{
+		p := cliNewFixture(t)
+		dec := cliMakeDecision(t, p.cfg, p.repo, p.base, cliGoodChange(), map[string]any{
 			"claim": "Return \"é\"\nwith 🧭 and \\.",
 		})
 		reqs := []string{
@@ -3053,25 +2733,9 @@ func TestCLIMCP(t *testing.T) {
 			`{"jsonrpc":"2.0","id":"no-creds","method":"tools/call","params":{"name":"recall_decisions","arguments":{"query":"x"}}}`,
 			`{"jsonrpc":"2.0","id":"alive","method":"ping"}`,
 		}
-		tsReplies, goReplies := cliMCPExchange(t, p, "mcp-malformed", reqs, nil)
-		for i := range tsReplies {
-			if tsReplies[i]["id"] == "list" {
-				result := tsReplies[i]["result"].(map[string]any)
-				resume := cliDecodeJSONObject(t, `{
-					"name": "resume",
-					"description": "Resume offline with the task goal, open work, rules replayed at HEAD and changed paths.",
-					"inputSchema": {
-						"type": "object",
-						"additionalProperties": false,
-						"properties": {
-							"since": {"type":"string","description":"Commit or ref for changed paths. Defaults to the goal commit or HEAD."},
-							"maxBytes": {"type":"integer","minimum":0,"maximum":9007199254740991,"default":4000}
-						}
-					}
-				}`)
-				result["tools"] = append(result["tools"].([]any), resume)
-			}
-			cliAssertMCPTextEqual(t, fmt.Sprintf("reply-%d", i), tsReplies[i], goReplies[i], p.tsRepo, p.goRepo, nil, nil)
+		replies := cliMCPExchange(t, p, "mcp-malformed", reqs, nil)
+		for i, reply := range replies {
+			cliAssertMCPReply(t, fmt.Sprintf("reply-%d", i), reply, p.repo, nil)
 		}
 
 		// Invalid recall_decisions argument types + spoofed source + both/neither + error payload.
@@ -3091,15 +2755,14 @@ func TestCLIMCP(t *testing.T) {
 			// Submit valid decision through MCP and read it back via get_receipt.
 			cliJSONNoEscape(t, map[string]any{"jsonrpc": "2.0", "id": 13, "method": "tools/call", "params": map[string]any{"name": "submit_decision", "arguments": dec}}),
 		}
-		tsR, goR := cliMCPExchange(t, p, "mcp-recall-submit", recallReqs, nil)
-		tsRecs, tsH, _ := cliVerifyLedger(t, "mcp-ts", cliLedgerPath(p.tsRepo))
-		goRecs, goH, _ := cliVerifyLedger(t, "mcp-go", cliLedgerPath(p.goRepo))
-		cliCompareRecords(t, "mcp-submit", "ledger", tsRecs, goRecs, true, true, p.tsRepo, p.goRepo, tsH, goH)
-		for i := range tsR {
-			cliAssertMCPTextEqual(t, fmt.Sprintf("recall-reply-%d", i), tsR[i], goR[i], p.tsRepo, p.goRepo, tsH, goH)
+		replies = cliMCPExchange(t, p, "mcp-recall-submit", recallReqs, nil)
+		records, hashes, exists := cliVerifyLedger(t, "mcp-submit", cliLedgerPath(p.repo))
+		cliCompareRecords(t, "mcp-submit", "ledger", p.repo, records, exists, hashes)
+		for i, reply := range replies {
+			cliAssertMCPReply(t, fmt.Sprintf("recall-reply-%d", i), reply, p.repo, hashes)
 		}
 
-		subText := tsR[len(tsR)-1]["result"].(map[string]any)["content"].([]any)[0].(map[string]any)["text"].(string)
+		subText := replies[len(replies)-1]["result"].(map[string]any)["content"].([]any)[0].(map[string]any)["text"].(string)
 		id := cliAsString(t, cliDecodeJSONObject(t, subText)["id"])
 		getReqs := []string{
 			cliJSONNoEscape(t, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": "get_receipt", "arguments": map[string]any{"id": []string{id}}}}),
@@ -3107,22 +2770,20 @@ func TestCLIMCP(t *testing.T) {
 			cliJSONNoEscape(t, map[string]any{"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": map[string]any{"name": "get_receipt", "arguments": map[string]any{"id": "PM-ffffffffffffffff"}}}),
 			cliJSONNoEscape(t, map[string]any{"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": map[string]any{"name": "get_receipt", "arguments": map[string]any{"id": id}}}),
 		}
-		tsG, goG := cliMCPExchange(t, p, "mcp-get-receipt", getReqs, nil)
-		for i := range tsG {
-			cliAssertMCPTextEqual(t, fmt.Sprintf("get-reply-%d", i), tsG[i], goG[i], p.tsRepo, p.goRepo, tsH, goH)
+		replies = cliMCPExchange(t, p, "mcp-get-receipt", getReqs, nil)
+		for i, reply := range replies {
+			cliAssertMCPReply(t, fmt.Sprintf("get-reply-%d", i), reply, p.repo, hashes)
 		}
 	})
 
 	t.Run("brief-tools-and-env-override-defense", func(t *testing.T) {
-		p := cliNewPair(t)
-		cliApplyPair(p, func(repo string) {
-			cliWriteFile(t, filepath.Join(repo, ".env"), "GIT_COMMON_DIR=redirect\n")
-		})
+		p := cliNewFixture(t)
+		cliWriteFile(t, filepath.Join(p.repo, ".env"), "GIT_COMMON_DIR=redirect\n")
 		// get_brief before goal returns "".
-		tsEmpty, goEmpty := cliMCPExchange(t, p, "mcp-brief-empty", []string{
+		empty := cliMCPExchange(t, p, "mcp-brief-empty", []string{
 			`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_brief","arguments":{}}}`,
 		}, nil)
-		cliAssertMCPTextEqual(t, "brief-empty", tsEmpty[0], goEmpty[0], p.tsRepo, p.goRepo, nil, nil)
+		cliAssertMCPReply(t, "brief-empty", empty[0], p.repo, nil)
 
 		cliParity(t, p, "mcp-seed-goal", []string{"brief", "goal", "Original"}, cliCompareOpts{chainBrief: true})
 
@@ -3145,60 +2806,27 @@ func TestCLIMCP(t *testing.T) {
 			`{"jsonrpc":"2.0","id":16,"method":"tools/call","params":{"name":"update_brief","arguments":{"action":"add","kind":"done","text":"Late","goalId":"stale"}}}`,
 			`{"jsonrpc":"2.0","id":17,"method":"tools/call","params":{"name":"update_brief","arguments":{"action":"close","id":"unknown","goalId":"stale"}}}`,
 		}
-		tsB, goB := cliMCPExchange(t, p, "mcp-brief-ops", reqs, map[string]string{"GIT_COMMON_DIR": filepath.Join(p.root, "evil")})
-		tsRecs, tsID, tsH, tsOK := cliVerifyBrief(t, "mcp-brief-ts", cliBriefPath(p.tsRepo))
-		goRecs, goID, goH, goOK := cliVerifyBrief(t, "mcp-brief-go", cliBriefPath(p.goRepo))
-		tsMap := map[string]string{}
-		goMap := map[string]string{}
-		for k, v := range tsID {
-			tsMap[k] = v
-		}
-		for k, v := range tsH {
-			tsMap[k] = v
-		}
-		for k, v := range goID {
-			goMap[k] = v
-		}
-		for k, v := range goH {
-			goMap[k] = v
-		}
-		cliCompareRecords(t, "mcp-brief", "brief", tsRecs, goRecs, tsOK, goOK, p.tsRepo, p.goRepo, tsMap, goMap)
-		for i := range tsB {
-			cliAssertMCPTextEqual(t, fmt.Sprintf("brief-reply-%d", i), tsB[i], goB[i], p.tsRepo, p.goRepo, tsMap, goMap)
+		replies := cliMCPExchange(t, p, "mcp-brief-ops", reqs, map[string]string{"GIT_COMMON_DIR": filepath.Join(p.root, "evil")})
+		records, ids, hashes, exists := cliVerifyBrief(t, "mcp-brief", cliBriefPath(p.repo))
+		maps.Copy(ids, hashes)
+		cliCompareRecords(t, "mcp-brief", "brief", p.repo, records, exists, ids)
+		for i, reply := range replies {
+			cliAssertMCPReply(t, fmt.Sprintf("brief-reply-%d", i), reply, p.repo, ids)
 		}
 
-		// Close the open next note added via MCP (records agent: "mcp"), sending each repo its own verified ID.
-		tsNextID := tsB[0]["result"].(map[string]any)["content"].([]any)[0].(map[string]any)["text"].(string)
-		goNextID := goB[0]["result"].(map[string]any)["content"].([]any)[0].(map[string]any)["text"].(string)
-		tsCloseIn := cliJSONNoEscape(t, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": "update_brief", "arguments": map[string]any{"action": "close", "id": tsNextID}}}) + "\n"
-		goCloseIn := cliJSONNoEscape(t, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": "update_brief", "arguments": map[string]any{"action": "close", "id": goNextID}}}) + "\n"
-		tsCloseRes := cliRun(t, p.cfg, p.tsRepo, false, []string{"mcp"}, tsCloseIn, nil, nil)
-		goCloseRes := cliRun(t, p.cfg, p.goRepo, true, []string{"mcp"}, goCloseIn, nil, nil)
-		if tsCloseRes.code != 0 || goCloseRes.code != 0 || tsCloseRes.stderr != goCloseRes.stderr {
-			t.Errorf("mcp close process mismatch: ts=(%d,%q) go=(%d,%q)", tsCloseRes.code, tsCloseRes.stderr, goCloseRes.code, goCloseRes.stderr)
+		nextID := replies[0]["result"].(map[string]any)["content"].([]any)[0].(map[string]any)["text"].(string)
+		closeIn := cliJSONNoEscape(t, map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": "update_brief", "arguments": map[string]any{"action": "close", "id": nextID}}}) + "\n"
+		closed := cliRun(t, p.cfg, p.repo, []string{"mcp"}, closeIn, nil, nil)
+		if closed.code != 0 || closed.stderr != "" {
+			t.Errorf("MCP close returned %+v", closed)
 		}
-		tsCloseReply := cliDecodeJSONObject(t, strings.TrimSpace(tsCloseRes.stdout))
-		goCloseReply := cliDecodeJSONObject(t, strings.TrimSpace(goCloseRes.stdout))
-		if tsCloseReply["result"].(map[string]any)["isError"] != nil || goCloseReply["result"].(map[string]any)["isError"] != nil {
-			t.Errorf("mcp close returned isError: ts=%v go=%v", tsCloseReply, goCloseReply)
+		reply := cliDecodeJSONObject(t, strings.TrimSpace(closed.stdout))
+		if reply["result"].(map[string]any)["isError"] != nil {
+			t.Errorf("MCP close returned isError: %v", reply)
 		}
-		tsRecs2, tsID2, tsH2, tsOK2 := cliVerifyBrief(t, "mcp-close-ts", cliBriefPath(p.tsRepo))
-		goRecs2, goID2, goH2, goOK2 := cliVerifyBrief(t, "mcp-close-go", cliBriefPath(p.goRepo))
-		tsMap2 := map[string]string{}
-		goMap2 := map[string]string{}
-		for k, v := range tsID2 {
-			tsMap2[k] = v
-		}
-		for k, v := range tsH2 {
-			tsMap2[k] = v
-		}
-		for k, v := range goID2 {
-			goMap2[k] = v
-		}
-		for k, v := range goH2 {
-			goMap2[k] = v
-		}
-		cliCompareRecords(t, "mcp-brief-close", "brief", tsRecs2, goRecs2, tsOK2, goOK2, p.tsRepo, p.goRepo, tsMap2, goMap2)
-		cliAssertMCPTextEqual(t, "brief-close-reply", tsCloseReply, goCloseReply, p.tsRepo, p.goRepo, tsMap2, goMap2)
+		records, ids, hashes, exists = cliVerifyBrief(t, "mcp-close", cliBriefPath(p.repo))
+		maps.Copy(ids, hashes)
+		cliCompareRecords(t, "mcp-brief-close", "brief", p.repo, records, exists, ids)
+		cliAssertMCPReply(t, "brief-close-reply", reply, p.repo, ids)
 	})
 }

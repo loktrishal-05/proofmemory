@@ -20,7 +20,6 @@ func (s discoverySearch) Search(string, int) (any, error) {
 func TestLocalDiscoveryAndHandoffParity(t *testing.T) {
 	clearEnvironmentSecrets(t)
 	repo, base := newFixture(t)
-	tsRepo := s3CopyRepo(t, repo, base)
 	id := func(n int) string { return fmt.Sprintf("PM-%016x", n) }
 	add := func(receiptID, key, claim string, paths any, passes bool) {
 		t.Helper()
@@ -52,7 +51,6 @@ func TestLocalDiscoveryAndHandoffParity(t *testing.T) {
 	add(id(12), "malformed", "Legacy paths", "src", true)
 	add("\U0001f60a", "batchWindow", "Batch rule", []string{"ops/batches.mjs"}, true)
 	add("\ue000", "entryCursor", "Cursor rule", []string{"ops/cursor.mjs"}, true)
-	s3CopyLedger(t, repo, tsRepo)
 
 	searchAnswer := func(ids ...string) *jsjson.Object {
 		return jsjson.New("results", []any{jsjson.New("chunk_text", strings.Join(ids, " "))})
@@ -78,9 +76,7 @@ func TestLocalDiscoveryAndHandoffParity(t *testing.T) {
 		compareJSON(t, objectIDs(answer.Get("rules")), []string{id(2), id(3), id(1), id(6), id(7)})
 		compareJSON(t, objectIDs(answer.Get("notTrueHere")), []string{id(4)})
 		compareJSON(t, objectIDs(answer.Get("events")), []string{id(1), id(2), id(3), id(4), id(6), id(7), "\U0001f60a"})
-		tsAnswer := s3MustResult(t, s3Bridge(t, "recall-decisions", tsRepo, "searchAnswer", search,
-			"hasQuery", true, "query", query, "paths", paths,
-			"hasExplain", true, "explain", true, "hasMaxResponseBytes", true, "maxResponseBytes", 4096))
+		tsAnswer := s3MustResult(t, nextRecordedObject(t, "slice-recall-decisions"))
 		compareJSON(t, answer, tsAnswer)
 
 		callerSearch := jsjson.New("source", "meko", "results", []any{})
@@ -92,8 +88,7 @@ func TestLocalDiscoveryAndHandoffParity(t *testing.T) {
 		if caller.Get("localReceiptIds") != jsjson.Undefined {
 			t.Fatal("caller-supplied results triggered local discovery")
 		}
-		tsCaller := s3MustResult(t, s3Bridge(t, "recall-decisions", tsRepo,
-			"hasMekoAnswer", true, "mekoAnswer", callerSearch, "paths", paths))
+		tsCaller := s3MustResult(t, nextRecordedObject(t, "slice-recall-decisions"))
 		compareJSON(t, caller, tsCaller)
 
 		query = "offline lookup"
@@ -105,8 +100,7 @@ func TestLocalDiscoveryAndHandoffParity(t *testing.T) {
 		check(t, err)
 		compareJSON(t, pathOnly.Get("localReceiptIds"), []string{id(3)})
 		compareJSON(t, objectIDs(pathOnly.Get("rules")), []string{id(3)})
-		tsPathOnly := s3MustResult(t, s3Bridge(t, "recall-decisions", tsRepo, "searchAnswer", empty,
-			"hasQuery", true, "query", query, "paths", file))
+		tsPathOnly := s3MustResult(t, nextRecordedObject(t, "slice-recall-decisions"))
 		compareJSON(t, pathOnly, tsPathOnly)
 	})
 
@@ -121,8 +115,7 @@ func TestLocalDiscoveryAndHandoffParity(t *testing.T) {
 		check(t, err)
 		compareJSON(t, assignments[0].Get("receiptIds"), []string{id(2), id(11)})
 		compareJSON(t, assignments[1].Get("receiptIds"), []string{id(1), id(10), id(11)})
-		tsAssignments := s3MustResult(t, s3Bridge(t, "handoff-create", tsRepo, "searchAnswer", search,
-			"input", plan, "base", base, "hasQuery", true, "query", query))
+		tsAssignments := s3MustResult(t, nextRecordedObject(t, "slice-handoff-create"))
 		compareJSON(t, assignments, tsAssignments)
 	})
 }

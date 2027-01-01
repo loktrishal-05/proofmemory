@@ -1,0 +1,56 @@
+{
+  "cli-map-bad-.._outside.js": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unsafe path: ../outside.js\n"
+  },
+  "cli-map-bad-package.json": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Expected a JavaScript or TypeScript file\n"
+  },
+  "cli-map-bad-ref": {
+    "exit": 1,
+    "files": {},
+    "stdout": "",
+    "stderr": "Command failed: git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.autocrlf=false rev-parse --verify --end-of-options absent^{commit}\nfatal: Needed a single revision\n\n"
+  },
+  "cli-map-bad-src_a_b.js": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unsafe path: src/a:b.js\n"
+  },
+  "cli-map-bad-src_missing.ts": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "File not found at HEAD: src/missing.ts\n"
+  },
+  "cli-map-base": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\"file\":\"src/api/orders.js\",\"ref\":\"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\"imports\":[],\"importers\":[\"test/orders.test.js\"],\"tests\":[\"test/orders.test.js\"],\"receipts\":[{\"id\":\"one\",\"ruleKey\":\"api\",\"status\":\"revoked\"}],\"note\":\"Incomplete: misses dynamic imports, computed paths and aliases. Status comes from the ledger, without replay.\"}\n",
+    "stderr": ""
+  },
+  "cli-map-damaged-ledger": {
+    "exit": 1,
+    "files": {},
+    "stdout": "",
+    "stderr": "The ledger was changed at line 1: Invalid ledger JSON at line 1. Run \"proofmemory audit\"\n"
+  },
+  "cli-map-head": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\"file\":\"src/api/orders.js\",\"ref\":\"HEAD\",\"imports\":[\"src/api/setup.js\",\"src/api/tools/index.ts\",\"src/helper.cjs\",\"src/value.ts\"],\"importers\":[\"src/index.ts\",\"test/orders.spec.ts\",\"test/orders.test.js\",\"test/orders.test.tsx\"],\"tests\":[\"test/orders.spec.ts\",\"test/orders.test.js\",\"test/orders.test.tsx\"],\"receipts\":[{\"id\":\"one\",\"ruleKey\":\"api\",\"status\":\"revoked\"}],\"note\":\"Incomplete: misses dynamic imports, computed paths and aliases. Status comes from the ledger, without replay.\"}\n",
+    "stderr": ""
+  },
+  "cli-map-windows-unicode": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\"file\":\"src/資料 set/index.js\",\"ref\":\"HEAD\",\"imports\":[],\"importers\":[\"src/資料 set/local.js\",\"src/資料 set/sub/test.spec.ts\"],\"tests\":[\"src/資料 set/sub/test.spec.ts\"],\"receipts\":[],\"note\":\"Incomplete: misses dynamic imports, computed paths and aliases. Status comes from the ledger, without replay.\"}\n",
+    "stderr": ""
+  }
+}

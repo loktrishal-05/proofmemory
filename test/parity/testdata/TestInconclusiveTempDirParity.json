@@ -1,0 +1,27 @@
+{
+  "gate-submit": {
+    "result": {
+      "type": "receipt",
+      "id": "PM-a68193fcb8991389",
+      "ruleKey": "value.dir-import",
+      "claim": "Use directory import",
+      "reason": "Exercise temp-dir normalization",
+      "paths": [
+        "src"
+      ],
+      "baseSha": "0aa661c3b80a02343dc85b3430fec176c781adf2",
+      "agent": "codex",
+      "policy": 1,
+      "patchHash": "75cd6ffcb93dac1c53531af6b5c36450e5701239407631e504ce7031aeda64da",
+      "node": "<NODE>",
+      "platform": "<PLATFORM>",
+      "at": "<TIMESTAMP>",
+      "verdict": "inconclusive",
+      "detail": "The test did not run properly: \"Directory import '<WORKTREE>/src/dep' is not supported resolving ES modules imported from <WORKTREE>/src/value.mjs\"",
+      "tests": [],
+      "seq": 1,
+      "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "<HASH>"
+    }
+  }
+}

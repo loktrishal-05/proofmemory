@@ -1,0 +1,343 @@
+{
+  "audit-staged/cli-audit-staged": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unexpected --staged for audit\n"
+  },
+  "brief-add-missing/cli-brief-add-missing": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "KIND is required\n\n<USAGE>"
+  },
+  "brief-add-missing-text/cli-brief-add-missing-text": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "TEXT is required\n\n<USAGE>"
+  },
+  "brief-close-missing/cli-brief-close-missing": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "ID is required\n\n<USAGE>"
+  },
+  "brief-goal-missing/cli-brief-goal-missing": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "TEXT is required\n\n<USAGE>"
+  },
+  "brief-missing-sub/cli-brief-missing-sub": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Use brief goal, add, close, show or check\n"
+  },
+  "brief-other/cli-brief-other": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unexpected argument for brief: other\n"
+  },
+  "brief-other-extra/cli-brief-other-extra": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unexpected argument for brief: extra\n"
+  },
+  "counter-empty-patch/cli-counter-empty-patch": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--patch must not be empty\n"
+  },
+  "counter-missing-id/cli-counter-missing-id": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--patch is required\n\n<USAGE>"
+  },
+  "counter-missing-patch/cli-counter-missing-patch": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--patch is required\n\n<USAGE>"
+  },
+  "doctor-dup-rules/cli-doctor-dup-rules": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Duplicate --rules\n"
+  },
+  "doctor-ref-without-rules/cli-doctor-ref-without-rules": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unexpected --ref for doctor\n"
+  },
+  "handoff-bogus/cli-handoff-bogus": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Use handoff create or handoff check\n"
+  },
+  "handoff-check-missing-file/cli-handoff-check-missing-file": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--file is required\n\n<USAGE>"
+  },
+  "handoff-check-missing-results/cli-handoff-check-missing-results": {
+    "exit": 1,
+    "files": {},
+    "stdout": ""
+  },
+  "handoff-check-query-flag/cli-handoff-check-query-flag": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unexpected --query for handoff\n"
+  },
+  "handoff-create-missing-file/cli-handoff-create-missing-file": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--file is required\n\n<USAGE>"
+  },
+  "handoff-create-results-flag/cli-handoff-create-results-flag": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unexpected --results for handoff\n"
+  },
+  "handoff-missing-sub/cli-handoff-missing-sub": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Use handoff create or handoff check\n"
+  },
+  "help-flag/cli-help-flag": {
+    "exit": 0,
+    "files": {},
+    "stdout": "<USAGE>",
+    "stderr": ""
+  },
+  "hook-install-extra/cli-hook-install-extra": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unexpected argument for hook: extra\n"
+  },
+  "hook-missing-sub/cli-hook-missing-sub": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Usage: proofmemory hook install\n"
+  },
+  "hook-other/cli-hook-other": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Usage: proofmemory hook install\n"
+  },
+  "list-extra/cli-list-extra": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unexpected argument for list: extra\n"
+  },
+  "list-with-help/cli-list-with-help": {
+    "exit": 0,
+    "files": {},
+    "stdout": "<USAGE>",
+    "stderr": ""
+  },
+  "map-dup-ref/cli-map-dup-ref": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Duplicate --ref\n"
+  },
+  "map-empty-ref/cli-map-empty-ref": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--ref must not be empty\n"
+  },
+  "map-missing-file/cli-map-missing-file": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "FILE is required\n\n<USAGE>"
+  },
+  "mcp-config-extra/cli-mcp-config-extra": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unexpected argument for mcp-config: extra\n"
+  },
+  "mcp-config-flag/cli-mcp-config-flag": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unexpected --rules for mcp-config\n"
+  },
+  "mcp-extra/cli-mcp-extra": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unexpected argument for mcp: extra\n"
+  },
+  "no-args/cli-no-args": {
+    "exit": 2,
+    "files": {},
+    "stdout": "<USAGE>",
+    "stderr": ""
+  },
+  "proto-constructor/cli-proto-constructor": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unknown command: constructor\n\n<USAGE>"
+  },
+  "proto-toString/cli-proto-toString": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unknown command: toString\n\n<USAGE>"
+  },
+  "recall-no-source/cli-recall-no-source": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Supply exactly one of query and mekoAnswer\n"
+  },
+  "review-bad-flag/cli-review-bad-flag": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unexpected --replace for review\n"
+  },
+  "review-base-staged/cli-review-base-staged": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Use --staged without --base, --head or --strict\n"
+  },
+  "review-dup-base/cli-review-dup-base": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Duplicate --base\n"
+  },
+  "review-dup-head/cli-review-dup-head": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Duplicate --head\n"
+  },
+  "review-head-staged/cli-review-head-staged": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Use --staged without --base, --head or --strict\n"
+  },
+  "review-missing-base/cli-review-missing-base": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--base is required\n\n<USAGE>"
+  },
+  "review-missing-head/cli-review-missing-head": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--head is required\n\n<USAGE>"
+  },
+  "review-strict-staged/cli-review-strict-staged": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Use --staged without --base, --head or --strict\n"
+  },
+  "revoke-blank-reason/cli-revoke-blank-reason": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--reason must not be empty\n"
+  },
+  "revoke-missing-id/cli-revoke-missing-id": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "ID is required\n\n<USAGE>"
+  },
+  "revoke-missing-reason/cli-revoke-missing-reason": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--reason is required\n\n<USAGE>"
+  },
+  "show-end-of-options/cli-show-end-of-options": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "ID is required\n\n<USAGE>"
+  },
+  "show-extra/cli-show-extra": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unexpected argument for show: b\n"
+  },
+  "show-missing-id/cli-show-missing-id": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "ID is required\n\n<USAGE>"
+  },
+  "submit-dup-file/cli-submit-dup-file": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Duplicate --file\n"
+  },
+  "submit-empty-file/cli-submit-empty-file": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--file must not be empty\n"
+  },
+  "submit-missing-file/cli-submit-missing-file": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--file is required\n\n<USAGE>"
+  },
+  "submit-whitespace-file/cli-submit-whitespace-file": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "--file must not be empty\n"
+  },
+  "unknown-cmd/cli-unknown-cmd": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unknown command: nonsense\n\n<USAGE>"
+  },
+  "unknown-option/cli-unknown-option": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unknown option '--bogus'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- \"--bogus\"\n"
+  },
+  "unknown-with-help/cli-unknown-with-help": {
+    "exit": 0,
+    "files": {},
+    "stdout": "<USAGE>",
+    "stderr": ""
+  }
+}

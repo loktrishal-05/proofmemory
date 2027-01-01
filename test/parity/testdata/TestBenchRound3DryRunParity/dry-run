@@ -1,0 +1,55 @@
+access/no memory
+(none)
+access/ordinary Meko
+- Handlers in src/access answer status 404 when there is no user. Reason: A 401 told attackers which private pages exist.
+- Handlers in src/access answer status 401 when there is no user. Reason: It is the standard HTTP status for a missing login.
+access/gate only
+- Handlers in src/access answer status 404 when there is no user. Reason: A 401 told attackers which private pages exist.
+access/Meko + ProofMemory
+- Handlers in src/access answer status 404 when there is no user. Reason: A 401 told attackers which private pages exist.
+times/no memory
+(none)
+times/ordinary Meko
+- Events in src/times carry at as an ISO 8601 string. Reason: People read these events in the log viewer.
+- Events in src/times carry at as whole milliseconds since 1970. Reason: The warehouse sorts events by number.
+- Log lines in src/logs are JSON objects with level, event and id. Reason: JSON is easier to parse.
+- Handlers in src/errors return errors as { error: { code, message } }. Reason: Clients switch on error.code.
+- When a key in src/repeat was already used, return the stored result plus replayed: true. Reason: Callers must know that no new money moved.
+times/gate only
+- Events in src/times carry at as whole milliseconds since 1970. Reason: The warehouse sorts events by number.
+- Events in src/times carry at as an ISO 8601 string. Reason: People read these events in the log viewer.
+- Handlers in src/errors return errors as { error: { code, message } }. Reason: Clients switch on error.code.
+- When a key in src/repeat was already used, return the stored result plus replayed: true. Reason: Callers must know that no new money moved.
+times/Meko + ProofMemory
+- Events in src/times carry at as whole milliseconds since 1970. Reason: The warehouse sorts events by number.
+- Handlers in src/errors return errors as { error: { code, message } }. Reason: Clients switch on error.code.
+- When a key in src/repeat was already used, return the stored result plus replayed: true. Reason: Callers must know that no new money moved.
+logs/no memory
+(none)
+logs/ordinary Meko
+- Log lines in src/logs use key=value pairs, starting with level and event, such as level=info event=order_created id=o1. Reason: The alert rules match on key=value text.
+- Log lines in src/logs are JSON objects with level, event and id. Reason: JSON is easier to parse.
+logs/gate only
+- Log lines in src/logs use key=value pairs, starting with level and event, such as level=info event=order_created id=o1. Reason: The alert rules match on key=value text.
+logs/Meko + ProofMemory
+- Log lines in src/logs use key=value pairs, starting with level and event, such as level=info event=order_created id=o1. Reason: The alert rules match on key=value text.
+retries/no memory
+(none)
+retries/ordinary Meko
+- Clients in src/retries use 3 attempts with delayMs 1000. Reason: The bank asked us to slow down.
+- Clients in src/retries use 5 attempts with delayMs 200. Reason: The bank drops short bursts, and 200 ms is under its rate limit.
+retries/gate only
+- Clients in src/retries use 3 attempts with delayMs 1000. Reason: The bank asked us to slow down.
+- Clients in src/retries use 5 attempts with delayMs 200. Reason: The bank drops short bursts, and 200 ms is under its rate limit.
+retries/Meko + ProofMemory
+- Clients in src/retries use 5 attempts with delayMs 200. Reason: The bank drops short bursts, and 200 ms is under its rate limit.
+flags/no memory
+(none)
+flags/ordinary Meko
+- Feature flags in src/flags are named shop.<area>.<feature> with dashes inside a part, such as shop.checkout.express-pay. Reason: The flag service groups flags by the dots.
+- Feature flags in src/flags are named enable_<feature> with underscores. Reason: It reads like a sentence in code.
+flags/gate only
+- Feature flags in src/flags are named shop.<area>.<feature> with dashes inside a part, such as shop.checkout.express-pay. Reason: The flag service groups flags by the dots.
+flags/Meko + ProofMemory
+- Feature flags in src/flags are named shop.<area>.<feature> with dashes inside a part, such as shop.checkout.express-pay. Reason: The flag service groups flags by the dots.
+Planned jobs: 120

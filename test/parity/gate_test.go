@@ -2,15 +2,12 @@ package parity
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -28,48 +25,14 @@ const testHeader = "import { test } from 'node:test';\nimport assert from 'node:
 const valueImport = "import { value } from '../src/value.mjs';\n"
 const proofPath = "test/proof.test.mjs"
 
-func tsGate(t *testing.T, command, repo string, fields ...any) *jsjson.Object {
-	t.Helper()
-	request := jsjson.New(fields...)
-	request.Set("command", command)
-	request.Set("repo", repo)
-	file := filepath.Join(t.TempDir(), "request.json")
-	check(t, os.WriteFile(file, []byte(jsjson.Stringify(request, 0)), 0600))
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "node", "gate_bridge.mjs", file)
-	cmd.Env = append(os.Environ(), "NODE_OPTIONS=")
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("TypeScript %s: %v\n%s", command, err, stderr.String())
-	}
-	return parse(t, string(out)).(*jsjson.Object)
-}
-
 func compareJSON(t *testing.T, goResult, tsResult any) {
 	t.Helper()
-	goJSON, tsJSON := jsjson.CanonicalJSON(goResult), jsjson.CanonicalJSON(tsResult)
+	briefIDs := t.Name() == "TestBriefParity"
+	goJSON := jsjson.CanonicalJSON(portableJSON(t, goResult, briefIDs))
+	tsJSON := jsjson.CanonicalJSON(portableJSON(t, tsResult, briefIDs))
 	if goJSON != tsJSON {
-		t.Fatalf("Go: %s\nTS: %s", goJSON, tsJSON)
+		t.Fatalf("Go: %s\nRecorded: %s", goJSON, tsJSON)
 	}
-}
-
-var worktreeTempDir = regexp.MustCompile(`([/\\]{1,2})proofmemory-([A-Za-z0-9_-]+)([/\\]{1,2}tree(?:[/\\]{1,2}|$))`)
-
-func normalizeTempDir(detail string) (string, string) {
-	suffix := ""
-	normalized := worktreeTempDir.ReplaceAllStringFunc(detail, func(match string) string {
-		parts := worktreeTempDir.FindStringSubmatch(match)
-		if suffix == "" {
-			suffix = parts[2]
-		} else if parts[2] != suffix {
-			return match
-		}
-		return parts[1] + "proofmemory-<TMP>" + parts[3]
-	})
-	return normalized, suffix
 }
 
 func verifyReceiptHash(t *testing.T, label string, receipt *jsjson.Object) {
@@ -80,30 +43,10 @@ func verifyReceiptHash(t *testing.T, label string, receipt *jsjson.Object) {
 	}
 }
 
-func compareReceiptJSON(t *testing.T, goReceipt, tsReceipt *jsjson.Object) {
+func compareReceiptJSON(t *testing.T, got, want *jsjson.Object) {
 	t.Helper()
-	goDetail, tsDetail := goReceipt.String("detail"), tsReceipt.String("detail")
-	if goDetail == tsDetail {
-		compareJSON(t, goReceipt, tsReceipt)
-		return
-	}
-	if strings.Contains(goDetail, "proofmemory-<TMP>") || strings.Contains(tsDetail, "proofmemory-<TMP>") {
-		compareJSON(t, goReceipt, tsReceipt)
-		return
-	}
-	goNormDetail, goSuffix := normalizeTempDir(goDetail)
-	tsNormDetail, tsSuffix := normalizeTempDir(tsDetail)
-	if goSuffix == "" || tsSuffix == "" {
-		compareJSON(t, goReceipt, tsReceipt)
-		return
-	}
-	verifyReceiptHash(t, "Go", goReceipt)
-	verifyReceiptHash(t, "TS", tsReceipt)
-	goNorm := goReceipt.Without("hash")
-	goNorm.Set("detail", goNormDetail)
-	tsNorm := tsReceipt.Without("hash")
-	tsNorm.Set("detail", tsNormDetail)
-	compareJSON(t, goNorm, tsNorm)
+	verifyReceiptHash(t, "Go", got)
+	compareJSON(t, got, want)
 }
 
 func goJSON(t *testing.T, value any) any {
@@ -129,6 +72,8 @@ func writeFixture(t *testing.T, dir, path, content string) {
 
 func commitFixture(t *testing.T, dir string) string {
 	t.Helper()
+	t.Setenv("GIT_AUTHOR_DATE", cliFixedGitDate)
+	t.Setenv("GIT_COMMITTER_DATE", cliFixedGitDate)
 	gitFixture(t, dir, "add", "--all")
 	gitFixture(t, dir, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture")
 	return strings.TrimSpace(gitFixture(t, dir, "rev-parse", "HEAD"))
@@ -169,11 +114,6 @@ func newFixture(t *testing.T) (string, string) {
 func TestProofGateParity(t *testing.T) {
 	clearEnvironmentSecrets(t)
 	repo, base := newFixture(t)
-	tsRepo := filepath.Join(t.TempDir(), "typescript checkout")
-	gitFixture(t, repo, "worktree", "add", "--detach", "--quiet", tsRepo, base)
-	t.Cleanup(func() {
-		gitFixture(t, repo, "worktree", "remove", "--force", tsRepo)
-	})
 
 	fixedSource := "import './dep/index.mjs';\nexport const value = 2;\n"
 	proof := testHeader + valueImport + "test('value', () => assert.equal(value, 2, 'requires the fix'));\n"
@@ -194,7 +134,7 @@ func TestProofGateParity(t *testing.T) {
 		t.Helper()
 		actual, err := gate.Submit(repo, input)
 		check(t, err)
-		ts := tsGate(t, "submit", tsRepo, "decision", input, "at", actual.String("at"))
+		ts := nextRecordedObject(t, "gate-submit")
 		if ts.Get("result") == jsjson.Undefined {
 			t.Fatalf("TypeScript submit: %s", jsjson.Stringify(ts, 0))
 		}
@@ -331,9 +271,9 @@ func TestProofGateParity(t *testing.T) {
 			if !errors.As(err, &invalid) {
 				t.Fatalf("%s: expected InvalidInput, got %v", field.name, err)
 			}
-			compareJSON(t, jsjson.New("kind", "InvalidInput", "message", err.Error()), tsGate(t, "submit", tsRepo, "decision", input))
+			compareJSON(t, jsjson.New("kind", "InvalidInput", "message", err.Error()), nextRecordedObject(t, "gate-submit"))
 		}
-		compareJSON(t, gate.DecisionSchema(), tsGate(t, "schema", tsRepo).Get("result"))
+		compareJSON(t, gate.DecisionSchema(), nextRecordedObject(t, "gate-schema").Get("result"))
 	})
 	t.Run("patched counterexamples and committed code map", func(t *testing.T) {
 		fixed := withChanges(t, repo, base, fixedFiles, func(dir string) string {
@@ -368,7 +308,7 @@ func TestProofGateParity(t *testing.T) {
 			t.Helper()
 			report, err := counter.Counter(repo, first.String("id"), patches, ref)
 			check(t, err)
-			ts := tsGate(t, "counter", tsRepo, "id", first.Get("id"), "patches", patches, "ref", ref)
+			ts := nextRecordedObject(t, "gate-counter")
 			compareJSON(t, goJSON(t, report), ts.Get("result"))
 			return report
 		}
@@ -389,7 +329,7 @@ func TestProofGateParity(t *testing.T) {
 		file := ".\\src\\value.mjs"
 		mapped, err := codemap.CodeMap(repo, file, fixed)
 		check(t, err)
-		compareJSON(t, goJSON(t, mapped), tsGate(t, "map", tsRepo, "ref", fixed, "file", file).Get("result"))
+		compareJSON(t, goJSON(t, mapped), nextRecordedObject(t, "gate-map").Get("result"))
 		if !reflect.DeepEqual(mapped.Imports, []string{"src/dep/index.mjs"}) ||
 			!reflect.DeepEqual(mapped.Tests, []string{"test/mapping.test.tsx", proofPath, "test/suite.test.mjs"}) {
 			t.Fatalf("incorrect map: %+v", mapped)
@@ -399,23 +339,17 @@ func TestProofGateParity(t *testing.T) {
 
 	report, err := store.Audit(repo, nil)
 	check(t, err)
-	tsAudit := tsGate(t, "audit", tsRepo).Get("result").(*jsjson.Object)
+	tsAudit := nextRecordedObject(t, "gate-audit").Get("result").(*jsjson.Object)
 	if !report.OK || tsAudit.Get("ok") != true {
 		t.Fatalf("ledger audit failed: %s, %s", report.Reason, tsAudit.String("reason"))
 	}
-	a, err := os.ReadFile(store.LedgerPath(repo))
-	check(t, err)
-	b, err := os.ReadFile(store.LedgerPath(tsRepo))
-	check(t, err)
-	if !bytes.Equal(a, b) {
-		t.Fatal("ledger files differ")
-	}
-	t.Logf("both implementations wrote %d identical chained receipts", len(report.Records))
+	compareJSON(t, report.Records, tsAudit.Get("records"))
+	assertCanonicalLedger(t, repo, report.Records)
 	if got := gitFixture(t, repo, "status", "--porcelain", "--untracked-files=no"); got != "" {
 		t.Fatalf("gate changed developer files: %s", got)
 	}
-	if got := strings.Count(gitFixture(t, repo, "worktree", "list", "--porcelain"), "\nworktree "); got != 1 {
-		t.Fatalf("wanted only the two comparison checkouts, %d extra entries", got-1)
+	if got := strings.Count(gitFixture(t, repo, "worktree", "list", "--porcelain"), "\nworktree "); got != 0 {
+		t.Fatalf("leaked %d extra worktrees", got)
 	}
 }
 
@@ -462,8 +396,7 @@ func TestProofRunnerParity(t *testing.T) {
 				writeFixture(t, dir, tc.name, testHeader+tc.body)
 			}
 			actual := run.RunTests(dir, []string{tc.name}, 37)
-			want := tsGate(t, "run", dir, "files", []any{tc.name}, "seed", 37,
-				"env", jsjson.New("PM_HIDDEN", "must-be-filtered", "NODE_OPTIONS", "--definitely-invalid"))
+			want := nextRecordedObject(t, "gate-run")
 			compareJSON(t, tapJSON(actual), want.Get("result"))
 			if actual.Outcome != tc.outcome {
 				t.Fatalf("wanted %s, got %+v", tc.outcome, actual)
@@ -499,7 +432,7 @@ func TestProofRunnerParity(t *testing.T) {
 	for i, output := range outputs {
 		got[i] = tapJSON(run.ReadTAP(output.(string)))
 	}
-	compareJSON(t, got, tsGate(t, "tap", dir, "outputs", outputs).Get("result"))
+	compareJSON(t, got, nextRecordedObject(t, "gate-tap").Get("result"))
 }
 
 func TestStagedGitParity(t *testing.T) {
@@ -521,7 +454,7 @@ func TestStagedGitParity(t *testing.T) {
 		check(t, err)
 		commit, err := run.StagedCommit(repo, base)
 		check(t, err)
-		compareJSON(t, commit, tsGate(t, "staged", repo, "base", base).Get("result"))
+		compareJSON(t, commit, nextRecordedObject(t, "gate-staged").Get("result"))
 		if (commit != base) != touched {
 			t.Fatalf("incorrect staged commit %s for touched=%t", commit, touched)
 		}
@@ -536,11 +469,6 @@ func TestStagedGitParity(t *testing.T) {
 func TestInconclusiveTempDirParity(t *testing.T) {
 	clearEnvironmentSecrets(t)
 	repo, base := newFixture(t)
-	tsRepo := filepath.Join(t.TempDir(), "typescript checkout")
-	gitFixture(t, repo, "worktree", "add", "--detach", "--quiet", tsRepo, base)
-	t.Cleanup(func() {
-		gitFixture(t, repo, "worktree", "remove", "--force", tsRepo)
-	})
 	patch := makePatch(t, repo, base, map[string]string{
 		"src/value.mjs": "import './dep';\nexport const value = 2;\n",
 		proofPath:       testHeader + valueImport + "test('value', () => assert.equal(value, 2));\n",
@@ -549,12 +477,12 @@ func TestInconclusiveTempDirParity(t *testing.T) {
 		"paths", []any{"src"}, "baseSha", base, "patch", patch, "agent", "codex")
 	actual, err := gate.Submit(repo, input)
 	check(t, err)
-	ts := tsGate(t, "submit", tsRepo, "decision", input, "at", actual.String("at"))
+	ts := nextRecordedObject(t, "gate-submit")
 	tsResult := ts.Get("result").(*jsjson.Object)
 	if actual.Get("verdict") != "inconclusive" || tsResult.Get("verdict") != "inconclusive" {
 		t.Fatalf("wanted inconclusive receipts, got %s and %s", actual.Get("verdict"), tsResult.Get("verdict"))
 	}
-	if !strings.Contains(actual.String("detail"), "proofmemory-") || !strings.Contains(tsResult.String("detail"), "proofmemory-") {
+	if !strings.Contains(actual.String("detail"), "proofmemory-") || !strings.Contains(tsResult.String("detail"), "<WORKTREE>") {
 		t.Fatalf("expected temp-dir path in details, got %q and %q", actual.String("detail"), tsResult.String("detail"))
 	}
 	compareReceiptJSON(t, actual, tsResult)
@@ -570,11 +498,6 @@ func TestExtraGateCounterParity(t *testing.T) {
 	writeFixture(t, repo, "test/suite.test.mjs", testHeader+valueImport+
 		"test('conditional', (t) => { const k = 'sk' + 'ip'; if (value === 2) { t[k]('skip on 2'); return; } assert.ok(value > 0); });\n")
 	base := commitFixture(t, repo)
-	tsRepo := filepath.Join(t.TempDir(), "typescript checkout")
-	gitFixture(t, repo, "worktree", "add", "--detach", "--quiet", tsRepo, base)
-	t.Cleanup(func() {
-		gitFixture(t, repo, "worktree", "remove", "--force", tsRepo)
-	})
 	makeDecision := func(name, patch string, flaky bool) *jsjson.Object {
 		d := jsjson.New("ruleKey", name, "claim", "Extra parity rule", "reason", "Cover remaining gate and counter paths",
 			"paths", []any{"src"}, "baseSha", base, "patch", patch, "agent", "codex")
@@ -587,7 +510,7 @@ func TestExtraGateCounterParity(t *testing.T) {
 		t.Helper()
 		actual, err := gate.Submit(repo, input)
 		check(t, err)
-		ts := tsGate(t, "submit", tsRepo, "decision", input, "at", actual.String("at"))
+		ts := nextRecordedObject(t, "gate-submit")
 		compareReceiptJSON(t, actual, ts.Get("result").(*jsjson.Object))
 		if actual.Get("verdict") != verdict || !strings.Contains(actual.String("detail"), detail) {
 			t.Fatalf("wanted %s / %q, got %s / %q", verdict, detail, actual.String("verdict"), actual.String("detail"))
@@ -623,7 +546,7 @@ func TestExtraGateCounterParity(t *testing.T) {
 		})
 		v1 := submit(t, makeDecision("shared.rule", p1, false), "verified", "")
 		event := jsjson.New("type", "shared", "receiptId", v1.Get("id"), "memoryId", "m1", "confirmedBy", "reported", "at", v1.String("at"))
-		s3RecordBoth(t, repo, tsRepo, event)
+		recordAndCompare(t, repo, event)
 		p2 := makePatch(t, repo, base, map[string]string{
 			"src/value.mjs": "export const value = 4;\n",
 			proofPath:       testHeader + valueImport + "test('v2', () => assert.equal(value, 4));\n",
@@ -666,7 +589,7 @@ func TestExtraGateCounterParity(t *testing.T) {
 		patches := []string{delKeep, delUnused, symlinkPatch, emptyPatch}
 		report, err := counter.Counter(repo, keepReceipt.String("id"), patches, keepCommit)
 		check(t, err)
-		compareJSON(t, goJSON(t, report), tsGate(t, "counter", tsRepo, "id", keepReceipt.Get("id"), "patches", patches, "ref", keepCommit).Get("result"))
+		compareJSON(t, goJSON(t, report), nextRecordedObject(t, "gate-counter").Get("result"))
 		wantOutcomes := []string{"caught", "survived", "unchecked", "unchecked"}
 		for i, want := range wantOutcomes {
 			if report.Results[i].Outcome != want {
@@ -690,7 +613,7 @@ func TestExtraGateCounterParity(t *testing.T) {
 		check(t, os.WriteFile(errorPatch, []byte(makePatch(t, repo, flakyCommit, map[string]string{"src/value.mjs": "export const value = 4;\n"})), 0600))
 		flakyReport, err := counter.Counter(repo, flakyReceipt.String("id"), []string{errorPatch}, flakyCommit)
 		check(t, err)
-		compareJSON(t, goJSON(t, flakyReport), tsGate(t, "counter", tsRepo, "id", flakyReceipt.Get("id"), "patches", []string{errorPatch}, "ref", flakyCommit).Get("result"))
+		compareJSON(t, goJSON(t, flakyReport), nextRecordedObject(t, "gate-counter").Get("result"))
 		if flakyReport.Results[0].Outcome != "unchecked" || flakyReport.Results[0].Why != "'boom on seed 2'" {
 			t.Fatalf("unexpected flaky counter result: %+v", flakyReport.Results[0])
 		}
@@ -703,7 +626,7 @@ func TestExtraGateCounterParity(t *testing.T) {
 				t.Fatalf("%s: expected InvalidInput, got %v", badID, err)
 			}
 			compareJSON(t, jsjson.New("kind", "InvalidInput", "message", err.Error()),
-				tsGate(t, "counter", tsRepo, "id", badID, "patches", []string{emptyPatch}, "ref", keepCommit))
+				nextRecordedObject(t, "gate-counter"))
 		}
 	})
 }
@@ -739,7 +662,7 @@ func TestCodeMapParity(t *testing.T) {
 
 	entryMap, err := codemap.CodeMap(repo, "src/entry.mjs", commit)
 	check(t, err)
-	compareJSON(t, goJSON(t, entryMap), tsGate(t, "map", repo, "file", "src/entry.mjs", "ref", commit).Get("result"))
+	compareJSON(t, goJSON(t, entryMap), nextRecordedObject(t, "gate-map").Get("result"))
 	if !reflect.DeepEqual(entryMap.Imports, []string{"src/dep/index.mjs", "src/req.cjs"}) ||
 		!reflect.DeepEqual(entryMap.Importers, []string{"src/caller.cjs", "src/index.mjs", "test/entry.spec.mts", "test/entry.test.tsx"}) ||
 		!reflect.DeepEqual(entryMap.Tests, []string{"test/entry.spec.mts", "test/entry.test.tsx"}) {
@@ -748,7 +671,7 @@ func TestCodeMapParity(t *testing.T) {
 
 	childMap, err := codemap.CodeMap(repo, "src/parent/child.mjs", commit)
 	check(t, err)
-	compareJSON(t, goJSON(t, childMap), tsGate(t, "map", repo, "file", "src/parent/child.mjs", "ref", commit).Get("result"))
+	compareJSON(t, goJSON(t, childMap), nextRecordedObject(t, "gate-map").Get("result"))
 	if !reflect.DeepEqual(childMap.Imports, []string{"src/index.mjs"}) {
 		t.Fatalf("incorrect child map: %+v", childMap)
 	}
@@ -760,6 +683,6 @@ func TestCodeMapParity(t *testing.T) {
 			t.Fatalf("%s: expected InvalidInput, got %v", badFile, err)
 		}
 		compareJSON(t, jsjson.New("kind", "InvalidInput", "message", err.Error()),
-			tsGate(t, "map", repo, "file", badFile, "ref", commit))
+			nextRecordedObject(t, "gate-map"))
 	}
 }

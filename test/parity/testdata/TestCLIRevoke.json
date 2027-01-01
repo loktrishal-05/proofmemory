@@ -1,0 +1,654 @@
+{
+  "chain-revoke-again-ledger": {
+    "exists": true,
+    "records": [
+      {
+        "hash": "<HASH_1>",
+        "id": "PM-0000000000000001",
+        "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "ruleKey": "k.v",
+        "seq": 1,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_2>",
+        "id": "PM-0000000000000002",
+        "prevHash": "<HASH_1>",
+        "ruleKey": "k.s",
+        "seq": 2,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_3>",
+        "prevHash": "<HASH_2>",
+        "receiptId": "PM-0000000000000002",
+        "seq": 3,
+        "type": "shared"
+      },
+      {
+        "hash": "<HASH_4>",
+        "id": "PM-0000000000000003",
+        "prevHash": "<HASH_3>",
+        "ruleKey": "k.s",
+        "seq": 4,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_5>",
+        "prevHash": "<HASH_4>",
+        "receiptId": "PM-0000000000000003",
+        "seq": 5,
+        "type": "shared"
+      },
+      {
+        "hash": "<HASH_6>",
+        "id": "PM-0000000000000004",
+        "prevHash": "<HASH_5>",
+        "ruleKey": "k.r",
+        "seq": 6,
+        "type": "receipt",
+        "verdict": "rejected"
+      },
+      {
+        "hash": "<HASH_7>",
+        "id": "PM-0000000000000005",
+        "prevHash": "<HASH_6>",
+        "ruleKey": "k.i",
+        "seq": 7,
+        "type": "receipt",
+        "verdict": "inconclusive"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "hash": "<HASH_8>",
+        "prevHash": "<HASH_7>",
+        "reason": "outdated",
+        "receiptId": "PM-0000000000000001",
+        "seq": 8,
+        "type": "revoked"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "hash": "<HASH_9>",
+        "prevHash": "<HASH_8>",
+        "reason": "old",
+        "receiptId": "PM-0000000000000002",
+        "seq": 9,
+        "type": "revoked"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "hash": "<HASH_10>",
+        "prevHash": "<HASH_9>",
+        "reason": "withdrawn",
+        "receiptId": "PM-0000000000000003",
+        "seq": 10,
+        "type": "revoked"
+      }
+    ]
+  },
+  "chain-revoke-inconclusive-ledger": {
+    "exists": true,
+    "records": [
+      {
+        "hash": "<HASH_1>",
+        "id": "PM-0000000000000001",
+        "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "ruleKey": "k.v",
+        "seq": 1,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_2>",
+        "id": "PM-0000000000000002",
+        "prevHash": "<HASH_1>",
+        "ruleKey": "k.s",
+        "seq": 2,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_3>",
+        "prevHash": "<HASH_2>",
+        "receiptId": "PM-0000000000000002",
+        "seq": 3,
+        "type": "shared"
+      },
+      {
+        "hash": "<HASH_4>",
+        "id": "PM-0000000000000003",
+        "prevHash": "<HASH_3>",
+        "ruleKey": "k.s",
+        "seq": 4,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_5>",
+        "prevHash": "<HASH_4>",
+        "receiptId": "PM-0000000000000003",
+        "seq": 5,
+        "type": "shared"
+      },
+      {
+        "hash": "<HASH_6>",
+        "id": "PM-0000000000000004",
+        "prevHash": "<HASH_5>",
+        "ruleKey": "k.r",
+        "seq": 6,
+        "type": "receipt",
+        "verdict": "rejected"
+      },
+      {
+        "hash": "<HASH_7>",
+        "id": "PM-0000000000000005",
+        "prevHash": "<HASH_6>",
+        "ruleKey": "k.i",
+        "seq": 7,
+        "type": "receipt",
+        "verdict": "inconclusive"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "hash": "<HASH_8>",
+        "prevHash": "<HASH_7>",
+        "reason": "outdated",
+        "receiptId": "PM-0000000000000001",
+        "seq": 8,
+        "type": "revoked"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "hash": "<HASH_9>",
+        "prevHash": "<HASH_8>",
+        "reason": "old",
+        "receiptId": "PM-0000000000000002",
+        "seq": 9,
+        "type": "revoked"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "hash": "<HASH_10>",
+        "prevHash": "<HASH_9>",
+        "reason": "withdrawn",
+        "receiptId": "PM-0000000000000003",
+        "seq": 10,
+        "type": "revoked"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "hash": "<HASH_11>",
+        "prevHash": "<HASH_10>",
+        "reason": "cleanup",
+        "receiptId": "PM-0000000000000004",
+        "seq": 11,
+        "type": "revoked"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "hash": "<HASH_12>",
+        "prevHash": "<HASH_11>",
+        "reason": "cleanup",
+        "receiptId": "PM-0000000000000005",
+        "seq": 12,
+        "type": "revoked"
+      }
+    ]
+  },
+  "chain-revoke-missing-ledger": {
+    "exists": true,
+    "records": [
+      {
+        "hash": "<HASH_1>",
+        "id": "PM-0000000000000001",
+        "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "ruleKey": "k.v",
+        "seq": 1,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_2>",
+        "id": "PM-0000000000000002",
+        "prevHash": "<HASH_1>",
+        "ruleKey": "k.s",
+        "seq": 2,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_3>",
+        "prevHash": "<HASH_2>",
+        "receiptId": "PM-0000000000000002",
+        "seq": 3,
+        "type": "shared"
+      },
+      {
+        "hash": "<HASH_4>",
+        "id": "PM-0000000000000003",
+        "prevHash": "<HASH_3>",
+        "ruleKey": "k.s",
+        "seq": 4,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_5>",
+        "prevHash": "<HASH_4>",
+        "receiptId": "PM-0000000000000003",
+        "seq": 5,
+        "type": "shared"
+      },
+      {
+        "hash": "<HASH_6>",
+        "id": "PM-0000000000000004",
+        "prevHash": "<HASH_5>",
+        "ruleKey": "k.r",
+        "seq": 6,
+        "type": "receipt",
+        "verdict": "rejected"
+      },
+      {
+        "hash": "<HASH_7>",
+        "id": "PM-0000000000000005",
+        "prevHash": "<HASH_6>",
+        "ruleKey": "k.i",
+        "seq": 7,
+        "type": "receipt",
+        "verdict": "inconclusive"
+      }
+    ]
+  },
+  "chain-revoke-rejected-ledger": {
+    "exists": true,
+    "records": [
+      {
+        "hash": "<HASH_1>",
+        "id": "PM-0000000000000001",
+        "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "ruleKey": "k.v",
+        "seq": 1,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_2>",
+        "id": "PM-0000000000000002",
+        "prevHash": "<HASH_1>",
+        "ruleKey": "k.s",
+        "seq": 2,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_3>",
+        "prevHash": "<HASH_2>",
+        "receiptId": "PM-0000000000000002",
+        "seq": 3,
+        "type": "shared"
+      },
+      {
+        "hash": "<HASH_4>",
+        "id": "PM-0000000000000003",
+        "prevHash": "<HASH_3>",
+        "ruleKey": "k.s",
+        "seq": 4,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_5>",
+        "prevHash": "<HASH_4>",
+        "receiptId": "PM-0000000000000003",
+        "seq": 5,
+        "type": "shared"
+      },
+      {
+        "hash": "<HASH_6>",
+        "id": "PM-0000000000000004",
+        "prevHash": "<HASH_5>",
+        "ruleKey": "k.r",
+        "seq": 6,
+        "type": "receipt",
+        "verdict": "rejected"
+      },
+      {
+        "hash": "<HASH_7>",
+        "id": "PM-0000000000000005",
+        "prevHash": "<HASH_6>",
+        "ruleKey": "k.i",
+        "seq": 7,
+        "type": "receipt",
+        "verdict": "inconclusive"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "hash": "<HASH_8>",
+        "prevHash": "<HASH_7>",
+        "reason": "outdated",
+        "receiptId": "PM-0000000000000001",
+        "seq": 8,
+        "type": "revoked"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "hash": "<HASH_9>",
+        "prevHash": "<HASH_8>",
+        "reason": "old",
+        "receiptId": "PM-0000000000000002",
+        "seq": 9,
+        "type": "revoked"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "hash": "<HASH_10>",
+        "prevHash": "<HASH_9>",
+        "reason": "withdrawn",
+        "receiptId": "PM-0000000000000003",
+        "seq": 10,
+        "type": "revoked"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "hash": "<HASH_11>",
+        "prevHash": "<HASH_10>",
+        "reason": "cleanup",
+        "receiptId": "PM-0000000000000004",
+        "seq": 11,
+        "type": "revoked"
+      }
+    ]
+  },
+  "chain-revoke-shared-ledger": {
+    "exists": true,
+    "records": [
+      {
+        "hash": "<HASH_1>",
+        "id": "PM-0000000000000001",
+        "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "ruleKey": "k.v",
+        "seq": 1,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_2>",
+        "id": "PM-0000000000000002",
+        "prevHash": "<HASH_1>",
+        "ruleKey": "k.s",
+        "seq": 2,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_3>",
+        "prevHash": "<HASH_2>",
+        "receiptId": "PM-0000000000000002",
+        "seq": 3,
+        "type": "shared"
+      },
+      {
+        "hash": "<HASH_4>",
+        "id": "PM-0000000000000003",
+        "prevHash": "<HASH_3>",
+        "ruleKey": "k.s",
+        "seq": 4,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_5>",
+        "prevHash": "<HASH_4>",
+        "receiptId": "PM-0000000000000003",
+        "seq": 5,
+        "type": "shared"
+      },
+      {
+        "hash": "<HASH_6>",
+        "id": "PM-0000000000000004",
+        "prevHash": "<HASH_5>",
+        "ruleKey": "k.r",
+        "seq": 6,
+        "type": "receipt",
+        "verdict": "rejected"
+      },
+      {
+        "hash": "<HASH_7>",
+        "id": "PM-0000000000000005",
+        "prevHash": "<HASH_6>",
+        "ruleKey": "k.i",
+        "seq": 7,
+        "type": "receipt",
+        "verdict": "inconclusive"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "hash": "<HASH_8>",
+        "prevHash": "<HASH_7>",
+        "reason": "outdated",
+        "receiptId": "PM-0000000000000001",
+        "seq": 8,
+        "type": "revoked"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "hash": "<HASH_9>",
+        "prevHash": "<HASH_8>",
+        "reason": "old",
+        "receiptId": "PM-0000000000000002",
+        "seq": 9,
+        "type": "revoked"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "hash": "<HASH_10>",
+        "prevHash": "<HASH_9>",
+        "reason": "withdrawn",
+        "receiptId": "PM-0000000000000003",
+        "seq": 10,
+        "type": "revoked"
+      }
+    ]
+  },
+  "chain-revoke-superseded-ledger": {
+    "exists": true,
+    "records": [
+      {
+        "hash": "<HASH_1>",
+        "id": "PM-0000000000000001",
+        "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "ruleKey": "k.v",
+        "seq": 1,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_2>",
+        "id": "PM-0000000000000002",
+        "prevHash": "<HASH_1>",
+        "ruleKey": "k.s",
+        "seq": 2,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_3>",
+        "prevHash": "<HASH_2>",
+        "receiptId": "PM-0000000000000002",
+        "seq": 3,
+        "type": "shared"
+      },
+      {
+        "hash": "<HASH_4>",
+        "id": "PM-0000000000000003",
+        "prevHash": "<HASH_3>",
+        "ruleKey": "k.s",
+        "seq": 4,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_5>",
+        "prevHash": "<HASH_4>",
+        "receiptId": "PM-0000000000000003",
+        "seq": 5,
+        "type": "shared"
+      },
+      {
+        "hash": "<HASH_6>",
+        "id": "PM-0000000000000004",
+        "prevHash": "<HASH_5>",
+        "ruleKey": "k.r",
+        "seq": 6,
+        "type": "receipt",
+        "verdict": "rejected"
+      },
+      {
+        "hash": "<HASH_7>",
+        "id": "PM-0000000000000005",
+        "prevHash": "<HASH_6>",
+        "ruleKey": "k.i",
+        "seq": 7,
+        "type": "receipt",
+        "verdict": "inconclusive"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "hash": "<HASH_8>",
+        "prevHash": "<HASH_7>",
+        "reason": "outdated",
+        "receiptId": "PM-0000000000000001",
+        "seq": 8,
+        "type": "revoked"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "hash": "<HASH_9>",
+        "prevHash": "<HASH_8>",
+        "reason": "old",
+        "receiptId": "PM-0000000000000002",
+        "seq": 9,
+        "type": "revoked"
+      }
+    ]
+  },
+  "chain-revoke-verified-ledger": {
+    "exists": true,
+    "records": [
+      {
+        "hash": "<HASH_1>",
+        "id": "PM-0000000000000001",
+        "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "ruleKey": "k.v",
+        "seq": 1,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_2>",
+        "id": "PM-0000000000000002",
+        "prevHash": "<HASH_1>",
+        "ruleKey": "k.s",
+        "seq": 2,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_3>",
+        "prevHash": "<HASH_2>",
+        "receiptId": "PM-0000000000000002",
+        "seq": 3,
+        "type": "shared"
+      },
+      {
+        "hash": "<HASH_4>",
+        "id": "PM-0000000000000003",
+        "prevHash": "<HASH_3>",
+        "ruleKey": "k.s",
+        "seq": 4,
+        "type": "receipt",
+        "verdict": "verified"
+      },
+      {
+        "hash": "<HASH_5>",
+        "prevHash": "<HASH_4>",
+        "receiptId": "PM-0000000000000003",
+        "seq": 5,
+        "type": "shared"
+      },
+      {
+        "hash": "<HASH_6>",
+        "id": "PM-0000000000000004",
+        "prevHash": "<HASH_5>",
+        "ruleKey": "k.r",
+        "seq": 6,
+        "type": "receipt",
+        "verdict": "rejected"
+      },
+      {
+        "hash": "<HASH_7>",
+        "id": "PM-0000000000000005",
+        "prevHash": "<HASH_6>",
+        "ruleKey": "k.i",
+        "seq": 7,
+        "type": "receipt",
+        "verdict": "inconclusive"
+      },
+      {
+        "at": "<TIMESTAMP>",
+        "hash": "<HASH_8>",
+        "prevHash": "<HASH_7>",
+        "reason": "outdated",
+        "receiptId": "PM-0000000000000001",
+        "seq": 8,
+        "type": "revoked"
+      }
+    ]
+  },
+  "cli-revoke-again": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"id\": \"PM-0000000000000003\",\n  \"status\": \"revoked\",\n  \"note\": \"Recorded\"\n}\n",
+    "stderr": ""
+  },
+  "cli-revoke-inconclusive": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"id\": \"PM-0000000000000005\",\n  \"status\": \"revoked\",\n  \"note\": \"Recorded\"\n}\n",
+    "stderr": ""
+  },
+  "cli-revoke-missing": {
+    "exit": 3,
+    "files": {},
+    "stdout": "",
+    "stderr": "No receipt PM-ffffffffffffffff in this project\n"
+  },
+  "cli-revoke-rejected": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"id\": \"PM-0000000000000004\",\n  \"status\": \"revoked\",\n  \"note\": \"Recorded\"\n}\n",
+    "stderr": ""
+  },
+  "cli-revoke-shared": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"id\": \"PM-0000000000000003\",\n  \"status\": \"revoked\",\n  \"note\": \"Recall no longer returns it. Check for a copy under Collective Memory in the Meko portal and delete it\"\n}\n",
+    "stderr": ""
+  },
+  "cli-revoke-superseded": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"id\": \"PM-0000000000000002\",\n  \"status\": \"revoked\",\n  \"note\": \"Recall no longer returns it. Check for a copy under Collective Memory in the Meko portal and delete it\"\n}\n",
+    "stderr": ""
+  },
+  "cli-revoke-verified": {
+    "exit": 0,
+    "files": {},
+    "stdout": "{\n  \"id\": \"PM-0000000000000001\",\n  \"status\": \"revoked\",\n  \"note\": \"Recorded\"\n}\n",
+    "stderr": ""
+  }
+}
