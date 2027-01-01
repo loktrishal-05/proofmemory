@@ -73,7 +73,8 @@ function allowedEnv(key: string) {
   if (key.startsWith('MEKO_')) {
     return true;
   }
-  if (key.startsWith('GIT_') || key.startsWith('NODE_')) {
+  const upper = key.toUpperCase();
+  if (upper.startsWith('GIT_') || upper.startsWith('NODE_')) {
     return false;
   }
   return environmentSecrets({ [key]: process.env[key] }).length > 0;
@@ -128,7 +129,11 @@ function required(value: string | undefined, name: string) {
 function standardsSecret(file: string, bytes: Buffer) {
   const text = bytes.toString('utf8');
   if (redact(text) !== text) {
-    throw new InvalidInput(`Standard ${basename(file)} contains a secret`);
+    const name = basename(file);
+    if (redact(name) !== name) {
+      throw new InvalidInput('Check standard filenames and destination for secrets');
+    }
+    throw new InvalidInput(`Standard ${name} contains a secret`);
   }
 }
 
