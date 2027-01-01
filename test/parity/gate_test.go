@@ -27,9 +27,8 @@ const proofPath = "test/proof.test.mjs"
 
 func compareJSON(t *testing.T, goResult, tsResult any) {
 	t.Helper()
-	briefIDs := t.Name() == "TestBriefParity"
-	goJSON := jsjson.CanonicalJSON(portableJSON(t, goResult, briefIDs))
-	tsJSON := jsjson.CanonicalJSON(portableJSON(t, tsResult, briefIDs))
+	goJSON := jsjson.CanonicalJSON(portableJSON(t, goResult, tsResult))
+	tsJSON := jsjson.CanonicalJSON(tsResult)
 	if goJSON != tsJSON {
 		t.Fatalf("Go: %s\nRecorded: %s", goJSON, tsJSON)
 	}
@@ -46,6 +45,10 @@ func verifyReceiptHash(t *testing.T, label string, receipt *jsjson.Object) {
 func compareReceiptJSON(t *testing.T, got, want *jsjson.Object) {
 	t.Helper()
 	verifyReceiptHash(t, "Go", got)
+	// A recording with normalized environment fields has no original hash to check.
+	if recordedHash.MatchString(want.String("hash")) {
+		verifyReceiptHash(t, "TypeScript", want)
+	}
 	compareJSON(t, got, want)
 }
 

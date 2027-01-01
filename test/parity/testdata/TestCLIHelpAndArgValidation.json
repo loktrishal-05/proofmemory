@@ -280,6 +280,18 @@
     "stdout": "",
     "stderr": "--reason is required\n\n<USAGE>"
   },
+  "share-missing-id/cli-share-missing-id": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "ID is required\n\n<USAGE>"
+  },
+  "share-yes-removed/cli-share-yes-removed": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "Unknown option '--yes'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- \"--yes\"\n"
+  },
   "show-end-of-options/cli-show-end-of-options": {
     "exit": 2,
     "files": {},
@@ -297,6 +309,12 @@
     "files": {},
     "stdout": "",
     "stderr": "ID is required\n\n<USAGE>"
+  },
+  "standards-missing-file/cli-standards-missing-file": {
+    "exit": 2,
+    "files": {},
+    "stdout": "",
+    "stderr": "FILE is required\n\n<USAGE>"
   },
   "submit-dup-file/cli-submit-dup-file": {
     "exit": 2,

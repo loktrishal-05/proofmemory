@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -96,10 +97,6 @@ func benchExec(t *testing.T, dir string, timeout time.Duration, exe string, args
 	return benchCmdResult{code: code, stdout: stdout.String(), stderr: stderr.String()}
 }
 
-func benchNormalizeLF(s string) string {
-	return strings.ReplaceAll(s, "\r\n", "\n")
-}
-
 func benchSnapshotDir(t *testing.T, dir string) string {
 	t.Helper()
 	entries, err := os.ReadDir(dir)
@@ -178,8 +175,8 @@ func TestBenchRefusalParity(t *testing.T) {
 		}},
 	}
 	for _, tc := range cases {
-		for i, args := range tc.args {
-			want := parse(t, recordedTextAt(t, tc.name, i+1)).(*jsjson.Object)
+		for _, args := range tc.args {
+			want := nextRecordedObject(t, tc.name)
 			cmd := append(slices.Clone(tc.prefix), args...)
 			got := benchExec(t, repoRoot, 30*time.Second, goBin, cmd...)
 			if got.code != int(want.Get("exit").(float64)) || strings.TrimSpace(got.stderr) != want.String("error") {
@@ -198,14 +195,13 @@ func TestBenchRestrictedPathParity(t *testing.T) {
 }
 
 func TestBenchExistingWorkspaceParity(t *testing.T) {
-	root := benchRepoRoot(t)
 	for _, existing := range []string{"repo", "root"} {
 		t.Run(existing, func(t *testing.T) {
 			dir := t.TempDir()
 			rel := existing + "/work.mjs"
 			writeFixture(t, dir, rel, "original")
 			want := strings.TrimSpace(recordedText(t, "workspace"))
-			if _, err := continuation.Prepare(root, dir, "new", false); want != "EEXIST" || !errors.Is(err, os.ErrExist) {
+			if _, err := continuation.Prepare("", dir, "new", false); want != "EEXIST" || !errors.Is(err, os.ErrExist) {
 				t.Errorf("workspace creation got %v, want %s", err, want)
 			}
 			got, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
@@ -230,7 +226,7 @@ func TestBenchRound3DryRunParity(t *testing.T) {
 		t.Fatalf("results/benchmark changed during dry-run:\nbefore:\n%s\nafter:\n%s", before, after)
 	}
 
-	goOut := benchNormalizeLF(goRes.stdout)
+	goOut := goRes.stdout
 	compareRecordedText(t, goOut, recordedText(t, "dry-run"))
 	if !strings.HasSuffix(strings.TrimSpace(goOut), "Planned jobs: 120") {
 		t.Fatalf("expected Planned jobs: 120, got:\n%s", goOut)
@@ -474,8 +470,13 @@ func TestBenchContinuationPlanAndReportParity(t *testing.T) {
 		"openingDigest", openObj(continuation.Digest),
 		"codexReply", continuation.Reply(agents.Codex, codexMsg),
 	)
+	fingerprintPattern := regexp.MustCompile(`^go-v1:[0-9a-f]{64}$`)
 	for _, key := range []string{"real", "fake"} {
-		goPlan.Get(key).(*jsjson.Object).Set("fingerprint", "<FINGERPRINT>")
+		plan := goPlan.Get(key).(*jsjson.Object)
+		if fingerprint := plan.String("fingerprint"); !fingerprintPattern.MatchString(fingerprint) {
+			t.Fatalf("%s plan has invalid fingerprint %q", key, fingerprint)
+		}
+		plan.Set("fingerprint", "<FINGERPRINT>")
 	}
 	compareJSON(t, goPlan, recordedObject(t, "continuation-plan"))
 
@@ -615,6 +616,6 @@ func TestBenchContextReplayParity(t *testing.T) {
 		t.Fatalf("go proofmemory-bench context failed (%d): %s", goRes.code, goRes.stderr)
 	}
 	head := strings.TrimSpace(gitFixture(t, repoRoot, "rev-parse", "HEAD"))
-	output := strings.Replace(benchNormalizeLF(goRes.stdout), head, "<HEAD>", 1)
+	output := strings.Replace(goRes.stdout, head, "<HEAD>", 1)
 	compareRecordedText(t, output, recordedText(t, "context-replay"))
 }

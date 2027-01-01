@@ -156,7 +156,7 @@ func truncatedEvalWorktree(importer, tempDir, importerPath string) bool {
 // normalizeEvalReport ignores measured milliseconds and uses slashes for
 // fixture paths in JSON diagnostics.
 func normalizeEvalReport(name string, data []byte) string {
-	report := strings.ReplaceAll(string(data), "\r\n", "\n")
+	report := string(data)
 	if strings.HasSuffix(name, ".json") {
 		report = evalTiming.ReplaceAllString(report, `${1}0,`)
 		tempDir := os.TempDir()
@@ -189,6 +189,10 @@ func TestEvalTimingNormalizationPreservesReportText(t *testing.T) {
 	}
 	if first == normalizeEvalReport("results.md", []byte(text)) {
 		t.Error("a change to the comparison text was masked as timing")
+	}
+	crlf := strings.ReplaceAll(row, "\n", "\r\n")
+	if first == normalizeEvalReport("results.md", []byte(crlf)) {
+		t.Error("CRLF report output matched the LF recording")
 	}
 }
 

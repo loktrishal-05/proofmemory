@@ -27,6 +27,7 @@ func appendBytes(t *testing.T, path string, data []byte) {
 	check(t, closeErr)
 }
 
+// Exercise Go's repair writer and read the frozen output of TypeScript's repair writer.
 func TestCrossLanguageTornWriteRecovery(t *testing.T) {
 	clearEnvironmentSecrets(t)
 	for _, writer := range []string{"Go", "TypeScript"} {

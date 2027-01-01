@@ -27,6 +27,7 @@ func buildLedgerWriter(t *testing.T) string {
 	return binary
 }
 
+// The frozen TypeScript ledger checks both Go's reader and the exact writer bytes.
 func TestCrossLanguageReceipts(t *testing.T) {
 	clearEnvironmentSecrets(t)
 	const source = `{"type":"receipt","ruleKey":"rule","claim":"\ud800💡<>&\u2029","reason":"why","paths":["b","a"],"baseSha":"cafebabe","patchHash":"ab","policy":1,"verdict":"verified","evidence":{"withoutChange":[{"seed":1,"outcome":"fail"},{"seed":2,"outcome":"fail"},{"seed":3,"outcome":"fail"}],"withChange":[{"seed":1,"outcome":"pass"},{"seed":2,"outcome":"pass"},{"seed":3,"outcome":"pass"}]},"secret":"dummy","other":{"10":0,"2":1,"🦋":1e-7,"￿":1e21}}`
@@ -76,6 +77,7 @@ func TestRedactGoContainers(t *testing.T) {
 	}
 }
 
+// Independent Go processes and goroutines contend for the same on-disk lock.
 func TestMixedWriters(t *testing.T) {
 	clearEnvironmentSecrets(t)
 	repo := t.TempDir()

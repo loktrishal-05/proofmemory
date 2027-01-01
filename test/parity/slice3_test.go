@@ -3,6 +3,7 @@ package parity
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -20,6 +21,7 @@ import (
 	"github.com/loktrishal-05/proofmemory/internal/gate"
 	"github.com/loktrishal-05/proofmemory/internal/handoff"
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
+	"github.com/loktrishal-05/proofmemory/internal/ledger"
 	"github.com/loktrishal-05/proofmemory/internal/meko"
 	"github.com/loktrishal-05/proofmemory/internal/memory"
 	"github.com/loktrishal-05/proofmemory/internal/store"
@@ -62,6 +64,28 @@ func s3MustResult(t *testing.T, ts *jsjson.Object) any {
 		t.Fatalf("unexpected error in recording: %s", jsjson.Stringify(ts, 0))
 	}
 	return ts.Get("result")
+}
+
+func verifyPublication(t *testing.T, publication, receipt *jsjson.Object) {
+	t.Helper()
+	canonicalReceipt := jsjson.CanonicalJSON(receipt)
+	compareRecordedText(t, jsjson.CanonicalJSON(publication.Get("receipt")), canonicalReceipt)
+	artifact := publication.Get("artifact").(*jsjson.Object)
+	metadata := publication.Get("metadata").(*jsjson.Object)
+	wantArtifactHash := ledger.SHA256(canonicalReceipt)
+	if got := metadata.String("receiptHash"); got != receipt.String("hash") {
+		t.Errorf("publication receiptHash = %q, want %q", got, receipt.String("hash"))
+	}
+	if got := metadata.String("artifactHash"); got != wantArtifactHash {
+		t.Errorf("publication artifactHash = %q, want %q", got, wantArtifactHash)
+	}
+	if got := artifact.String("hash"); got != wantArtifactHash {
+		t.Errorf("publication artifact.hash = %q, want %q", got, wantArtifactHash)
+	}
+	wantDigest := ledger.SHA256(jsjson.CanonicalJSON(publication.Without("digest")))
+	if got := publication.String("digest"); got != wantDigest {
+		t.Errorf("publication digest = %q, want %q", got, wantDigest)
+	}
 }
 
 func s3CopyRepo(t *testing.T, src, base string) string {
@@ -631,7 +655,7 @@ func TestMemoryShareRecallReviewParity(t *testing.T) {
 		actual, err := gate.Submit(repo, input)
 		check(t, err)
 		ts := s3MustResult(t, nextRecordedObject(t, "slice-submit")).(*jsjson.Object)
-		compareJSON(t, actual, ts)
+		compareReceiptJSON(t, actual, ts)
 		return actual
 	}
 
@@ -645,11 +669,13 @@ func TestMemoryShareRecallReviewParity(t *testing.T) {
 
 		pub, err := memory.Publication(repo, id, s3StrPtr("d1"), nil)
 		check(t, err)
+		verifyPublication(t, pub, verified)
 		tsPub := s3MustResult(t, nextRecordedObject(t, "slice-publication"))
 		compareJSON(t, pub, tsPub)
 
 		pubRep, err := memory.Publication(repo, id, s3StrPtr("d1"), s3StrPtr("m9"))
 		check(t, err)
+		verifyPublication(t, pubRep, verified)
 		tsPubRep := s3MustResult(t, nextRecordedObject(t, "slice-publication"))
 		compareJSON(t, pubRep, tsPubRep)
 
@@ -727,12 +753,40 @@ func TestMemoryShareRecallReviewParity(t *testing.T) {
 
 		// Full share succeeds and appends the recorded ledger event.
 		shareFake := s3StartFakeMeko(t)
+		var artifactHash string
 		sharedOut, err := memory.Share(repo, id, shareFake.connect("test-key"), func(plan *jsjson.Object) (string, bool, error) {
+			verifyPublication(t, plan, verified)
+			artifactHash = plan.Get("artifact").(*jsjson.Object).String("hash")
 			return id + " " + plan.String("digest"), true, nil
 		})
 		check(t, err)
+		state := shareFake.snapshot()
+		var uploads int
+		for _, call := range state.Get("requests").([]any) {
+			tool := call.(*jsjson.Object)
+			args := tool.Get("args").(*jsjson.Object)
+			if tool.String("name") == "memory_add" {
+				metadata := parse(t, args.String("metadata")).(*jsjson.Object)
+				if metadata.String("artifactHash") != artifactHash || metadata.String("receiptHash") != verified.String("hash") {
+					t.Error("memory_add metadata hashes do not match the publication")
+				}
+			}
+			if tool.String("name") != "artifact_put" {
+				continue
+			}
+			uploads++
+			data, err := base64.StdEncoding.DecodeString(args.String("content_base64"))
+			check(t, err)
+			compareRecordedText(t, string(data), jsjson.CanonicalJSON(verified))
+			if got := ledger.SHA256(string(data)); got != artifactHash {
+				t.Errorf("uploaded artifact hash = %q, want %q", got, artifactHash)
+			}
+		}
+		if uploads != 1 {
+			t.Fatalf("got %d artifact uploads, want 1", uploads)
+		}
 		tsShare := s3MustResult(t, nextRecordedObject(t, "slice-share")).(*jsjson.Object)
-		compareJSON(t, jsjson.New("out", sharedOut, "state", shareFake.snapshot()), tsShare)
+		compareJSON(t, jsjson.New("out", sharedOut, "state", state), tsShare)
 		compareRecordedLines(t, store.LedgerPath(repo), "file-ledger.jsonl", false)
 
 		// Repeating share reports Already shared without contacting Meko.
@@ -947,44 +1001,44 @@ func TestBriefParity(t *testing.T) {
 	// Goal + notes + close + replace, checking each saved record and its chain.
 	goalID, err := brief.SetGoal(goRepo, "Fix 🛠", []string{"./src/", "test"}, false)
 	check(t, err)
-	compareJSON(t, goalID, s3MustResult(t, nextRecordedObject(t, "slice-brief-goal")))
+	compareBriefReply(t, goBriefFile, goalID, s3MustResult(t, nextRecordedObject(t, "slice-brief-goal")))
 
 	_, dupErr := brief.SetGoal(goRepo, "Second", nil, false)
 	s3CompareErr(t, dupErr, nextRecordedObject(t, "slice-brief-goal"))
 
 	cID, err := brief.AddNote(goRepo, "constraint", "Keep \"é\"", "cli")
 	check(t, err)
-	compareJSON(t, cID, s3MustResult(t, nextRecordedObject(t, "slice-brief-add")))
+	compareBriefReply(t, goBriefFile, cID, s3MustResult(t, nextRecordedObject(t, "slice-brief-add")))
 
 	nID, err := brief.AddNote(goRepo, "next", "Inspect it", "agent-a")
 	check(t, err)
-	compareJSON(t, nID, s3MustResult(t, nextRecordedObject(t, "slice-brief-add")))
+	compareBriefReply(t, goBriefFile, nID, s3MustResult(t, nextRecordedObject(t, "slice-brief-add")))
 
 	qID, err := brief.AddNote(goRepo, "question", "Ready?", "cli")
 	check(t, err)
-	compareJSON(t, qID, s3MustResult(t, nextRecordedObject(t, "slice-brief-add")))
+	compareBriefReply(t, goBriefFile, qID, s3MustResult(t, nextRecordedObject(t, "slice-brief-add")))
 
 	dID, err := brief.AddNote(goRepo, "done", "old", "cli")
 	check(t, err)
-	compareJSON(t, dID, s3MustResult(t, nextRecordedObject(t, "slice-brief-add")))
+	compareBriefReply(t, goBriefFile, dID, s3MustResult(t, nextRecordedObject(t, "slice-brief-add")))
 
 	bigID, err := brief.AddNote(goRepo, "decision", strings.Repeat("large", 200), "cli")
 	check(t, err)
-	compareJSON(t, bigID, s3MustResult(t, nextRecordedObject(t, "slice-brief-add")))
+	compareBriefReply(t, goBriefFile, bigID, s3MustResult(t, nextRecordedObject(t, "slice-brief-add")))
 
 	compareRecordedLines(t, goBriefFile, "file-brief.jsonl", true)
 
 	// ShowBrief byte budgets.
 	full, err := brief.ShowBrief(goRepo, nil)
 	check(t, err)
-	compareJSON(t, full, s3MustResult(t, nextRecordedObject(t, "slice-brief-show")))
+	compareBriefReply(t, goBriefFile, full, s3MustResult(t, nextRecordedObject(t, "slice-brief-show")))
 	for _, b := range []int{len(full), len(full) - 1, 100, -1} {
 		got, err := brief.ShowBrief(goRepo, s3IntPtr(b))
 		ts := nextRecordedObject(t, "slice-brief-show")
 		if err != nil {
 			s3CompareErr(t, err, ts)
 		} else {
-			compareJSON(t, got, s3MustResult(t, ts))
+			compareBriefReply(t, goBriefFile, got, s3MustResult(t, ts))
 		}
 	}
 
@@ -993,7 +1047,7 @@ func TestBriefParity(t *testing.T) {
 	s3CompareErr(t, closeConstraintErr, nextRecordedObject(t, "slice-brief-close"))
 	clID, err := brief.CloseNote(goRepo, qID, "cli")
 	check(t, err)
-	compareJSON(t, clID, s3MustResult(t, nextRecordedObject(t, "slice-brief-close")))
+	compareBriefReply(t, goBriefFile, clID, s3MustResult(t, nextRecordedObject(t, "slice-brief-close")))
 	compareRecordedLines(t, goBriefFile, "file-brief.jsonl", true)
 
 	// CheckBrief with committed, reverted, and uncommitted changes.
@@ -1010,7 +1064,7 @@ func TestBriefParity(t *testing.T) {
 	goCheck, err := brief.CheckBrief(goRepo)
 	check(t, err)
 	tsCheck := s3MustResult(t, nextRecordedObject(t, "slice-brief-check")).(*jsjson.Object)
-	compareJSON(t, jsjson.New("output", goCheck.Output, "outside", goCheck.Outside), tsCheck)
+	compareBriefReply(t, goBriefFile, jsjson.New("output", goCheck.Output, "outside", goCheck.Outside), tsCheck)
 
 	// Invalid kind and unsafe scope path.
 	_, badKindErr := brief.AddNote(goRepo, "goal", "bad", "cli")
@@ -1021,7 +1075,7 @@ func TestBriefParity(t *testing.T) {
 	// Replace goal retires earlier notes.
 	repID, err := brief.SetGoal(goRepo, "Second", nil, true)
 	check(t, err)
-	compareJSON(t, repID, s3MustResult(t, nextRecordedObject(t, "slice-brief-goal")))
+	compareBriefReply(t, goBriefFile, repID, s3MustResult(t, nextRecordedObject(t, "slice-brief-goal")))
 	compareRecordedLines(t, goBriefFile, "file-brief.jsonl", true)
 
 	// Hard-linked brief refusal.

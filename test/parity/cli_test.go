@@ -115,7 +115,6 @@ type cliCompareOpts struct {
 	stdin               string
 	cwdRel              string
 	normalizeElapsed    bool
-	normalizeStagedHead bool
 	importerPath        string
 	chainLedger         bool
 	chainBrief          bool
@@ -699,7 +698,22 @@ func cliNormalizeText(s, repoDir string) string {
 	}
 	out = normalizeWorktree(out)
 	out = cliTimestampRE.ReplaceAllString(out, "<TIMESTAMP>")
-	return portableEnvironment(out)
+	return out
+}
+
+var cliNodeField = regexp.MustCompile(`(?m)^( +"node": ")v\d+\.\d+\.\d+(?:[-+][^"\r\n]+)?(",?)$`)
+var cliPlatformField = regexp.MustCompile(`(?m)^( +"platform": ")(?:win32|linux|darwin)(",?)$`)
+var cliMCPNodeField = regexp.MustCompile(`(\\n +\\"node\\": \\")v\d+\.\d+\.\d+(?:[-+][^"\\]+)?(\\",?\\n)`)
+var cliMCPPlatformField = regexp.MustCompile(`(\\n +\\"platform\\": \\")(?:win32|linux|darwin)(\\",?\\n)`)
+
+func normalizeCLIEnvironment(got, want string, nodeField, platformField *regexp.Regexp) string {
+	if strings.Contains(want, "<NODE>") {
+		got = nodeField.ReplaceAllString(got, "${1}<NODE>${2}")
+	}
+	if strings.Contains(want, "<PLATFORM>") {
+		got = platformField.ReplaceAllString(got, "${1}<PLATFORM>${2}")
+	}
+	return got
 }
 
 func cliNormalizeElapsed(s string) string {
@@ -995,9 +1009,6 @@ func cliParityDir(t *testing.T, cfg cliEnvConfig, repo string, isGit bool, label
 		if opts.normalizeElapsed {
 			out = cliNormalizeElapsed(out)
 		}
-		if opts.normalizeStagedHead {
-			out = stagedHead.ReplaceAllString(out, `"head": "<STAGED>"`)
-		}
 		return out
 	}
 	if isGit && opts.chainLedger {
@@ -1011,14 +1022,15 @@ func cliParityDir(t *testing.T, cfg cliEnvConfig, repo string, isGit bool, label
 		maps.Copy(substitutions, hashes)
 		cliCompareRecords(t, label, "brief", records, exists, norm)
 	}
+	want := recordedObject(t, "cli-"+label)
 	got := jsjson.New("exit", res.code, "files", cliChanges(t, before, files()))
 	if !opts.skipStdout {
-		got.Set("stdout", norm(res.stdout))
+		got.Set("stdout", normalizeCLIEnvironment(norm(res.stdout), want.String("stdout"), cliNodeField, cliPlatformField))
 	}
 	if !opts.skipStderr {
 		got.Set("stderr", norm(res.stderr))
 	}
-	compareJSON(t, got, recordedObject(t, "cli-"+label))
+	compareJSON(t, got, want)
 
 	if isGit && !opts.skipHEAD && cliGit(t, cfg, repo, "rev-parse", "HEAD") != head {
 		t.Errorf("%s changed HEAD", label)
@@ -1061,7 +1073,9 @@ func cliMCPExchange(t *testing.T, p *cliFixture, label string, requests []string
 func cliAssertMCPReply(t *testing.T, label string, reply map[string]any, repo string, substitutions map[string]string) {
 	t.Helper()
 	got := cliReplaceMap(cliNormalizeText(cliCanonicalJSON(t, reply), repo), substitutions)
-	compareRecordedText(t, got+"\n", recordedText(t, "mcp-reply-"+label))
+	want := recordedText(t, "mcp-reply-"+label)
+	got = normalizeCLIEnvironment(got, want, cliMCPNodeField, cliMCPPlatformField)
+	compareRecordedText(t, got+"\n", want)
 }
 
 func cliContainsFold(haystack, needle string) bool {
@@ -1143,21 +1157,7 @@ func TestCLIHelpAndArgValidation(t *testing.T) {
 			if tc.name == "handoff-check-missing-results" {
 				opts.skipStderr = true
 			}
-			var got cliResult
-			switch tc.name {
-			case "share-missing-id", "share-yes-removed", "standards-missing-file":
-				got = cliRun(t, p.cfg, p.repo, tc.args, "", nil, nil)
-				want := map[string]string{
-					"share-missing-id":       "ID is required",
-					"share-yes-removed":      "Unknown option '--yes'",
-					"standards-missing-file": "FILE is required",
-				}
-				if got.stdout != "" || !strings.HasPrefix(got.stderr, want[tc.name]) {
-					t.Errorf("%v: unexpected output %+v", tc.args, got)
-				}
-			default:
-				got = cliParity(t, p, tc.name, tc.args, opts)
-			}
+			got := cliParity(t, p, tc.name, tc.args, opts)
 			if got.code != tc.want {
 				t.Errorf("expected exit %d for %v, got %d (stderr=%q)", tc.want, tc.args, got.code, got.stderr)
 			}
@@ -1203,7 +1203,9 @@ func TestCLIMCPConfigAndNonGit(t *testing.T) {
 		cliJSONNoEscape(t, pm["command"]),
 		strings.ReplaceAll(cliPrettyJSON(t, args), "\n", "\n      "),
 	)
-	compareRecordedText(t, res.stdout, wantPretty)
+	if res.stdout != wantPretty {
+		t.Errorf("mcp-config formatting differs: %s", firstDifference([]byte(res.stdout), []byte(wantPretty)))
+	}
 
 	cliParityDir(t, cfg, dir, false, "brief-show-nongit", []string{"brief", "show"}, cliCompareOpts{})
 	cliParityDir(t, cfg, dir, false, "brief-show-nongit-zero", []string{"brief", "show", "--max-bytes", "0"}, cliCompareOpts{})
@@ -2263,6 +2265,12 @@ func TestCLIReviewAndHook(t *testing.T) {
 	})
 
 	t.Run("staged-and-hook-install", func(t *testing.T) {
+		t.Setenv("GIT_AUTHOR_NAME", "Demo")
+		t.Setenv("GIT_AUTHOR_EMAIL", "demo@example.invalid")
+		t.Setenv("GIT_COMMITTER_NAME", "Demo")
+		t.Setenv("GIT_COMMITTER_EMAIL", "demo@example.invalid")
+		t.Setenv("GIT_AUTHOR_DATE", cliFixedGitDate)
+		t.Setenv("GIT_COMMITTER_DATE", cliFixedGitDate)
 		p := cliNewFixture(t)
 		dec := cliMakeDecision(t, p.cfg, p.repo, p.base, cliGoodChange(), nil)
 		tests := []map[string]any{{"path": "test/error-envelope.test.js", "content": cliEnvelopeTest}}
@@ -2272,7 +2280,7 @@ func TestCLIReviewAndHook(t *testing.T) {
 		cliWriteFiles(t, p.repo, cliNewRefunds())
 		cliGit(t, p.cfg, p.repo, "add", "src/api/refunds.js")
 		cliWriteFiles(t, p.repo, cliOldRefunds())
-		opts := cliCompareOpts{normalizeElapsed: true, normalizeStagedHead: true, checkWorktrees: true, checkIndexUnchanged: true}
+		opts := cliCompareOpts{normalizeElapsed: true, checkWorktrees: true, checkIndexUnchanged: true}
 		allow := cliParity(t, p, "review-staged-allow", []string{"review", "--staged"}, opts)
 		if allow.code != 0 {
 			t.Errorf("staged allow expected exit 0, got %d", allow.code)
@@ -2302,7 +2310,7 @@ func TestCLIReviewAndHook(t *testing.T) {
 		if blocked.code != 1 {
 			t.Errorf("hook should block bad commit: exit %d, stderr %s", blocked.code, blocked.stderr)
 		}
-		compareRecordedText(t, stagedHead.ReplaceAllString(cliNormalizeElapsed(cliNormalizeText(blocked.stderr, p.repo)), `"head": "<STAGED>"`), recordedText(t, "hook-blocked"))
+		compareRecordedText(t, cliNormalizeElapsed(cliNormalizeText(blocked.stderr, p.repo)), recordedText(t, "hook-blocked"))
 
 		fixed := cliGitExec(p.cfg, p.repo, false, "commit", "-m", "Fix refunds", "--only", "src/api/refunds.js")
 		if fixed.code != 0 {
