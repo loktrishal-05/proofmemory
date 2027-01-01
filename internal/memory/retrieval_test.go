@@ -27,8 +27,8 @@ func readRetrieval(t *testing.T, name string, into any) {
 func TestRetrievalScore(t *testing.T) {
 	var set struct {
 		Receipts []struct {
-			ID, RuleKey, Claim, Status, Replay string
-			Paths                              []any
+			ID, RuleKey, Claim, Status, ReplayOutcome string
+			Paths                                     []any
 		}
 	}
 	readRetrieval(t, "receipts.json", &set)
@@ -36,15 +36,15 @@ func TestRetrievalScore(t *testing.T) {
 	fails := map[string]bool{}
 	for _, r := range set.Receipts {
 		known[r.ID] = &store.State{Status: r.Status, Receipt: jsjson.New("ruleKey", r.RuleKey, "claim", r.Claim, "paths", r.Paths)}
-		fails[r.ID] = r.Replay != "" && r.Replay != "pass"
+		fails[r.ID] = r.ReplayOutcome != "pass"
 	}
 	limits := []struct {
 		file            string
 		minFound, wrong int
 	}{
-		{"queries-dev.json", 64, 3},
-		{"queries-heldout.json", 29, 1},
-		{"queries-hard.json", 24, 13},
+		{"queries-dev.json", 64, 1},
+		{"queries-heldout.json", 29, 0},
+		{"queries-hard.json", 24, 11},
 	}
 	for _, limit := range limits {
 		var queries struct {

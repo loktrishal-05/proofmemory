@@ -91,7 +91,7 @@ Of 120 recorded runs, 108 finished. In the other 12, Codex wrote no target file,
 
 ### Retrieval measurement (1 January 2027)
 
-On a synthetic test set written by AI models, requiring more than one plain word before local discovery adds a rule cut wrong rules from 5 to 1 on held-out queries and from 17 to 13 on harder ones, where right rules found fell from 25 to 24 of 25. No model was run. See [the measurement](../results/retrieval/2027-01-01.md).
+On a synthetic test set written by AI models, requiring more than one plain word before local discovery adds a rule cut wrong rules from 4 to 0 on held-out queries and from 15 to 11 on harder ones, where right rules found fell from 25 to 24 of 25. No model was run. See [the measurement](../results/retrieval/2027-01-01.md).
 
 ## Limits
 
