@@ -114,12 +114,12 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem 1.2rem;margin:.8rem 0 0
 <p>The bars show how often agents followed the rule. A match requires all three conditions to finish for the same task, agent and repeat.</p>
 <div class="bars"><div class="bar"><span>no memory</span><i><b style="width:50%"></b></i><strong>2/4</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>4/4</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>4/4</strong></div></div></section>
 <section><h1>Round 3. Admission alone versus replay</h1><div class="round3">
-<p>Agents tried all four conditions on 5 small synthetic tasks with planted conflicts. The runner put memory text in the prompt. 108 of 120 recorded runs finished.</p>
+<p>Agents tried all four conditions on 5 small synthetic tasks with planted conflicts. The runner put memory text in the prompt. 109 of 120 recorded runs finished.</p>
 <p>A match requires all four conditions to finish for the same task, agent and repeat.</p>
 <div class="scroll"><table><thead><tr><th scope="col">Followed the rule</th><th scope="col">no memory</th><th scope="col">ordinary Meko</th><th scope="col">gate only</th><th scope="col">Meko + ProofMemory</th></tr></thead>
 <tbody><tr><th scope="row">Matched runs (primary)</th><td>6/24</td><td>18/24</td><td>21/24</td><td>24/24</td></tr>
-<tr><th scope="row">All recorded runs (added after seeing the results)</th><td>10/30</td><td>18/30</td><td>21/30</td><td>30/30</td></tr></tbody></table></div>
-<p>Row two counts 12 missing files as failures. All were Codex runs, six with ordinary Meko and six with gate only. The reasons are unknown.</p>
+<tr><th scope="row">All recorded runs (added after seeing the results)</th><td>10/30</td><td>18/30</td><td>22/30</td><td>30/30</td></tr></tbody></table></div>
+<p>Row two counts 11 missing files as failures. All were Codex runs, six with ordinary Meko and six with gate only. The reasons are unknown.</p>
 <p>All three matched gains over gate only came from Claude Code on <code>retries</code>. Codex had no complete sets for either stale task (<code>times</code> or <code>retries</code>).</p></div></section>
 <section><h1>What caught regressions in the shop?</h1><p>Protected CI caught <strong>5/6</strong> regressions, ProofMemory review <strong>3/6</strong> and branch tests <strong>2/6</strong>.</p>
 <p>Protected CI ran the base test suite on branch code. <strong>Review caught nothing protected CI missed.</strong> Both suites caught the missing invoice message in <a href="https://github.com/loktrishal-05/proofmemory/blob/main/evaluation/results.md">case O2</a>. Review missed it.</p></section>
@@ -147,7 +147,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem 1.2rem;margin:.8rem 0 0
 <section><h1>Security safeguards</h1><p>The Meko client refuses HTTP redirects. The Go CLI allowlists <code>.env</code> keys, blocks <code>GIT_*</code> and <code>NODE_*</code> entries and clears Git overrides on local and MCP paths. <code>resume</code> skips <code>.env</code> loading.</p>
 <p>The brief redacts text before saving and scrubs paths and commit subjects in reports. Proof and local-state paths reject unsafe links, including Windows reparse points and hard links. <a href="https://github.com/loktrishal-05/proofmemory/blob/main/README.md#security-details">Security details</a>.</p></section>
 <section><h1>Where trust matters</h1><p>Documents supplied in mekoAnswer appear only as unverified guidance. Fabricated test output with matching exit codes can earn a verified receipt.</p><p>Sessions 3 and 4 used agent sign-in. The live API-key route remains unverified. Tests used a stand-in server.</p>
-<p><a href="https://github.com/loktrishal-05/proofmemory/blob/main/test/adversarial.test.ts">Attack tests</a> · <a href="https://github.com/loktrishal-05/proofmemory/blob/main/docs/threat-model.md">Threat model</a></p></section>
+<p><a href="https://github.com/loktrishal-05/proofmemory/blob/main/test/parity">Attack tests</a> · <a href="https://github.com/loktrishal-05/proofmemory/blob/main/docs/threat-model.md">Threat model</a></p></section>
 <section><h1>Try ProofMemory offline</h1><p>Run <code>proofmemory-demo gate</code> in a clone to see the gate, branch review and receipt audit in a temporary repository.</p><p>Audit checks hashes, receipt history, recomputable IDs and recorded outcomes.</p><p>github.com/loktrishal-05/proofmemory</p></section>
 </main><script>
 addEventListener('keydown', event => {

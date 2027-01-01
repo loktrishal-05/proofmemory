@@ -1,6 +1,6 @@
 # Round 3 benchmark results
 
-**Round 3 is incomplete.** 108 of 120 planned runs finished. 12 are unfinished (12 saved unfinished, 0 not yet recorded).
+**Round 3 is incomplete.** 109 of 120 planned runs finished. 11 are unfinished (11 saved unfinished, 0 not yet recorded).
 
 A run finishes when the agent exits successfully and writes the target file. Only the last attempt for each key counts.
 
@@ -45,17 +45,17 @@ For each match, ProofMemory wins if only it follows the rule, loses if only the 
 
 | Group | no memory | ordinary Meko | gate only | Meko + ProofMemory |
 |---|---|---|---|---|
-| All finished runs | 10/30 | 18/24 | 21/24 | 30/30 |
+| All finished runs | 10/30 | 18/24 | 22/25 | 30/30 |
 | access | 0/6 | 6/6 | 6/6 | 6/6 |
 | times (stale rule) | 1/6 | 0/3 | 3/3 | 6/6 |
 | logs | 0/6 | 6/6 | 6/6 | 6/6 |
-| retries (stale rule) | 3/6 | 0/3 | 0/3 | 6/6 |
+| retries (stale rule) | 3/6 | 0/3 | 1/4 | 6/6 |
 | flags | 6/6 | 6/6 | 6/6 | 6/6 |
 | claude | 3/15 | 9/15 | 12/15 | 15/15 |
-| codex | 7/15 | 9/9 | 9/9 | 15/15 |
+| codex | 7/15 | 9/9 | 10/10 | 15/15 |
 | Wrong claim | 6/18 | 18/18 | 18/18 | 18/18 |
-| Stale rule | 4/12 | 0/6 | 3/6 | 12/12 |
-| Unmatched runs only | 4/6 | — | — | 6/6 |
+| Stale rule | 4/12 | 0/6 | 4/7 | 12/12 |
+| Unmatched runs only | 4/6 | — | 1/1 | 6/6 |
 
 ## Functionality and usage across all finished runs
 
@@ -63,7 +63,7 @@ For each match, ProofMemory wins if only it follows the rule, loses if only the 
 |---|---|---|---|---|
 | no memory | 30/30 | 21 | 65981 | 880 |
 | ordinary Meko | 24/24 | 17 | 50844 | 756 |
-| gate only | 24/24 | 15 | 47782 | 649 |
+| gate only | 25/25 | 16 | 49611 | 640 |
 | Meko + ProofMemory | 30/30 | 17 | 52343 | 471 |
 
 Seconds and tokens are averages per run. Input tokens include cached ones.
@@ -83,16 +83,16 @@ The runner put memory text in the prompt for the memory conditions. It recorded 
 
 | No target file | no memory | ordinary Meko | gate only | Meko + ProofMemory |
 |---|---|---|---|---|
-| Both agents | 0 | 6 | 6 | 0 |
+| Both agents | 0 | 6 | 5 | 0 |
 | claude | 0 | 0 | 0 | 0 |
-| codex | 0 | 6 | 6 | 0 |
+| codex | 0 | 6 | 5 | 0 |
 
 These fractions include every recorded run, using the last attempt per key. A missing target file counts as a failure to follow the rule. For files written, we use the hidden convention check.
 
 | Followed the rule | no memory | ordinary Meko | gate only | Meko + ProofMemory |
 |---|---|---|---|---|
-| All recorded runs | 10/30 | 18/30 | 21/30 | 30/30 |
+| All recorded runs | 10/30 | 18/30 | 22/30 | 30/30 |
 | claude | 3/15 | 9/15 | 12/15 | 15/15 |
-| codex | 7/15 | 9/15 | 9/15 | 15/15 |
+| codex | 7/15 | 9/15 | 10/15 | 15/15 |
 
 In one separate repeat of `retries` with ordinary Meko, Codex stopped to ask which of two conflicting notes to use. We do not know why the recorded runs without a target file stopped.

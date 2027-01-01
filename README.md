@@ -383,21 +383,21 @@ Agents could inspect Git history, where the decided changes appeared last.
 
 Only `20` of `37` saved runs finished (`17` unfinished), with no finished Codex runs (`3/7` no memory, `5/7` ordinary Meko, `6/6` Meko + ProofMemory; matched `2/4`, `4/4`, `4/4`). No conclusion.
 
-#### Round 3 — `108/120` finished ([`results/benchmark/round3-summary.md`](results/benchmark/round3-summary.md))
+#### Round 3 — `109/120` finished ([`results/benchmark/round3-summary.md`](results/benchmark/round3-summary.md))
 
-Each fresh clone had one initial commit and one example of each style. All `12` unfinished runs were Codex runs with no target file (`6` ordinary Meko, `6` gate only; agent output was not saved). Reminder: in round 1, bad-claim exposure dropped from `5/8` to `0/8`, yet **round 1 showed no gain over ordinary Meko in rule-following** (`48/48` vs `48/48`, [`results/benchmark/summary.md`](results/benchmark/summary.md)).
+Each fresh clone had one initial commit and one example of each style. All `11` unfinished runs are Codex runs with no target file (`6` ordinary Meko, `5` gate only; agent output was not saved). The `12` runs unfinished on 29 December were retried once on 2 January with codex-cli `0.180.0` and the current Go code; `1` finished. Reminder: in round 1, bad-claim exposure dropped from `5/8` to `0/8`, yet **round 1 showed no gain over ordinary Meko in rule-following** (`48/48` vs `48/48`, [`results/benchmark/summary.md`](results/benchmark/summary.md)).
 
 | Group | No memory | Ordinary Meko | Gate only | Meko + ProofMemory |
 | --- | ---: | ---: | ---: | ---: |
 | Matched runs (primary) | `6/24` | `18/24` | `21/24` | `24/24` |
 | Matched — Claude / Codex | `3/15` / `3/9` | `9/15` / `9/9` | `12/15` / `9/9` | `15/15` / `9/9` |
 | Matched — `times` / `retries` (stale rules) | `0/3` / `0/3` | `0/3` / `0/3` | `3/3` / `0/3` | `3/3` / `3/3` |
-| All finished (unmatched) | `10/30` | `18/24` | `21/24` | `30/30` |
-| All recorded, missing file = fail (post-hoc) | `10/30` | `18/30` | `21/30` | `30/30` |
-| Code works (finished runs) | `30/30` | `24/24` | `24/24` | `30/30` |
-| Avg seconds / finished run | `21` | `17` | `15` | `17` |
-| Avg input tokens (incl. cached) | `65981` | `50844` | `47782` | `52343` |
-| Avg output tokens | `880` | `756` | `649` | `471` |
+| All finished (unmatched) | `10/30` | `18/24` | `22/25` | `30/30` |
+| All recorded, missing file = fail (post-hoc) | `10/30` | `18/30` | `22/30` | `30/30` |
+| Code works (finished runs) | `30/30` | `24/24` | `25/25` | `30/30` |
+| Avg seconds / finished run | `21` | `17` | `16` | `17` |
+| Avg input tokens (incl. cached) | `65981` | `50844` | `49611` | `52343` |
+| Avg output tokens | `880` | `756` | `640` | `471` |
 
 Matched wins/ties/losses for Meko + ProofMemory: vs no memory `18`/`6`/`0`; vs ordinary Meko `6`/`18`/`0`; vs gate only `3`/`21`/`0`. All `3` matched wins over gate only came from Claude on `retries`; Codex had no complete sets for `times` or `retries`.
 
