@@ -13,6 +13,9 @@ func TestRedactsQuotedAndNestedLiterals(t *testing.T) {
 		`token = "/` + secret + `"`,
 		`detail: "login failed: password=` + secret + `"`,
 		`note = 'token=` + secret + `'`,
+		`note = "password: ` + secret + `"`,
+		`password = "abc\"` + secret + `"`,
+		`token = 'abc\'` + secret + `'`,
 	} {
 		got, err := Redact(text, Options{})
 		if err != nil {

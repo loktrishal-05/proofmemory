@@ -259,7 +259,7 @@ proofmemory audit</code></pre>
 <p>The demo deliberately triggers a hash mismatch in a temporary repository. The separate audit checks ledger hashes, transitions, recomputable IDs and recorded outcomes.</p>
 </section>
 <section><h2>Opt in to local usage stats</h2><p>Usage recording is off by default. Set <code>PROOFMEMORY_STATS=1</code> in the CLI or MCP server’s process environment. The <code>.env</code> loader ignores it. Read local totals with <code>proofmemory stats</code>.</p>
-<p>Each record stores the command name, output byte count, elapsed milliseconds and stdout SHA-256. It stores no output text, paths, queries or arguments.</p></section>
+<p>Each record stores the command name, output byte count, elapsed milliseconds and SHA-256 of CLI stdout or MCP tool text. It stores no output text, paths, queries or arguments.</p></section>
 <section><h2>Replay a saved search in PowerShell</h2>
 <p>Pass the whole <code>knowledgebase_search</code> answer unchanged on stdin. Use this example to replay the saved answer from session 1. Look for <code>source: "caller"</code>, the commit and <code>PM-573ada7cc5c867e5</code>.</p>
 <pre><code>Get-Content -Raw results/transfer/meko-answer-1.json | proofmemory recall --meko-answer - --brief --explain --path showcase/src/api/invoices.js --max-bytes 1200 --max-response-bytes 4096</code></pre>

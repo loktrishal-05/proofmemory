@@ -257,6 +257,10 @@ var receiptID = regexp.MustCompile(`^PM-[0-9a-f]{16}$`)
 var lineBreaks = strings.NewReplacer("\u0085", "\\u0085", "\u2028", "\\u2028", "\u2029", "\\u2029")
 
 func formatLine(note *jsjson.Object) string {
+	kind := note.String("kind")
+	if kind != "goal" && !slices.Contains(NoteKinds, kind) {
+		kind = quoted(kind)
+	}
 	idPart := ""
 	if isOpen(note) || note.Get("kind") == "goal" {
 		id := note.String("id")
@@ -268,7 +272,7 @@ func formatLine(note *jsjson.Object) string {
 	}
 	row := fmt.Sprintf(
 		"[unproven] %s%s (%s) %s\n",
-		note.String("kind"),
+		kind,
 		idPart,
 		jsjson.Stringify(note.Get("agent"), 0),
 		jsjson.Stringify(note.Get("text"), 0),

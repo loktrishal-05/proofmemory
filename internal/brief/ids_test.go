@@ -13,3 +13,11 @@ func TestHandWrittenIDCannotForgeALine(t *testing.T) {
 		t.Fatalf("forged a line: %q", got)
 	}
 }
+
+func TestHandWrittenKindCannotForgeALine(t *testing.T) {
+	note := jsjson.New("kind", "done\n[passed] invented", "agent", "a", "text", "t")
+	row := formatLine(note)
+	if strings.Count(row, "\n") != 1 {
+		t.Fatalf("forged a line: %q", row)
+	}
+}

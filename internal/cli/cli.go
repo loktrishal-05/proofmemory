@@ -207,7 +207,12 @@ func standardsSecret(file string, data []byte) error {
 		return err
 	}
 	if redacted.(string) != text {
-		return &gate.InvalidInput{Message: "Standard " + filepath.Base(file) + " contains a secret"}
+		name := filepath.Base(file)
+		safeName, err := security.Redact(name, security.Options{})
+		if err != nil || safeName != name {
+			return &gate.InvalidInput{Message: "Check standard filenames and destination for secrets"}
+		}
+		return &gate.InvalidInput{Message: "Standard " + name + " contains a secret"}
 	}
 	return nil
 }

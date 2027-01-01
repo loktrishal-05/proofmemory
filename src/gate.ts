@@ -171,6 +171,10 @@ export function isProtected(path: string) {
   return /(?:^|\/)(?:\.proofmemory|\.git[^/]*|node_modules)(?:\/|$)/i.test(path);
 }
 
+function hasDashSegment(path: string) {
+  return path.startsWith('-') || path.includes('/-');
+}
+
 async function checkChanges(dir: string, changes: Change[], paths: string[]) {
   const proof: string[] = [];
   let sourceChanges = 0;
@@ -188,7 +192,7 @@ async function checkChanges(dir: string, changes: Change[], paths: string[]) {
       sourceChanges++;
       continue;
     }
-    if (path.split('/').some(part => part.startsWith('-'))) {
+    if (hasDashSegment(path)) {
       throw new Rejected(`${path} has a test path segment starting with a dash`);
     }
     if (status === 'D') {
@@ -209,7 +213,7 @@ async function checkChanges(dir: string, changes: Change[], paths: string[]) {
 
 export function writeTests(dir: string, tests: TestFile[]) {
   for (const { path, content } of tests) {
-    if (isProtected(path) || !isTest(path) || path.includes('\\')) {
+    if (isProtected(path) || !isTest(path) || hasDashSegment(path) || path.includes('\\')) {
       throw new Error('Protected proof test path');
     }
     const target = safePath(dir, path);
