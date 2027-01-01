@@ -97,7 +97,7 @@ func failed(block Block, phase Phase, raw agents.ProcessResult) bool {
 	return obj.Get("is_error") == true
 }
 
-func runSlot(repoRoot, root string, block Block, phase Phase, first *jsjson.Object, fake bool) (*jsjson.Object, error) {
+func runSlot(repoRoot, root, binary string, block Block, phase Phase, first *jsjson.Object, fake bool) (*jsjson.Object, error) {
 	slotPath := Slot(root, block, phase)
 	if pathExists(slotPath) {
 		return Recorded(slotPath)
@@ -137,7 +137,7 @@ func runSlot(repoRoot, root string, block Block, phase Phase, first *jsjson.Obje
 
 	var result *jsjson.Object
 	err = Disposable(func(dir string) error {
-		repo, prepErr := Prepare(repoRoot, dir, initial, phase == PhaseStart)
+		repo, prepErr := Prepare(binary, dir, initial, phase == PhaseStart)
 		if prepErr != nil {
 			return prepErr
 		}
@@ -238,10 +238,35 @@ func runSlot(repoRoot, root string, block Block, phase Phase, first *jsjson.Obje
 }
 
 func Run(repoRoot, root string, fake bool) error {
+	if !fake {
+		if err := checkIsolationHost(repoRoot); err != nil {
+			return err
+		}
+		unlock, err := acquireLock()
+		if err != nil {
+			return err
+		}
+		defer unlock()
+	}
 	protocol, err := Plan(repoRoot, fake)
 	if err != nil {
 		return err
 	}
+	return Disposable(func(dir string) error {
+		binary, err := buildCLI(repoRoot, dir)
+		if err != nil {
+			return err
+		}
+		if !fake {
+			if err := preflight(repoRoot, binary); err != nil {
+				return err
+			}
+		}
+		return runPlan(repoRoot, root, binary, protocol)
+	})
+}
+
+func runPlan(repoRoot, root, binary string, protocol PlanData) error {
 	protocolObj := protocol.ToObject()
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return err
@@ -270,7 +295,7 @@ func Run(repoRoot, root string, fake bool) error {
 		}
 	}
 	for _, block := range protocol.Blocks {
-		first, err := runSlot(repoRoot, root, block, PhaseStart, nil, fake)
+		first, err := runSlot(repoRoot, root, binary, block, PhaseStart, nil, protocol.Fake)
 		if err != nil {
 			return err
 		}
@@ -278,7 +303,7 @@ func Run(repoRoot, root string, fake bool) error {
 			continue
 		}
 		for _, cond := range block.Order {
-			if _, err := runSlot(repoRoot, root, block, Phase(cond), first, fake); err != nil {
+			if _, err := runSlot(repoRoot, root, binary, block, Phase(cond), first, protocol.Fake); err != nil {
 				return err
 			}
 		}

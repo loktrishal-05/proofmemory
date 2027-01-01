@@ -39,14 +39,6 @@ func RunCLI(repoRoot string, args []string, stdout io.Writer) error {
 			return err
 		})
 	default:
-		if err := Preflight(repoRoot); err != nil {
-			return err
-		}
-		unlock, err := acquireLock()
-		if err != nil {
-			return err
-		}
-		defer unlock()
 		if err := Run(repoRoot, root, false); err != nil {
 			return err
 		}

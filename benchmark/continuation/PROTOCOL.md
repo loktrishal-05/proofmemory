@@ -28,7 +28,7 @@ corrections and a stopping point. Implement only the input helper in
 `work.mjs`. The final feature uses that helper. The brief instructions are
 verbatim from the brief section of AGENTS.md. The agent has shell access to
 the real CLI and decides what to record. Never supply note examples, generate,
-repair or supplement the brief. Capture default `node src/cli.ts brief show`
+repair or supplement the brief. Capture default `proofmemory brief show`
 after exit. Use empty context on absent or unreadable notes and record why.
 
 The public scaffold defines the interface and types. Each task has six
