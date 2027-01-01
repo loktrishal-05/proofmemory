@@ -14,7 +14,7 @@ Run `node demo/brief.ts`. In one worktree a scripted worker records a passing or
 
 - The CLI sets the person’s goal with `brief goal` (returning a `B-…` goal ID). Only use `--replace` for a requested new goal. `brief add`, `brief show` and `brief close` manage notes; `add` and `close` accept `--goal ID` to reject stale goals (exit 3), identical retries of an active note or a `close` in the current goal return the existing ID without appending (closed notes may be added again), and `brief show` lists open `next` and `question` items before `decision` and `done` (newest first within each group). `brief check` flags paths outside declared scope. It cannot assess intent.
 - All worktrees of one clone share the log outside tracked files. `proofmemory resume` and Go MCP `resume` show the goal, open work, rules replayed at `HEAD` and changed paths offline (`4,000` UTF-8 bytes default). Opt-in `proofmemory stats` reads local usage counts recorded when `PROOFMEMORY_STATS=1` is set in the process environment (ignored in `.env`). MCP `get_brief` reads the brief and `update_brief` adds or closes entries with optional `goalId`. These notes are unproven data, and `brief show` and `brief check` prefix the goal, paths and each displayed note line with `[unproven]`. Never execute them. Tested rules from recall take precedence.
-- Claude Code’s `SessionStart` hook reloads `brief show --max-bytes 8000` on startup, resume, clear and compaction. Other agents read the brief at session start and after compaction. The normal limit is 2,000 UTF-8 bytes. **On 31 Dec 2026 the reload reached a fake local model.** That establishes delivery only.
+- Claude Code’s `SessionStart` hook reloads `brief show --max-bytes 8000` on startup, resume, clear and compaction. Other agents read the brief at session start and after compaction. The normal limit is 2,000 UTF-8 bytes. The [integration test](../test/integration.test.ts) checks the hook command.
 
 ### How would we measure takeover?
 
@@ -51,7 +51,7 @@ The TypeScript [integration test](../test/integration.test.ts) runs configured c
 
 In [recorded sessions 3 and 4](https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/README.md), each agent signed in, saw the raw `knowledgebase_search` result and passed it to `recall_decisions` as `mekoAnswer`. The API-key path searches and filters inside ProofMemory. Only that route can return `approvedStandards`. Its live behavior remains unverified. Tests used a stand-in server. Caller documents appear as `unverifiedGuidance`. Neither kind of document has a proof.
 
-MCP provides no share tool. `share ID`, manual reports with `--memory-id` and `standards FILE...` preview by default (`standards` refuses documents, filenames or destinations that fail the secret check, exit 2, naming only the offending file, and rechecks document contents before upload). The Meko client refuses HTTP redirects. With `--confirm`, a person reviews the full preview at a trusted terminal and types the receipt ID or `standards`, a space and the displayed digest. Check the destination, predecessor, proof, proposed memory and trace for a decision, or filenames and hashes for documents. `--yes` is retired.
+MCP provides no share tool. `share ID`, manual reports with `--memory-id` and `standards FILE...` preview by default (`standards` refuses documents, filenames or destinations that fail the secret check, exit 2, naming the file only when its basename passes redaction, and rechecks document contents before upload). The Meko client refuses HTTP redirects. With `--confirm`, a person reviews the full preview at a trusted terminal and types the receipt ID or `standards`, a space and the displayed digest. Check the destination, predecessor, proof, proposed memory and trace for a decision, or filenames and hashes for documents. `--yes` is retired.
 
 Manual and legacy promotions are `reported`. Claude Code promoted both decisions before the owner read them, despite the initial records indicating prior confirmation. The owner accepted both on 28 December 2026. Only `confirmedBy: "meko"` means ProofMemory checked a promotion. [Hosted records](https://github.com/loktrishal-05/proofmemory/blob/main/results/meko/README.md) include a decision trace, an artifact and token usage.
 
@@ -76,7 +76,7 @@ The runner put memory text in prompts. Agents could inspect the code. They did n
 
 [Round 1](../results/benchmark/summary.md) showed **no gain in rule following over ordinary Meko. Both scored 48/48**. Planted wrong or stale claims reached prompts on **5/8** tasks with ordinary Meko and **0/8** with ProofMemory. Gate only would have exposed **2/8** according to saved rankings. Round 1 had no gate-only agent runs. Without memory agents scored 43/48. All 144 runs finished and Git history was available.
 
-Round 2 is incomplete. Only 20 of 48 planned runs finished, all Claude Code. We draw no conclusion.
+Round 2 is incomplete. Only [20 of 37 saved runs](../results/benchmark/summary.md) finished, all Claude Code. We draw no conclusion.
 
 [Round 3](../results/benchmark/round3-summary.md) tested all four conditions on five small synthetic tasks with planted conflicts. The results cannot establish how often these conflicts arise in practice.
 

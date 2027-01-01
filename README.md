@@ -17,10 +17,10 @@
 
 ProofMemory gives coding agents two things:
 
-1. **A shared local task brief** stored across linked worktrees of one Git clone (`internal/brief/brief.go`). It holds the goal, declared file scope, constraints, progress, open steps, and questions. Every displayed line is labeled `[unproven]`.
+1. **A shared local task brief** stored across linked worktrees of one Git clone (`internal/brief/brief.go`). It holds the goal, declared file scope, constraints, progress, open steps, and questions. The goal, paths and each displayed note are labeled `[unproven]`.
 2. **Proof-checked team decisions** stored in `.proofmemory/ledger.jsonl` (`internal/store/store.go`). A decision is admitted only when its `node:test` proof fails by assertion without the patch and passes with it (`internal/gate/gate.go`). At recall, Meko finds candidate memories and ProofMemory reruns each matching local proof test at the requested commit before returning the rule (`internal/memory/memory.go`). Tested rules take precedence over working notes and document excerpts.
 
-The Go CLI (`cmd/proofmemory/main.go`, `internal/`) is the main binary. The earlier TypeScript CLI (`src/cli.ts`) stays in the repository as a reference implementation (it does not include `resume`, `stats`, or local rule discovery).
+The Go CLI (`cmd/proofmemory/main.go`, `internal/`) is the main binary. The earlier TypeScript CLI (`src/cli.ts`) stays in the repository as a reference implementation with local rule discovery. Only Go provides `resume` and `stats`.
 
 > **Benchmark caveat:** In round 1, ProofMemory cut prompt exposure to planted wrong or outdated claims from `5/8` tasks with ordinary Meko to `0/8` (`results/benchmark/summary.md`). **Round 1 showed no gain over ordinary Meko in rule-following:** both scored `48/48` (`results/benchmark/summary.md`).
 
@@ -31,7 +31,7 @@ The Go CLI (`cmd/proofmemory/main.go`, `internal/`) is the main binary. The earl
 | CLI & env loading | `cmd/proofmemory/main.go`, `internal/cli/cli.go`, `internal/cli/args.go` | Routes commands, enforces interactive TTY confirmation for publishing, loads only allowlisted `.env` entries, and clears `GIT_*` override variables on local and MCP paths. |
 | Task brief | `internal/brief/brief.go` | Append-only, hash-chained `<git-common-dir>/proofmemory/brief.jsonl`. Prefixes goal, paths, and displayed notes with `[unproven]`. Supports `--goal ID` / `goalId` guards and retry-safe deduplication after redaction. |
 | Offline resume | `internal/brief/resume.go` | `proofmemory resume` and MCP `resume` show the goal, open work, rules replayed at `HEAD`, and changed paths offline (`4,000` UTF-8 bytes default). |
-| Opt-in usage stats | `internal/stats/stats.go` | Recording is off unless `PROOFMEMORY_STATS=1` is set in the process environment. Writes command name, byte count, elapsed ms, and stdout SHA-256 to `<git-common-dir>/proofmemory/stats.jsonl`. Never stores text, paths, queries, or arguments. |
+| Opt-in usage stats | `internal/stats/stats.go` | Recording is off unless `PROOFMEMORY_STATS=1` is set in the process environment. Writes command name, byte count, elapsed ms, and SHA-256 of CLI stdout or MCP tool text to `<git-common-dir>/proofmemory/stats.jsonl`. Never stores text, paths, queries, or arguments. |
 | Admission gate | `internal/gate/gate.go`, `internal/gate/decision.go`, `internal/gate/changes.go` | Checks schema, redaction, protected paths, symlinks/submodules, deletions, and regex-detected test weakening. Runs `3` seeds for steady proofs or `20` for flaky proofs in detached worktrees, and checks repo tests for regressions (`alreadyFailing` files are excluded from blocking). |
 | Receipt ledger | `internal/store/store.go`, `internal/store/lock.go`, `internal/ledger/ledger.go` | Hash-chained `.proofmemory/ledger.jsonl` with `PM-` + 16-hex SHA-256 IDs, exclusive locking (stale after `30s`, `os.SameFile` check before unlink), and `audit` checks. Only `confirmedBy: "meko"` means verified promotion; manual and legacy `"person"` records read as `"reported"`. |
 | Meko client | `internal/meko/meko.go` | HTTP(S) MCP client (`2025-06-18`) for `https://mcp.mekodata.ai/mcp` with `30s` timeout, SSE/JSON parsing, pagination, and tool schema checks (`CheckTools`). Refuses all HTTP redirects (`http.ErrUseLastResponse`). No local search fallback. |
@@ -60,11 +60,11 @@ No local fallback runs when Meko is unreachable or credentials are missing.
 
 ### Security details
 
-- **Redaction:** `submit` rejects decisions that change under redaction (including home paths). `share` rejects publications whose canonical fields change under redaction. `standards` checks every file's UTF-8 text (exit `2`, prints only the basename) plus `mode`, `datapackId`, and filenames during preview, and rechecks the re-read file contents before upload. `brief` redacts entries before saving and scrubs commit subjects and file paths in `brief check` and `resume`.
+- **Redaction:** `submit` rejects decisions that change under redaction (including home paths). `share` rejects publications whose canonical fields change under redaction. `standards` checks every file's UTF-8 text (exit `2`, prints the basename only when it passes redaction) plus `mode`, `datapackId`, and filenames during preview, and rechecks the re-read file contents before upload. `brief` redacts entries before saving and scrubs commit subjects and file paths in `brief check` and `resume`.
 - **`.env` allowlist:** Only keys starting with `MEKO_` or matching secret-named variables (`security.EnvironmentSecrets`) are loaded from repo `.env` (`internal/cli/args.go`). `GIT_*` and `NODE_*` are blocked, and all other keys (including `PROOFMEMORY_STATS`) are ignored. Existing environment variables win. `hook`, `--staged`, `doctor --rules`, `resume`, `stats`, `counter`, `map`, `brief show`, `brief check`, and `handoff` without `create --query` skip `.env`. On `mcp`, `.env` loading is deferred until a tool other than `resume` runs.
 - **Git overrides:** `clearGitOverrides()` unsets `GIT_INDEX_FILE`, `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_CONFIG*`, `GIT_OBJECT_DIRECTORY`, and `GIT_ALTERNATE_OBJECT_DIRECTORIES` on local commands and `mcp` (and again after loading `.env` for brief writes and `mcp`).
 - **No redirects:** The Meko HTTP client sets `CheckRedirect` to `http.ErrUseLastResponse`, refusing all redirects so bodies and headers are never forwarded.
-- **Safer proof and local paths:** `brief.jsonl` and `stats.jsonl` sit inside `<git-common-dir>/proofmemory/` and refuse trackable checkout directories (unless under `.git`), symlinks, Windows reparse points, and hard links. Proof tests reject symlinks, submodules, `.proofmemory`, `.git*`, `node_modules`, backslashes, and leading-dash path segments, and write via `safepath.SafePath`.
+- **Safer proof and local paths:** `brief.jsonl` and `stats.jsonl` sit inside `<git-common-dir>/proofmemory/` and refuse trackable checkout directories (unless under `.git`), symlinks, Windows reparse points, and hard links. Admission checks changed entries for symlinks and submodules. The Go proof writer uses `safepath.SafePath` and rejects protected paths (`.proofmemory`, `.git*`, `node_modules`), backslashes and leading-dash segments.
 
 ## Architecture
 
@@ -241,14 +241,13 @@ Run from a clone of this repository:
 
 ```sh
 proofmemory audit
-proofmemory doctor
 proofmemory doctor --rules --ref HEAD
 proofmemory resume
 proofmemory map showcase/src/api/invoices.js --ref HEAD
 proofmemory counter PM-573ada7cc5c867e5 --patch showcase/counterexamples/remove-code.patch --patch showcase/counterexamples/remove-message.patch
 ```
 
-- `doctor` exits `4` when `MEKO_API_KEY` and `MEKO_DATAPACK_ID` are unset if local checks pass.
+- Use `doctor --rules` offline. Plain `doctor` contacts Meko when credentials are configured and exits `4` if credentials are missing and local checks pass.
 - `counter` exits `3` because `remove-message.patch` survives (`results/transfer/proof-upgrade.json`).
 - Replay a saved Meko search answer in PowerShell:
 
@@ -326,7 +325,7 @@ CLI-only operations (not exposed via MCP): `brief goal`, `brief check`, `stats`,
 
 ## Test proof
 
-Every figure in this section comes strictly from saved files under `results/`.
+The transfer, hosted Meko and benchmark figures come from `results/`. The shop evaluation uses [its own saved results](evaluation/results.md).
 
 ### Cross-agent transfer and gate rejection (`results/transfer/`)
 
@@ -400,9 +399,7 @@ No continuation benchmark results exist under `results/`.
 | Protected CI | **5/6** | Base test suite against branch code |
 | Branch tests | **2/6** | Branch’s own suite against branch code |
 
-Review caught two regressions after the branch weakened its tests. **Review caught nothing protected CI missed.** Both suites caught the missing message from the quick start, which review missed. Three safe changes and three completion probes were scored separately. [Protocol](evaluation/README.md) · [All 12 cases](evaluation/results.md)
-
-Offline rerun on Windows with Node 24.18.0 and Git 2.55.0.windows.2, using the working reviewer on shop revision `18ce5bf4`. Five paired CLI runs comparing HEAD with itself took a median **1,531 ms** (1,458–1,615) for ordinary review and **2,016 ms** (1,809–2,080) for strict review. Two proofs across two revisions took 4 and 12 proof-test invocations respectively. Both reviews caught O1, W1 and W2 (3/6), missed O2, O3 and W3, and passed all 3 safe edits. Strict returned 5 on I1 and I2 and 0 on I3, which skipped a branch test outside the saved proofs. Protected CI caught 5/6. Across the three saved answers, adding explanations to brief recall cost 58, 105 and 105 UTF-8 bytes respectively (2,613 to 2,881 total).
+Review caught two regressions after the branch weakened its tests. **Review caught nothing protected CI missed.** Both suites caught the missing message in case O2, which review missed. Three safe changes and three completion probes were scored separately. [Protocol](evaluation/README.md) · [All 12 cases](evaluation/results.md)
 
 ## Comparison
 
