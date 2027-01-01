@@ -1,4 +1,4 @@
-// Package safepath ports src/vendor/safe-path.ts from FlakeLedger.
+// Package safepath ports FlakeLedger's src/safe-path.ts.
 // Copyright 2026 Loktrishal k. Apache-2.0.
 package safepath
 
