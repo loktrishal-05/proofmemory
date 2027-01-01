@@ -180,6 +180,20 @@ func byteBudget(name, value string, hasValue bool) (*int, error) {
 	return &v, nil
 }
 
+// standardsSecret reports whether redacting the text would change it. The
+// message names the file and never includes the secret.
+func standardsSecret(file string, data []byte) error {
+	text := string(data)
+	redacted, err := security.Redact(text, security.Options{})
+	if err != nil {
+		return err
+	}
+	if redacted.(string) != text {
+		return &gate.InvalidInput{Message: "Standard " + filepath.Base(file) + " contains a secret"}
+	}
+	return nil
+}
+
 func required(value, name string) (string, error) {
 	if value == "" {
 		return "", &gate.InvalidInput{Message: name + " is required\n\n" + usage}
@@ -748,6 +762,9 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, err
 			d := sha256Bytes(data)
 			digests[i] = d
 			documents[i] = jsjson.New("filename", filepath.Base(file), "digest", d)
+			if err := standardsSecret(file, data); err != nil {
+				return 0, err
+			}
 		}
 		fields := jsjson.New("mode", "maintainer standards", "datapackId", dpVal, "documents", documents)
 		rawFields := jsjson.Stringify(fields, 0)
@@ -789,6 +806,11 @@ func execute(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, err
 		}
 		if changed {
 			return 0, &memory.PolicyError{Message: "Standards changed. Review a fresh preview"}
+		}
+		for i, file := range files {
+			if err := standardsSecret(file, contents[i]); err != nil {
+				return 0, err
+			}
 		}
 		for i, file := range files {
 			filename := filepath.Base(file)
