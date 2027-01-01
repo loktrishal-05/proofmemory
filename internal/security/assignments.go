@@ -17,6 +17,8 @@ var (
 	nested      = regexp.MustCompile(`^[\w-]{1,96}[:=][^=` + whitespace + `]`)
 	field       = regexp.MustCompile(`^(?:"([^"\r\n]*)"|'([^'\r\n]*)'|([^"',{}` + whitespace + `]+))`)
 	typeEnd     = regexp.MustCompile(`\btype$`)
+	schemaWord  = regexp.MustCompile(`^(?:string|Token|plain|omit|include|same-origin)$`)
+	route       = regexp.MustCompile(`^/[A-Za-z_./-]*$`)
 	expression  = regexp.MustCompile(`^(?:[=>]|\(\)|process\.env\.|undefined\))`)
 	annotation  = regexp.MustCompile("^(?:(?:string|Token|plain|omit)\\b|\x60)")
 	source      = regexp.MustCompile("^(?:typeof|\x60|/|[\\w.]+\\()")
@@ -29,9 +31,9 @@ func sourceExpression(before, prefix, value, after string, flag, quoted bool) bo
 	if typeEnd.MatchString(before) {
 		return true
 	}
-	// A quoted value is a literal, never code.
+	// A quoted value is a literal, never code, unless it is a schema word or a route.
 	if quoted {
-		return false
+		return schemaWord.MatchString(value) || route.MatchString(value)
 	}
 	if expression.MatchString(value) {
 		return true
@@ -99,7 +101,7 @@ func (c cleaner) assignments(text string) string {
 			b.WriteString(text[offset:valueStart])
 			b.WriteString(c.mask(kind))
 			offset = end
-		} else if quoted {
+		} else if quoted && strings.Contains(value, "=") {
 			// An ordinary name can hold text such as "failed: password=...".
 			if inner := c.assignments(value); inner != value {
 				b.WriteString(text[offset:valueStart])

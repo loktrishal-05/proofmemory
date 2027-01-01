@@ -42,8 +42,8 @@ function sourceExpression(text: string, match: RegExpExecArray, value: string, q
   if (match[1] || match[0].includes('"')) return false;
   const before = text.slice(Math.max(0, match.index - 8), match.index);
   if (/\btype$/.test(before)) return true;
-  // A quoted value is a literal, never code.
-  if (quoted) return false;
+  // A quoted value is a literal, never code, unless it is a schema word or a route.
+  if (quoted) return /^(?:string|Token|plain|omit|include|same-origin)$/.test(value) || /^\/[A-Za-z_./-]*$/.test(value);
   if (/^(?:[=>]|\(\)|process\.env\.|undefined\))/.test(value)) return true;
   if (match[0].endsWith(': ') && /^(?:(?:string|Token|plain|omit)\b|`)/.test(value)) return true;
   return match[0].endsWith(' = ') && (/^(?:typeof|`|\/|[\w.]+\()/.test(value)
@@ -74,7 +74,7 @@ function assignments(text: string, mask: (kind: string) => string) {
     const kind = context(key, value);
     if (!kind) {
       // An ordinary name can hold text such as "failed: password=...".
-      const inner = quoted ? assignments(value, mask) : value;
+      const inner = quoted && value.includes('=') ? assignments(value, mask) : value;
       if (inner !== value) {
         parts.push(text.slice(offset, start), inner);
         offset = start + value.length;

@@ -42,3 +42,14 @@ test('text inside an error message is not read as the failure code', () => {
   ].join('\n');
   assert.equal(readTap(output).outcome, 'error');
 });
+
+test('ordinary code is not redacted', () => {
+  for (const text of [
+    `fetch(url, { credentials: 'omit' })`,
+    `const schema = { token: 'string', auth: 'plain' };`,
+    `const auth = "/login";`,
+    `const msg = "Expected password: must be at least 8 characters";`,
+  ]) {
+    assert.equal(redact(text), text);
+  }
+});

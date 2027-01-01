@@ -162,7 +162,7 @@ func readTest(dir, path string) (TestFile, error) {
 
 func WriteTests(dir string, tests []TestFile) error {
 	for _, test := range tests {
-		if IsProtected(test.Path) {
+		if IsProtected(test.Path) || !IsTest(test.Path) || strings.Contains(test.Path, `\`) {
 			return errors.New("Protected proof test path")
 		}
 		target, err := safepath.SafePath(dir, test.Path)

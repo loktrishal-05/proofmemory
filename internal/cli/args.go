@@ -3,12 +3,12 @@ package cli
 import (
 	"fmt"
 	"os"
-	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
+	"github.com/loktrishal-05/proofmemory/internal/security"
 )
 
 type parseError struct {
@@ -24,8 +24,17 @@ const (
 	optBool
 )
 
-// A repository's .env must not steer Git, Node, the shell, proxies or certificates.
-var unsafeEnv = regexp.MustCompile(`(?i)^(GIT_|NODE_|SSL_CERT|LD_|DYLD_)|^(PATH|PATHEXT|COMSPEC|SYSTEMROOT|HOME|USERPROFILE|TEMP|TMP|TMPDIR|HTTPS?_PROXY|ALL_PROXY|NO_PROXY)$`)
+// A repository's .env may set Meko settings and secret-named values, which are then
+// redacted. Nothing else, so it cannot steer Git, Node, proxies or certificates.
+func allowedEnv(key, value string) bool {
+	if strings.HasPrefix(key, "MEKO_") {
+		return true
+	}
+	if strings.HasPrefix(key, "GIT_") || strings.HasPrefix(key, "NODE_") {
+		return false
+	}
+	return len(security.EnvironmentSecrets([]string{key + "=" + value})) > 0
+}
 
 var cliOptions = map[string]optionKind{
 	"file":               optString,
@@ -318,7 +327,7 @@ func loadEnvFile(path string) error {
 	}
 	// The last assignment in the file wins, but inherited variables take priority.
 	for key, value := range values {
-		if _, exists := os.LookupEnv(key); !exists && !unsafeEnv.MatchString(key) {
+		if _, exists := os.LookupEnv(key); !exists && allowedEnv(key, value) {
 			if err := os.Setenv(key, value); err != nil {
 				return err
 			}
