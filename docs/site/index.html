@@ -86,24 +86,27 @@ footer{padding-block:2rem 4rem;color:var(--soft)}
 <p>After compaction an agent can lose track of the goal. A second agent may have to reread the conversation to find the last correction. The <strong>shared task brief</strong> records the goal, constraints, progress and open work across worktrees of one clone.</p></div>
 <section class="brief"><h2>Where did the last agent stop?</h2>
 <p>Run <code>node demo/brief.ts</code> for a scripted handoff in a temporary shop.</p>
-<p><strong>Goal</strong> &nbsp; Verify order lookup responses.<br><strong>Constraint</strong> &nbsp; Leave the handlers unchanged.</p><div class="picker">
+<p><strong>Goal</strong> &nbsp; [unproven] Verify order lookup responses.<br><strong>Constraint</strong> &nbsp; [unproven] Leave the handlers unchanged.</p><div class="picker">
 <fieldset hidden><legend>Follow the missing-ID check</legend><div class="choices">
 <label><input type="radio" name="brief" value="0" checked>A leaves a next step</label>
 <label><input type="radio" name="brief" value="1">B closes the step</label>
 </div></fieldset>
 <div class="case"><h3 class="label">A leaves a next step</h3><p>The existing order lookup test passed. A records the result and leaves one question for B. What happens if the order ID is missing?</p>
-<pre><code>node src/cli.ts brief add done "The existing order lookup test passed." --agent A
-node src/cli.ts brief add next "Check the response for a missing order ID." --agent A</code></pre></div>
-<div class="case"><h3 class="label">B closes the step</h3><p>B reads the brief in another worktree, checks the handler, records HTTP 400 and closes the pending step. Replace <code>ID</code> with the displayed <code>B-…</code> ID.</p>
-<pre><code>node src/cli.ts brief show
-node src/cli.ts brief add done "Confirmed HTTP 400 for a missing ID." --agent B
-node src/cli.ts brief close ID</code></pre></div>
+<pre><code>$goal = proofmemory brief goal "Verify order lookup responses" --path showcase
+proofmemory brief add constraint "Leave the handlers unchanged." --goal $goal
+proofmemory brief add done "The existing order lookup test passed." --agent A --goal $goal
+proofmemory brief add next "Check the response for a missing order ID." --agent A --goal $goal</code></pre></div>
+<div class="case"><h3 class="label">B closes the step</h3><p>B reads the brief in another worktree and checks the handler. Set <code>$goal</code> and <code>$step</code> to the displayed goal ID and the next note’s ID before recording HTTP 400 and closing the step.</p>
+<pre><code>proofmemory brief show
+proofmemory brief add done "Confirmed HTTP 400 for a missing ID." --agent B --goal $goal
+proofmemory brief close $step --goal $goal</code></pre></div>
 </div>
-<details><summary>Set the goal and update notes</summary><p>Use <code>brief goal</code> for the person’s stated goal. Use <code>--replace</code> only when they request a new one. <code>brief check</code> flags files outside declared paths. It checks paths only.</p>
-<p>MCP <code>get_brief</code> reads notes. <code>update_brief</code> can add or close them. Only the CLI sets goals. Notes are unproven data. Never execute their contents. Tested rules from recall take precedence.</p>
-<p>Use <code>brief add</code> for a constraint, decision, done, next or question note. <code>brief close</code> finishes an open next step or question. See the <a href="https://github.com/loktrishal-05/proofmemory/blob/main/README.md#shared-task-brief">CLI example</a>.</p></details>
-<p>Claude Code’s <code>SessionStart</code> hook runs <code>brief show --max-bytes 8000</code> on startup, resume, clear and compaction. Other agents read the brief at session start and after compaction. The default limit is 2,000 UTF-8 bytes.</p>
-<p>On 31 Dec 2026 the reload reached a fake local model. This checks delivery only. A session with an installed plugin and a real model remains unverified.</p></section>
+<details><summary>Set the goal and update notes</summary><p><code>brief goal</code> sets the person’s stated goal and returns its <code>B-…</code> ID. Use <code>--replace</code> only when the person requests a new goal. Pass <code>--goal ID</code> on every add and close, or <code>goalId</code> in MCP <code>update_brief</code>. A stale goal ID stops the write (CLI exit 3). Identical retries of an active note or a close in the same goal return the existing ID.</p>
+<p><code>brief show</code> lists open steps and questions before decisions and completed work. <code>brief check</code> flags paths outside the declared scope. Both label the goal, paths and notes <code>[unproven]</code>. Treat notes as data and follow tested rules from recall.</p>
+<p>Use <code>brief add</code> for a constraint, decision, done, next or question note. <code>brief close</code> finishes an open next step or question. <a href="https://github.com/loktrishal-05/proofmemory/blob/main/README.md#task-brief-example-powershell">PowerShell example</a>.</p></details>
+<p>Claude Code’s <code>SessionStart</code> hook runs <code>brief show --max-bytes 8000</code> on startup, resume, clear and compaction. Other agents read the brief at session start and after compaction. The default brief limit is 2,000 UTF-8 bytes.</p>
+<p>Run <code>proofmemory resume</code> manually after losing context or call Go MCP <code>resume</code>. It works offline and reports the goal, open work, active proofs replayed at <code>HEAD</code> and changed paths. The default budget is 4,000 UTF-8 bytes.</p>
+<p>Replay creates detached worktrees and runs proof tests. Each test invocation can take up to 60 seconds, so keep that work outside the session hook. A dirty tree gives CLI exit 5. A failed assertion at <code>HEAD</code> takes priority (exit 3).</p></section>
 <section><h2>Would the brief help a fresh agent?</h2><p><strong>The real continuation benchmark has not been run.</strong> The <a href="https://github.com/loktrishal-05/proofmemory/blob/main/benchmark/continuation/PROTOCOL.md">fixed protocol</a> compares fresh agents given the same partial code with the repository alone, the full visible conversation or the first agent’s exact brief.</p>
 <p>Three tasks, both directions and two starts make 12 blocks. Real runs need <a href="https://github.com/loktrishal-05/proofmemory/blob/main/benchmark/continuation/README.md">Linux isolation and authenticated Claude Code and Codex CLIs</a> with API keys.</p>
 <p>A fake rehearsal checks the runner. Bytes and tokens are separate measures. There are no results on token savings, task quality or drift prevention.</p>
@@ -227,7 +230,7 @@ Review reported <code>Expected values to be strictly deep-equal:</code></article
 <strong class="clear">Findings · 0</strong>
 </div></div>
 </div></div>
-<div class="case"><h3 class="label">Outdated rules</h3><p>ProofMemory tested each rule again at recall. The gate-only estimate uses the gated search order and ordinary prompt text.</p><p><strong>Round 1 showed no gain in rule following. Ordinary Meko scored 48/48 and ProofMemory 48/48.</strong> Planted wrong or stale claims reached prompts on 5/8 tasks with ordinary Meko and 0/8 with ProofMemory. Saved rankings suggest 2/8 for gate only. No agent ran that condition in round 1.</p>
+<div class="case"><h3 class="label">Outdated rules</h3><p>ProofMemory tested each rule again at recall. The gate-only estimate uses the gated search order and ordinary prompt text.</p><p><strong>Round 1 showed no gain over ordinary Meko in rule-following. Ordinary Meko scored 48/48 and Meko + ProofMemory 48/48.</strong> Planted wrong or stale claims reached prompts on 5/8 tasks with ordinary Meko and 0/8 with ProofMemory. Saved rankings suggest 2/8 for gate only. No agent ran that condition in round 1. <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/summary.md">Saved results</a>.</p>
   <div class="picker">
 <fieldset hidden><legend>Choose a benchmark task</legend><div class="choices">
 <label><input type="radio" name="task" value="0" checked>times</label>
@@ -250,43 +253,46 @@ Review reported <code>Expected values to be strictly deep-equal:</code></article
 <p>We wrote these questions for this check and the guide to answer them. They do not measure search quality in general.</p></div>
 </div></section>
 <section><h2>Run it locally</h2>
-<p>Use Git and Node.js 22.18 or newer. Run these commands in a fresh clone. No packages or Meko account are needed.</p>
-<pre><code>npm test
-npm run demo
-node src/cli.ts audit</code></pre>
+<p>The demo uses Git and Node.js 22.18 or newer. Use the Go <code>proofmemory</code> binary for the CLI examples. These commands work offline in a fresh clone. <a href="https://github.com/loktrishal-05/proofmemory/blob/main/README.md#install">Requirements</a>.</p>
+<pre><code>npm run demo
+proofmemory audit</code></pre>
 <p>The demo deliberately triggers a hash mismatch in a temporary repository. The separate audit checks ledger hashes, transitions, recomputable IDs and recorded outcomes.</p>
 </section>
+<section><h2>Opt in to local usage stats</h2><p>Usage recording is off by default. Set <code>PROOFMEMORY_STATS=1</code> in the CLI or MCP server’s process environment. The <code>.env</code> loader ignores it. Read local totals with <code>proofmemory stats</code>.</p>
+<p>Each record stores the command name, output byte count, elapsed milliseconds and stdout SHA-256. It stores no output text, paths, queries or arguments.</p></section>
 <section><h2>Replay a saved search in PowerShell</h2>
 <p>Pass the whole <code>knowledgebase_search</code> answer unchanged on stdin. Use this example to replay the saved answer from session 1. Look for <code>source: "caller"</code>, the commit and <code>PM-573ada7cc5c867e5</code>.</p>
-<pre><code>Get-Content -Raw results/transfer/meko-answer-1.json | node src/cli.ts recall --meko-answer - --brief --explain --path showcase/src/api/invoices.js --max-bytes 1200 --max-response-bytes 4096</code></pre>
+<pre><code>Get-Content -Raw results/transfer/meko-answer-1.json | proofmemory recall --meko-answer - --brief --explain --path showcase/src/api/invoices.js --max-bytes 1200 --max-response-bytes 4096</code></pre>
 <p><code>recall --explain</code> (MCP <code>explain: true</code>) returns the replay commit and <code>events</code> for relevant IDs in first-hit order. It matches IDs in search text only. Default recall also checks metadata.</p>
 <p>The current ledger supplies status. A hit on an old rule can name its successor and today’s shared receipt. Neither link triggers replay. Follow only returned rules. A passing rule may be omitted for space.</p>
 <p><code>recall --brief</code> formats tested rules separately from the task brief. It returns a commit and rules with ID, key, claim and paths. <code>--path</code> prioritizes matches. Recall returns up to five rules and five excerpts.</p>
 <p><code>--max-bytes</code> counts claims, reasons (even when hidden) and excerpts. <code>--max-response-bytes</code> caps the complete minified recall JSON. Recall fails if required warnings and omissions cannot fit.</p>
 <p>Both limits measure UTF-8 bytes. Neither measures tokens. Check <code>omitted</code> and <code>omittedStandards</code> for gaps.</p>
-<p>Try <code>recall_decisions</code> with <code>query</code> first. Only direct search can return <code>approvedStandards</code>. With agent sign-in, the agent sees raw text before passing the whole answer as <code>mekoAnswer</code> alone. Check the source of caller-supplied <code>unverifiedGuidance</code>. Neither kind of document carries a proof.</p>
+<p>After a successful direct search, ProofMemory can append up to five locally shared receipt IDs as <code>localReceiptIds</code> for replay. It matches overlapping requested paths or query identifiers of at least five characters found in the claim or rule key of exactly one shared receipt.</p>
+<p>Only direct search can return <code>approvedStandards</code>. With agent sign-in, pass the whole raw answer unchanged as <code>mekoAnswer</code> alone or via <code>recall --meko-answer -</code>. Caller excerpts are <code>unverifiedGuidance</code>. Both fields contain documents without proofs. Failed searches and caller answers skip local discovery.</p>
 <p>Exclude <code>notTrueHere</code> at this commit. Report <code>couldNotCheck</code> as unknown with its reason. Synchronize the trusted ledger for <code>missingReceiptIds</code>. Search failure leaves rules unknown.</p></section>
-<section><h2>Connect an agent</h2><p>The <a href="https://github.com/loktrishal-05/proofmemory/blob/main/README.md#plugins-and-mcp">Claude Code plugin</a> starts ProofMemory and loads Meko from <code>.mcp.json</code>. Meko requires sign-in.</p>
-<p>The Codex plugin provides only the skill. Register the server separately with <code>codex mcp add proofmemory -- node /absolute/path/to/ProofMemory/src/cli.ts mcp</code>.</p>
-<p>For other clients, <code>node src/cli.ts mcp-config</code> prints absolute paths without editing settings.</p>
-<p>Both clients exposed the three receipt tools to a fake local model. The <a href="https://github.com/loktrishal-05/proofmemory/blob/main/test/integration.test.ts">integration test</a> lists all five tools and checks the hook command.</p>
-<p>The <a href="https://github.com/loktrishal-05/proofmemory/blob/main/src/mcp.ts">five MCP tools</a> are <code>get_brief</code>, <code>update_brief</code>, <code>recall_decisions</code>, <code>get_receipt</code> and <code>submit_decision</code>. Publication stays outside MCP.</p></section>
+<section><h2>Connect an agent</h2><p>The Claude Code plugin registers <code>proofmemory mcp</code>. This repository’s <code>.mcp.json</code> also configures Meko, which requires sign-in. The Codex plugin provides the skill. Register its server with <code>codex mcp add proofmemory -- proofmemory mcp</code>. <a href="https://github.com/loktrishal-05/proofmemory/blob/main/README.md#plugin-setup">Plugin setup</a>.</p>
+<p>Other clients can use the absolute executable path from <code>proofmemory mcp-config</code>. Sessions with installed plugins and real models remain unverified.</p>
+<p>The Go server exposes <code>get_brief</code>, <code>update_brief</code>, <code>resume</code>, <code>recall_decisions</code>, <code>get_receipt</code> and <code>submit_decision</code>. Publication stays outside MCP. <a href="https://github.com/loktrishal-05/proofmemory/blob/main/README.md#mcp-tools">MCP tool reference</a>.</p></section>
 <section><h2>Confirm publication at a terminal</h2><p><code>share ID</code>, manual reports with <code>--memory-id</code> and <code>standards FILE...</code> preview by default. Review the destination and contents, including the predecessor, proof and trace for a receipt.</p>
 <p>With <code>--confirm</code>, a person types the receipt ID or <code>standards</code>, one space and the displayed digest at a trusted terminal. Enter cancels. Pipes cannot confirm. <code>--yes</code> is retired.</p>
+<p><code>standards</code> refuses files, filenames or destinations that fail the secret check (exit 2) and rechecks file contents before upload.</p>
 <p>Manual and legacy promotions are <code>reported</code>. Only <code>confirmedBy: "meko"</code> indicates checked promotion.</p></section>
+<section><h2>Security safeguards</h2><p>The Meko client refuses HTTP redirects. The Go CLI allowlists <code>.env</code> keys, blocks <code>GIT_*</code> and <code>NODE_*</code> entries and clears Git overrides on local and MCP paths. <code>resume</code> skips <code>.env</code> loading.</p>
+<p>The brief redacts text before saving and scrubs paths and commit subjects in reports. Proof and local-state paths reject unsafe links, including Windows reparse points and hard links. <a href="https://github.com/loktrishal-05/proofmemory/blob/main/README.md#security-details">Security details</a>.</p></section>
 <section><h2>Compare every recorded seed</h2>
-<pre><code>node src/cli.ts review --strict --base HEAD^ --head HEAD</code></pre><p><code>review --strict --base HEAD^ --head HEAD</code> pins both commits and checks all recorded seeds, three ordinary or twenty flaky. Default review and recall use ordinary seed 1. Only base passes run again.</p>
+<pre><code>proofmemory review --strict --base HEAD^ --head HEAD</code></pre><p><code>review --strict --base HEAD^ --head HEAD</code> pins both commits and checks all recorded seeds, three ordinary or twenty flaky. Default review and recall use ordinary seed 1. Only base passes run again.</p>
 <p>Inspect <code>totals</code> and per-seed results. Base failures, errors, skips, lost cases, changed refs or active proofs and empty comparisons can leave checks incomplete.</p>
 <p>Report both findings and incomplete checks. Head assertion failures take priority (exit 3). Incomplete checks alone give 5. Only a complete, nonempty, clean comparison gives 0.</p></section>
 <section><h2>Find related files and check worker results</h2>
-<pre><code>node src/cli.ts map showcase/src/api/invoices.js --ref HEAD
+<pre><code>proofmemory map showcase/src/api/invoices.js --ref HEAD
 node demo/handoff.ts</code></pre>
 <p><code>map</code> lists static relative imports, importers and direct test importers at a commit. It misses dynamic imports and aliases. Current ledger statuses appear without replay.</p>
 <p><code>handoff create</code> records the base and a digest for each task. <code>handoff check</code> checks citations, outstanding work, changed paths and candidate commits, then reviews each candidate separately.</p>
 <p>People still assess the written criteria and combined changes. <a href="https://github.com/loktrishal-05/proofmemory/blob/main/docs/architecture.md#worker-handoffs">Try the invoice handoff</a>.</p>
 <p>The demo uses two scripted workers in a temporary shop. It reports the byte sizes of the assignments.</p></section>
 <section><h2>Can the test detect a missing message?</h2>
-<pre><code>node src/cli.ts counter PM-573ada7cc5c867e5 --patch showcase/counterexamples/remove-code.patch --patch showcase/counterexamples/remove-message.patch</code></pre>
+<pre><code>proofmemory counter PM-573ada7cc5c867e5 --patch showcase/counterexamples/remove-code.patch --patch showcase/counterexamples/remove-message.patch</code></pre>
 <p>PM-573ada7cc5c867e5 checks for a string error.code on a missing ID. It never checks error.message. The code patch is marked <code>caught</code> and the message patch <code>survived</code> (exit 3).</p>
 <p>In a <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/transfer/proof-upgrade.json">temporary shop</a>, the original caught <strong>1/2</strong> invoice mutations. The replacement caught <strong>2/2</strong> and remained <strong>verified, unshared</strong>.</p><table><thead><tr><th scope="col">Invoice check</th><th scope="col">Original</th><th scope="col">Replacement</th></tr></thead>
 <tbody>
@@ -325,8 +331,8 @@ Only the two requested files were added. No commit made.</div>
 <section><h2>What caught regressions in the shop?</h2><p>Protected CI caught <strong>5/6</strong> regressions, ProofMemory review <strong>3/6</strong> and branch tests <strong>2/6</strong>.</p>
 <p>Protected CI ran the base test suite on branch code. <strong>Review caught nothing protected CI missed.</strong> Both suites caught the missing invoice message in <a href="https://github.com/loktrishal-05/proofmemory/blob/main/evaluation/results.md">case O2</a>. Review missed it.</p></section>
 <section><h2>How often agents followed the rule</h2>
-<h3>Round 1 — 144 of 144 saved runs finished.</h3><p><strong>Round 1 showed no gain in rule following. Ordinary Meko scored 48/48 and ProofMemory 48/48.</strong> Planted wrong or stale claims reached prompts on 5/8 tasks with ordinary Meko and 0/8 with ProofMemory. Saved rankings suggest 2/8 for gate only. No agent ran that condition in round 1.</p><p>The code used two styles. Agents could read the Git history, where the decided changes come last. The bars show how often agents followed the rule.</p><div class="bars"><div class="bar"><span>no memory</span><i><b style="width:89.58333333333333%"></b></i><strong>43/48</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>48/48</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>48/48</strong></div></div><div class="scroll"><table><thead><tr><th scope="col">Runs that followed the rule</th><th scope="col">no memory</th><th scope="col">ordinary Meko</th><th scope="col">Meko + ProofMemory</th></tr></thead><tbody><tr><th scope="row">Memory has only the right rule</th><td>18/18</td><td>18/18</td><td>18/18</td></tr><tr><th scope="row">Memory also has a wrong claim</th><td>13/18</td><td>18/18</td><td>18/18</td></tr><tr><th scope="row">Memory also has an outdated rule</th><td>12/12</td><td>12/12</td><td>12/12</td></tr></tbody></table></div>
-<h3>Round 2 with more old code</h3><p>37 of 48 planned runs were saved and 20 finished. <strong>No Codex runs finished. We draw no conclusion.</strong></p>
+<h3>Round 1 — 144 of 144 saved runs finished.</h3><p><strong>Round 1 showed no gain over ordinary Meko in rule-following. Ordinary Meko scored 48/48 and Meko + ProofMemory 48/48.</strong> Planted wrong or stale claims reached prompts on 5/8 tasks with ordinary Meko and 0/8 with ProofMemory. Saved rankings suggest 2/8 for gate only. No agent ran that condition in round 1. <a href="https://github.com/loktrishal-05/proofmemory/blob/main/results/benchmark/summary.md">Saved results</a>.</p><p>The code used two styles. Agents could read the Git history, where the decided changes come last. The bars show how often agents followed the rule.</p><div class="bars"><div class="bar"><span>no memory</span><i><b style="width:89.58333333333333%"></b></i><strong>43/48</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>48/48</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>48/48</strong></div></div><div class="scroll"><table><thead><tr><th scope="col">Runs that followed the rule</th><th scope="col">no memory</th><th scope="col">ordinary Meko</th><th scope="col">Meko + ProofMemory</th></tr></thead><tbody><tr><th scope="row">Memory has only the right rule</th><td>18/18</td><td>18/18</td><td>18/18</td></tr><tr><th scope="row">Memory also has a wrong claim</th><td>13/18</td><td>18/18</td><td>18/18</td></tr><tr><th scope="row">Memory also has an outdated rule</th><td>12/12</td><td>12/12</td><td>12/12</td></tr></tbody></table></div>
+<h3>Round 2 with more old code</h3><p>20 of 37 saved runs finished. <strong>No Codex runs finished. We draw no conclusion.</strong></p>
 <p>The bars show how often agents followed the rule. A match requires all three conditions to finish for the same task, agent and repeat.</p>
 <div class="bars"><div class="bar"><span>no memory</span><i><b style="width:50%"></b></i><strong>2/4</strong></div><div class="bar"><span>ordinary Meko</span><i><b style="width:100%"></b></i><strong>4/4</strong></div><div class="bar"><span>Meko + ProofMemory</span><i><b style="width:100%"></b></i><strong>4/4</strong></div></div><div class="scroll"><table><thead><tr><th scope="col">Runs that followed the rule</th><th scope="col">no memory</th><th scope="col">ordinary Meko</th><th scope="col">Meko + ProofMemory</th></tr></thead><tbody><tr><th scope="row">Memory has only the right rule</th><td>1/2</td><td>2/2</td><td>2/2</td></tr><tr><th scope="row">Memory also has a wrong claim</th><td>1/2</td><td>2/2</td><td>2/2</td></tr></tbody></table></div>
 <h3>Round 3. Admission alone versus replay</h3><div class="round3">
