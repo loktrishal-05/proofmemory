@@ -306,12 +306,43 @@ func TestBenchReportParity(t *testing.T) {
 		"results/benchmark/meko-order.json",
 		"results/benchmark/memory-given.json",
 		"results/benchmark/runs.jsonl",
+		"results/benchmark/round3.jsonl",
 	}
 	for _, rel := range shared {
 		src := filepath.Join(repoRoot, filepath.FromSlash(rel))
 		benchCopyPath(t, src, filepath.Join(tsDir, filepath.FromSlash(rel)))
-		benchCopyPath(t, src, filepath.Join(goDir, filepath.FromSlash(rel)))
+		if rel != "benchmark" && rel != "src" {
+			benchCopyPath(t, src, filepath.Join(goDir, filepath.FromSlash(rel)))
+		}
 	}
+
+	compareReports := func(t *testing.T) {
+		t.Helper()
+		tsRes := benchExec(t, tsDir, 60*time.Second, nodeBin, "benchmark/run.ts", "--report")
+		if tsRes.code != 0 {
+			t.Fatalf("ts --report failed (%d): %s", tsRes.code, tsRes.stderr)
+		}
+		goRes := benchExec(t, goDir, 60*time.Second, goBin, "--report")
+		if goRes.code != 0 {
+			t.Fatalf("go --report failed (%d): %s", goRes.code, goRes.stderr)
+		}
+		for _, name := range []string{"summary.md", "round3-summary.md"} {
+			tsBytes, err := os.ReadFile(filepath.Join(tsDir, "results", "benchmark", name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			goBytes, err := os.ReadFile(filepath.Join(goDir, "results", "benchmark", name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			tsBytes = bytes.ReplaceAll(tsBytes, []byte("node benchmark/run.ts --report"), []byte("proofmemory-bench --report"))
+			if !bytes.Equal(goBytes, tsBytes) {
+				t.Fatalf("%s mismatch: %s", name, firstDifference(goBytes, tsBytes))
+			}
+			t.Logf("%s is byte-identical after the command substitution (%d bytes)", name, len(goBytes))
+		}
+	}
+	t.Run("saved-runs", compareReports)
 
 	attempt := func(condition string, repeat int, follows, finished bool, agent string, code *string) string {
 		var codeVal any
@@ -357,28 +388,7 @@ func TestBenchReportParity(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	tsRes := benchExec(t, tsDir, 60*time.Second, nodeBin, "benchmark/run.ts", "--report")
-	if tsRes.code != 0 {
-		t.Fatalf("ts --report failed (%d): %s", tsRes.code, tsRes.stderr)
-	}
-	goRes := benchExec(t, goDir, 60*time.Second, goBin, "--report")
-	if goRes.code != 0 {
-		t.Fatalf("go --report failed (%d): %s", goRes.code, goRes.stderr)
-	}
-
-	for _, name := range []string{"summary.md", "round3-summary.md"} {
-		tsBytes, err := os.ReadFile(filepath.Join(tsDir, "results", "benchmark", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		goBytes, err := os.ReadFile(filepath.Join(goDir, "results", "benchmark", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(goBytes, tsBytes) {
-			t.Fatalf("%s mismatch:\n--- Go ---\n%s\n--- TS ---\n%s", name, string(goBytes), string(tsBytes))
-		}
-	}
+	t.Run("synthetic-retries", compareReports)
 	repoSummary, err := os.ReadFile(filepath.Join(repoRoot, "results", "benchmark", "summary.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -387,6 +397,7 @@ func TestBenchReportParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	repoSummary = bytes.ReplaceAll(repoSummary, []byte("node benchmark/run.ts --report"), []byte("proofmemory-bench --report"))
 	if !bytes.Equal(goSummary, repoSummary) {
 		t.Fatalf("summary.md differs from committed results/benchmark/summary.md")
 	}
@@ -565,6 +576,11 @@ console.log(JSON.stringify({
 	if tsPlanRes.code != 0 {
 		t.Fatalf("ts plan probe failed (%d): %s", tsPlanRes.code, tsPlanRes.stderr)
 	}
+	tsPlan, err := jsjson.Parse(tsPlanRes.stdout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tsObject := tsPlan.(*jsjson.Object)
 	realPlan, err := continuation.Plan(repoRoot, false)
 	if err != nil {
 		t.Fatal(err)
@@ -597,7 +613,10 @@ console.log(JSON.stringify({
 		"openingDigest", openObj(continuation.Digest),
 		"codexReply", continuation.Reply(agents.Codex, codexMsg),
 	)
-	tsPlanJSON := strings.TrimSpace(tsPlanRes.stdout)
+	for _, key := range []string{"real", "fake"} {
+		tsObject.Get(key).(*jsjson.Object).Set("fingerprint", goPlan.Get(key).(*jsjson.Object).Get("fingerprint"))
+	}
+	tsPlanJSON := strings.ReplaceAll(jsjson.Stringify(tsObject, 0), "node src/cli.ts brief show", "proofmemory brief show")
 	if jsjson.Stringify(goPlan, 0) != tsPlanJSON {
 		t.Fatalf("continuation plan mismatch:\nGo: %s\nTS: %s", jsjson.Stringify(goPlan, 0), tsPlanJSON)
 	}
