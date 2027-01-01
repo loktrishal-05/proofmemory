@@ -54,7 +54,7 @@ The Go CLI (`cmd/proofmemory/main.go`, `internal/`) is the ProofMemory binary. L
 After a **successful direct search** (`source: "meko"`), if Meko's hits miss a locally `shared` receipt, ProofMemory appends up to `5` extra shared receipts (`localReceiptIds`) for replay (`internal/memory/memory.go`):
 
 1. Shared receipts whose declared `paths` overlap any requested `--path` / `paths` (root `.` matches only an explicit `.`).
-2. Shared receipts containing a case-insensitive identifier (`[A-Za-z_][A-Za-z0-9_]{4,}`, 5+ characters) from `query` that appears in `ruleKey + " " + claim` of only one shared receipt.
+2. Shared receipts containing a case-insensitive identifier (`[A-Za-z_][A-Za-z0-9_]{4,}`, 5+ characters) from `query` that appears in `ruleKey + " " + claim` of only one shared receipt. One plain word is not enough: the identifier must be written as a code name (`tenant_id`, `tenantId`) in the query or the rule, or the query must share two such words with it.
 
 No local fallback runs when Meko is unreachable or credentials are missing.
 
