@@ -94,6 +94,10 @@ func applyPatch(dir, patch string) ([]Change, error) {
 	return StagedChanges(dir, nil)
 }
 
+func hasDashSegment(path string) bool {
+	return strings.HasPrefix(path, "-") || strings.Contains(path, "/-")
+}
+
 func checkChanges(dir string, changes []Change, paths []string) ([]string, error) {
 	var proof []string
 	sourceChanges := 0
@@ -112,10 +116,8 @@ func checkChanges(dir string, changes []Change, paths []string) ([]string, error
 			sourceChanges++
 			continue
 		}
-		for _, part := range strings.Split(path, "/") {
-			if strings.HasPrefix(part, "-") {
-				return nil, &Rejected{path + " has a test path segment starting with a dash"}
-			}
+		if hasDashSegment(path) {
+			return nil, &Rejected{path + " has a test path segment starting with a dash"}
 		}
 		if change.Status == "D" {
 			return nil, &Rejected{path + " is deleted"}
@@ -162,7 +164,7 @@ func readTest(dir, path string) (TestFile, error) {
 
 func WriteTests(dir string, tests []TestFile) error {
 	for _, test := range tests {
-		if IsProtected(test.Path) || !IsTest(test.Path) || strings.Contains(test.Path, `\`) {
+		if IsProtected(test.Path) || !IsTest(test.Path) || hasDashSegment(test.Path) || strings.Contains(test.Path, `\`) {
 			return errors.New("Protected proof test path")
 		}
 		target, err := safepath.SafePath(dir, test.Path)
