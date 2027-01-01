@@ -114,6 +114,14 @@ func clearGitOverrides() {
 	_ = os.Unsetenv("GIT_DIR")
 	_ = os.Unsetenv("GIT_WORK_TREE")
 	_ = os.Unsetenv("GIT_COMMON_DIR")
+	// Injected config or object folders can hide edits from git status.
+	for _, item := range os.Environ() {
+		key, _, _ := strings.Cut(item, "=")
+		upper := strings.ToUpper(key)
+		if strings.HasPrefix(upper, "GIT_CONFIG") || upper == "GIT_OBJECT_DIRECTORY" || upper == "GIT_ALTERNATE_OBJECT_DIRECTORIES" {
+			_ = os.Unsetenv(key)
+		}
+	}
 }
 
 func printJSON(out io.Writer, value any) {
