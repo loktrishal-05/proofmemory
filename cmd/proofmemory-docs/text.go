@@ -41,7 +41,7 @@ const Plugins = `<p>The Claude Code plugin registers <code>proofmemory mcp</code
 <p>Other clients can use the absolute executable path from <code>proofmemory mcp-config</code>. Sessions with installed plugins and real models remain unverified.</p>`
 
 const Stats = `<p>Usage recording is off by default. Set <code>PROOFMEMORY_STATS=1</code> in the CLI or MCP server’s process environment. The <code>.env</code> loader ignores it. Read local totals with <code>proofmemory stats</code>.</p>
-<p>Each record stores the command name, output byte count, elapsed milliseconds and stdout SHA-256. It stores no output text, paths, queries or arguments.</p>`
+<p>Each record stores the command name, output byte count, elapsed milliseconds and SHA-256 of CLI stdout or MCP tool text. It stores no output text, paths, queries or arguments.</p>`
 
 const Discovery = `<p>After a successful direct search, ProofMemory can append up to five locally shared receipt IDs as <code>localReceiptIds</code> for replay. It matches overlapping requested paths or query identifiers of at least five characters found in the claim or rule key of exactly one shared receipt.</p>
 <p>Only direct search can return <code>approvedStandards</code>. With agent sign-in, pass the whole raw answer unchanged as <code>mekoAnswer</code> alone or via <code>recall --meko-answer -</code>. Caller excerpts are <code>unverifiedGuidance</code>. Both fields contain documents without proofs. Failed searches and caller answers skip local discovery.</p>`
