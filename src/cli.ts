@@ -112,6 +112,14 @@ function required(value: string | undefined, name: string) {
   return value;
 }
 
+// Names the file only; the secret and the redacted text never reach the error.
+function standardsSecret(file: string, bytes: Buffer) {
+  const text = bytes.toString('utf8');
+  if (redact(text) !== text) {
+    throw new InvalidInput(`Standard ${basename(file)} contains a secret`);
+  }
+}
+
 function readJson(path: string | number, label = path): unknown {
   const file = readFileSync(path, 'utf8');
   try {
@@ -351,7 +359,11 @@ async function main() {
       const files = positionals.slice(1);
       required(files[0], 'FILE');
       const datapackId = process.env.MEKO_DATAPACK_ID?.trim() || null;
-      const documents = files.map(file => ({ filename: basename(file), digest: digest(readFileSync(file)) }));
+      const documents = files.map(file => {
+        const bytes = readFileSync(file);
+        standardsSecret(file, bytes);
+        return { filename: basename(file), digest: digest(bytes) };
+      });
       const fields = { mode: 'maintainer standards', datapackId, documents };
       if (JSON.stringify(redact(fields)) !== JSON.stringify(fields)) {
         throw new InvalidInput('Check standard filenames and destination for secrets');
@@ -368,6 +380,9 @@ async function main() {
       const contents = files.map(file => readFileSync(file));
       if (meko.datapackId !== datapackId || contents.some((bytes, i) => digest(bytes) !== documents[i]!.digest)) {
         throw new PolicyError('Standards changed. Review a fresh preview');
+      }
+      for (const [i, file] of files.entries()) {
+        standardsSecret(file, contents[i]!);
       }
       for (const [i, { filename }] of documents.entries()) {
         try {

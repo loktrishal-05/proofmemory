@@ -98,6 +98,13 @@ test('commands use the documented exit codes', async () => {
   assert.match(noConfirm.stdout, /readdirSync/, 'the human sees the test before sharing');
   assert.equal(JSON.parse(noConfirm.stdout).receipt.evidence.replacement, undefined);
   assert.equal(share.code, 2);
+  const fake = 'ghp_' + 'FAKEfakeFAKEfake1234'.repeat(2);
+  writeFileSync(join(shop.repo, 'leak.md'), `# Guide\nUse ${fake} in examples.\n`);
+  const leaked = spawnSync(process.execPath, [cli, 'standards', 'leak.md'], { cwd: shop.repo, env: environment(), encoding: 'utf8' });
+  assert.equal(leaked.status, 2, leaked.stderr);
+  assert.equal(leaked.stdout, '');
+  assert.match(leaked.stderr, /leak\.md/);
+  assert.doesNotMatch(leaked.stdout + leaked.stderr, new RegExp(fake));
   const env = { ...environment(), MEKO_API_KEY: 'never-print-this', MEKO_DATAPACK_ID: 'd1' };
   for (const args of [['share', id], ['share', id, '--memory-id', 'manual'], ['standards', 'package.json']]) {
     const options = { cwd: shop.repo, env, encoding: 'utf8' as const };

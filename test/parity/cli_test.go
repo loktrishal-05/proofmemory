@@ -2201,6 +2201,18 @@ func TestCLIShareAndStandards(t *testing.T) {
 		cliWriteFile(t, filepath.Join(repo, "guide.md"), "# Standards\n")
 	})
 	cliParity(t, p, "standards-no-env", []string{"standards", "package.json"}, cliCompareOpts{})
+	cliApplyPair(p, func(repo string) {
+		cliWriteFile(t, filepath.Join(repo, "leak.md"), "# Guide\nUse "+"ghp_"+strings.Repeat("FAKEfakeFAKEfake1234", 2)+" in examples.\n")
+	})
+	tsLeak, goLeak := cliParity(t, p, "standards-secret-content", []string{"standards", "leak.md"}, cliCompareOpts{})
+	if tsLeak.code != 2 || goLeak.code != 2 {
+		t.Errorf("standards secret content expected exit 2, got ts=%d go=%d", tsLeak.code, goLeak.code)
+	}
+	for _, r := range []cliResult{tsLeak, goLeak} {
+		if r.stdout != "" || !strings.Contains(r.stderr, "leak.md") || strings.Contains(r.stderr, "FAKEfake") {
+			t.Errorf("standards secret content must name leak.md only: stdout=%q stderr=%q", r.stdout, r.stderr)
+		}
+	}
 	cliParity(t, p, "standards-multi", []string{"standards", "package.json", "guide.md"}, cliCompareOpts{env: withCreds})
 	cliParity(t, p, "standards-confirm-no-key", []string{"standards", "package.json", "--confirm"}, cliCompareOpts{stdin: "x\n"})
 	cliParity(t, p, "standards-confirm-piped", []string{"standards", "package.json", "--confirm"}, cliCompareOpts{env: withCreds, stdin: "x\n"})
