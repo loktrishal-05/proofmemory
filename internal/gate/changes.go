@@ -15,14 +15,28 @@ import (
 )
 
 const jsSpace = "[\\t-\\r \\p{Zs}\\x{2028}\\x{2029}\\x{feff}]"
+const literal = "(true|false|null|[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?n?|0[xX][0-9a-fA-F]+n?|0[bB][01]+n?|0[oO][0-7]+n?|'(?:[^'\\\\\\r\\n]|\\\\.)*'|\"(?:[^\"\\\\\\r\\n]|\\\\.)*\")"
 
 var (
 	disabled   = regexp.MustCompile("\\." + jsSpace + "*(?:skip|todo|only)\\b|\\b(?:skip|todo|only)" + jsSpace + "*:|\\bx(?:it|test|describe)" + jsSpace + "*\\(")
 	assertions = regexp.MustCompile("\\bassert(?:" + jsSpace + "*\\." + jsSpace + "*\\w+)*" + jsSpace + "*\\(|\\bexpect" + jsSpace + "*\\(")
 	cases      = regexp.MustCompile("\\b(?:test|it)" + jsSpace + "*\\(")
 	// A speed bump against a forged report. Indirect access still gets through: see docs/threat-model.md.
-	reporting = regexp.MustCompile("\\bconsole" + jsSpace + "*\\.|\\bprocess" + jsSpace + "*\\." + jsSpace + "*(?:exit|reallyExit|stdout)\\b")
+	reporting     = regexp.MustCompile("\\bconsole" + jsSpace + "*\\.|\\bprocess" + jsSpace + "*\\." + jsSpace + "*(?:exit|reallyExit|stdout)\\b")
+	truthLiteral  = regexp.MustCompile("\\bassert(?:" + jsSpace + "*\\." + jsSpace + "*ok)?" + jsSpace + "*\\(" + jsSpace + "*" + literal + jsSpace + "*[,)]")
+	equalLiterals = regexp.MustCompile("\\bassert" + jsSpace + "*\\." + jsSpace + "*(?:equal|strictEqual|deepEqual|deepStrictEqual)" + jsSpace + "*\\(" + jsSpace + "*" + literal + jsSpace + "*," + jsSpace + "*" + literal + jsSpace + "*[,)]")
 )
+
+func constantAssertions(content string, delta int, counts map[string]int) {
+	for _, match := range truthLiteral.FindAllStringSubmatch(content, -1) {
+		counts["ok "+match[1]] += delta
+	}
+	for _, match := range equalLiterals.FindAllStringSubmatch(content, -1) {
+		if match[1] == match[2] {
+			counts["equal "+match[1]] += delta
+		}
+	}
+}
 
 func checkTestEdit(path, before, after string) error {
 	if len(disabled.FindAllStringIndex(after, -1)) > len(disabled.FindAllStringIndex(before, -1)) {
@@ -30,6 +44,14 @@ func checkTestEdit(path, before, after string) error {
 	}
 	if len(assertions.FindAllStringIndex(after, -1)) < len(assertions.FindAllStringIndex(before, -1)) {
 		return &Rejected{path + " removes assertions"}
+	}
+	constants := make(map[string]int)
+	constantAssertions(before, -1, constants)
+	constantAssertions(after, 1, constants)
+	for _, added := range constants {
+		if added > 0 {
+			return &Rejected{path + " adds a constant assertion"}
+		}
 	}
 	if len(cases.FindAllStringIndex(after, -1)) < len(cases.FindAllStringIndex(before, -1)) {
 		return &Rejected{path + " removes test cases"}

@@ -46,7 +46,7 @@ The [same 72 runs repeated on the hardened release](results/benchmark/round4-rep
 Read it with these in mind:
 
 - It tests only the case ProofMemory targets, and two of the four tasks showed no difference.
-- All six "no file" runs are one task. The agent may have stopped to ask which note to use.
+- In the initial round 4 run, all six "no file" outcomes were ordinary Meko runs on the money task. The agent may have stopped to ask which note to use.
 - Memory text was put in the prompt; agents did not search Meko during the benchmark.
 - In round 1, where agents could read Git history, both scored `48/48`: **no gain over ordinary Meko in rule-following**. Planted wrong or outdated claims reached prompts on `5/8` tasks with ordinary Meko and `0/8` with ProofMemory.
 

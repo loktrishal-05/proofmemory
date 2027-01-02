@@ -3,6 +3,7 @@ package gate
 import (
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -307,6 +308,26 @@ func compareProof(repo string, decision Decision, id, before, after string, chan
 		} else if now.Skipped > was.Skipped {
 			return nil, &Rejected{fmt.Sprintf("The change makes %s skip cases", file)}
 		}
+	}
+	var sources []string
+	for _, change := range changes {
+		if IsTest(change.Path) || change.Status == "D" {
+			continue
+		}
+		switch path.Ext(change.Path) {
+		case ".js", ".mjs", ".cjs":
+			sources = append(sources, change.Path)
+		}
+	}
+	if len(sources) == 0 {
+		return nil, &Rejected{"Admission requires a changed JavaScript source file that exists after the patch; deletions and non-JavaScript changes alone cannot be proved"}
+	}
+	observed, executed := run.ObserveExecution(after, proof, sources, seeds[0])
+	if observed.Outcome != "pass" || observed.Skipped > 0 {
+		return nil, &Inconclusive{"Could not observe proof execution: " + observed.Detail}
+	}
+	if !executed {
+		return nil, &Rejected{"The proof did not execute a changed JavaScript source module"}
 	}
 
 	old, err := previousProof(repo, decision, id, after)

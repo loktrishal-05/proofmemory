@@ -295,12 +295,17 @@ func RunTests(dir string, files []string, seed int) TestRun {
 
 // RunTestsSeed preserves the JavaScript string value of a recorded seed.
 func RunTestsSeed(dir string, files []string, seed string) TestRun {
+	result, _ := runTestsSeed(dir, files, seed, nil)
+	return result
+}
+
+func runTestsSeed(dir string, files []string, seed string, options []string) (TestRun, string) {
 	args := []string{"--permission", "--allow-fs-read=" + dir, "--test", "--test-isolation=none", "--test-reporter=tap", "--"}
-	cmd := exec.Command("node", append(args, files...)...)
+	cmd := exec.Command("node", append(append(options, args...), files...)...)
 	cmd.Dir = dir
 	cmd.Env = testEnvironment(seed)
-	stdout, err := execute(cmd, "node", maxOutput, testTimeout, true)
-	return testResult(stdout, err)
+	stdout, stderr, err := capture(cmd, "node", maxOutput, testTimeout, true)
+	return testResult(stdout, err), stderr
 }
 
 func testResult(stdout string, err error) TestRun {

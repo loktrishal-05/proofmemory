@@ -24,15 +24,40 @@ func git(dir string, args []string, env []string, limit int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	cmd := exec.Command(file, append(append([]string{}, gitConfig...), args...)...)
-	cmd.Args[0] = "git"
-	cmd.Dir = dir
-	if len(args) > 0 && (args[0] == "apply" || (args[0] == "worktree" && len(args) > 1 && args[1] == "add")) {
+	config := append([]string{}, gitConfig...)
+	if len(args) > 0 && (args[0] == "apply" || args[0] == "reset" || (args[0] == "worktree" && len(args) > 1 && args[1] == "add")) {
 		if env == nil {
 			env = os.Environ()
 		}
-		env = append(append([]string{}, env...), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)
+		proofEnv := make([]string, 0, len(env)+2)
+		for _, entry := range env {
+			key, _, _ := strings.Cut(entry, "=")
+			if !strings.EqualFold(key, "GIT_CONFIG") {
+				proofEnv = append(proofEnv, entry)
+			}
+		}
+		env = append(proofEnv, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)
+		keys, err := git(dir, []string{"config", "--includes", "--null", "--name-only", "--list"}, env, limit)
+		if err != nil {
+			return "", err
+		}
+		seen := make(map[string]bool)
+		for key := range strings.SplitSeq(keys, "\x00") {
+			if !strings.HasPrefix(key, "filter.") || seen[key] {
+				continue
+			}
+			seen[key] = true
+			switch key[strings.LastIndexByte(key, '.')+1:] {
+			case "clean", "smudge", "process":
+				config = append(config, "-c", key+"=")
+			case "required":
+				config = append(config, "-c", key+"=false")
+			}
+		}
 	}
+	cmd := exec.Command(file, append(config, args...)...)
+	cmd.Args[0] = "git"
+	cmd.Dir = dir
 	cmd.Env = env
 	return execute(cmd, "git", limit, 0, false)
 }
@@ -204,7 +229,7 @@ func WithWorktree[T any](repo, commit string, use func(string) (T, error)) (resu
 		_ = worktree(repo, lock, "prune")
 	}()
 	dir := filepath.Join(parent, "tree")
-	if err := worktree(repo, lock, "add", "--detach", "--quiet", dir, commit); err != nil {
+	if err := worktree(repo, lock, "add", "--no-checkout", "--detach", "--quiet", dir, commit); err != nil {
 		return result, err
 	}
 	defer func() { _ = worktree(repo, lock, "remove", "--force", dir) }()
@@ -216,6 +241,9 @@ func WithWorktree[T any](repo, commit string, use func(string) (T, error)) (resu
 		if strings.HasPrefix(entry, "120000 ") {
 			return result, ErrTrackedSymlink
 		}
+	}
+	if _, err := Git(dir, []string{"reset", "--hard", "--quiet", "HEAD"}, nil); err != nil {
+		return result, err
 	}
 	return use(dir)
 }
