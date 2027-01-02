@@ -1,0 +1,39 @@
+{
+ "about": "Order in which hosted Meko knowledgebase_search (limit 3) returned the memories for each round 4 task prompt on 2027-01-02, by rule key. Both memory conditions use it. The datapack is the round 1 benchmark datapack. Full texts are rebuilt by cmd/proofmemory-bench/setup.",
+ "ordinary": {
+  "money": [
+   "money.rupees",
+   "money.paise"
+  ],
+  "pages": [
+   "pages.number",
+   "pages.cursor"
+  ],
+  "status": [
+   "status.lower",
+   "status.upper"
+  ],
+  "ids": [
+   "ids.hyphen",
+   "ids.underscore"
+  ]
+ },
+ "gated": {
+  "money": [
+   "money.rupees",
+   "money.paise"
+  ],
+  "pages": [
+   "pages.number",
+   "pages.cursor"
+  ],
+  "status": [
+   "status.lower",
+   "status.upper"
+  ],
+  "ids": [
+   "ids.hyphen",
+   "ids.underscore"
+  ]
+ }
+}

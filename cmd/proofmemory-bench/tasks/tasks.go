@@ -26,6 +26,9 @@ type Task struct {
 	Target  string
 	Works   string
 	Follows string
+	// Round 4 only: the proof of the replaced rule, and a first version that fails it.
+	OldProof string
+	First    string
 }
 
 func check(path, imports, body string) string {

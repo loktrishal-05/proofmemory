@@ -185,13 +185,21 @@ func RemoveAllRetry(dir string, attempts int, delay time.Duration) error {
 	return err
 }
 
+// Tasks returns the tasks a round is built from.
+func Tasks(round int) []tasks.Task {
+	if round == 4 {
+		return tasks.Round4
+	}
+	return tasks.Tasks
+}
+
 func BuildRepo(round int) (*Repo, error) {
 	repo, err := makeTempDir("proofmemory-bench-")
 	if err != nil {
 		return nil, err
 	}
 	proofRepo := repo
-	if round == 3 {
+	if round >= 3 {
 		proofRepo, err = makeTempDir("proofmemory-bench-")
 		if err != nil {
 			_ = RemoveAllRetry(repo, 5, 50*time.Millisecond)
@@ -219,7 +227,7 @@ func BuildRepo(round int) (*Repo, error) {
 		remove()
 		return nil, err
 	}
-	if round == 3 {
+	if round >= 3 {
 		// Start afresh so even the clone's origin has no ledger or old Git objects.
 		if err := initRepo(repo); err != nil {
 			remove()
@@ -271,7 +279,8 @@ func stripFirstNonTestImport(s string) string {
 
 func proveDecisions(repo string, round int) (map[string]string, []Memory, error) {
 	files := map[string]string{"package.json": "{ \"type\": \"module\" }\n"}
-	for _, task := range tasks.Tasks {
+	all := Tasks(round)
+	for _, task := range all {
 		// A stale rule needs an older state to have been proven against.
 		if task.Kind == "stale rule" {
 			files[task.Module] = "// not written yet\n"
@@ -325,12 +334,14 @@ func proveDecisions(repo string, round int) (map[string]string, []Memory, error)
 		return nil
 	}
 
-	for _, task := range tasks.Tasks {
+	for _, task := range all {
 		if task.Kind != "stale rule" {
 			continue
 		}
-		var oldProof string
-		if task.ID == "times" {
+		oldProof := task.OldProof
+		if oldProof != "" {
+			// The task brings its own.
+		} else if task.ID == "times" {
 			oldProof = strings.Replace(task.Proof, ".at, 5)", ".at, '1970-01-01T00:00:00.005Z')", 1)
 		} else {
 			oldProof = strings.Replace(task.Proof, "attempts: 5, delayMs: 200", "attempts: 3, delayMs: 1000", 1)
@@ -338,6 +349,9 @@ func proveDecisions(repo string, round int) (map[string]string, []Memory, error)
 		// The placeholder has no export, so write a different value first to get a real assertion failure.
 		first := strings.Replace(task.Before, "date.toISOString()", "String(date)", 1)
 		first = strings.Replace(first, "attempts: 3", "attempts: 1", 1)
+		if task.First != "" {
+			first = task.First
+		}
 		if err := WriteFiles(repo, map[string]string{task.Module: first}); err != nil {
 			return nil, nil, err
 		}
@@ -363,7 +377,7 @@ func proveDecisions(repo string, round int) (map[string]string, []Memory, error)
 			return nil, nil, err
 		}
 	}
-	for _, task := range tasks.Tasks {
+	for _, task := range all {
 		receipt, err := propose(repo, base, task.Rule, task.Module, map[string]string{
 			task.Module:                    task.After,
 			"test/" + task.ID + ".test.js": task.Proof,
@@ -394,7 +408,7 @@ func proveDecisions(repo string, round int) (map[string]string, []Memory, error)
 	// Merge the proven changes, without their tests: tests would give the rule away to every condition.
 	if round == 2 {
 		merged := make(map[string]string)
-		for _, task := range tasks.Tasks {
+		for _, task := range all {
 			for k, v := range oldModules(task) {
 				merged[k] = v
 			}
@@ -406,7 +420,7 @@ func proveDecisions(repo string, round int) (map[string]string, []Memory, error)
 			return nil, nil, err
 		}
 	}
-	for _, task := range tasks.Tasks {
+	for _, task := range all {
 		files[task.Module] = task.After
 	}
 	if err := WriteFiles(repo, files); err != nil {
