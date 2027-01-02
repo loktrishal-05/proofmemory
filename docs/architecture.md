@@ -85,7 +85,7 @@ A failed search leaves the rules unknown. After a successful direct search (`sou
 Get-Content -Raw results/transfer/meko-answer-1.json | proofmemory recall --meko-answer - --brief --explain --path showcase/src/api/invoices.js --max-bytes 1200 --max-response-bytes 4096
 ```
 
-Expect `source: "caller"`, a resolved commit and `PM-573ada7cc5c867e5`. This historical answer does not establish which rules a new search would find. Report `missingReceiptIds` and ask the team to synchronize the trusted ledger before retrying. Never reconstruct receipts from search text.
+Expect `source: "caller"`, a resolved commit and no rules: the answer names `PM-573ada7cc5c867e5`, which `PM-4f3ded38e823f97f` has replaced, and `--explain` shows it. This historical answer does not establish which rules a new search would find. Report `missingReceiptIds` and ask the team to synchronize the trusted ledger before retrying. Never reconstruct receipts from search text.
 
 Manual promotions with `--memory-id` and legacy reports appear as `reported`. Only `confirmedBy: "meko"` indicates a checked promotion.
 
@@ -188,7 +188,7 @@ Run `proofmemory-demo upgrade` (or `go run ./cmd/proofmemory-demo upgrade`) in a
 
 ## Limits
 
-Receipt `PM-573ada7cc5c867e5` claims shop errors carry both `code` and `message`. Its test checks only that `error.code` is a string for a missing ID. It never checks `error.message`. Both test suites caught that omission in [shop case O2](../evaluation/results.md). Review missed it. Across six regressions, protected CI caught 5/6, review 3/6 and branch tests 2/6. Review caught nothing protected CI missed.
+The replaced receipt `PM-573ada7cc5c867e5` claimed shop errors carry both `code` and `message`. Its test checks only that `error.code` is a string for a missing ID. It never checks `error.message`. Both test suites caught that omission in [shop case O2](../evaluation/results.md). Review missed it. Across six regressions, protected CI caught 5/6, review 3/6 and branch tests 2/6. Review caught nothing protected CI missed.
 
 Documents in `mekoAnswer` can only appear in `unverifiedGuidance`. Fabricated TAP output with matching exit codes can earn a verified receipt without an assertion. The runner leaves network access open. The `submit` dependency warning is advisory only (12 hardcoded names, edit distance 1, 4 `package.json` sections plus `npm:` aliases, skips unreadable or unparseable JSON). The hash chain can reveal edits, but removing whole records from the end or rebuilding the chain can go undetected; `audit --signatures --pub` checks receipt hashes only, misses trailing receipts removed with their signatures, trusts `--pub`, and is not run by other commands, while `export` and `dashboard` check the hash chain only.
 

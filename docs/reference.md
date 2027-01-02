@@ -37,7 +37,7 @@ The Go CLI (`cmd/proofmemory/main.go`, `internal/`) is the ProofMemory binary. L
 
 | Route | Setup | Excerpts field | Notes |
 | --- | --- | --- | --- |
-| Direct search (`query` / `--query`) | Set `MEKO_API_KEY` and `MEKO_DATAPACK_ID` in the environment or `.env`. | `approvedStandards` | ProofMemory calls Meko `knowledgebase_search` (`limit: 20`) and filters the result before the agent sees it. Live hosted API-key execution is not recorded in `results/`. |
+| Direct search (`query` / `--query`) | Set `MEKO_API_KEY` and `MEKO_DATAPACK_ID` in the environment or `.env`. | `approvedStandards` | ProofMemory calls Meko `knowledgebase_search` (`limit: 20`) and filters the result before the agent sees it. One live run is recorded in `results/publish/`. |
 | Agent sign-in (`mekoAnswer` / `--meko-answer -`) | Connect the client to `https://mcp.mekodata.ai/mcp` and sign in. | `unverifiedGuidance` | The agent sees raw Meko results first and passes the entire JSON unchanged. Saved files under `results/transfer/` predate the `unverifiedGuidance` field name. |
 
 After a **successful direct search** (`source: "meko"`), if Meko's hits miss a locally `shared` receipt, ProofMemory appends up to `5` extra shared receipts (`localReceiptIds`) for replay (`internal/memory/memory.go`):
@@ -240,11 +240,12 @@ proofmemory audit
 proofmemory doctor --rules --ref HEAD
 proofmemory resume
 proofmemory map showcase/src/api/invoices.js --ref HEAD
-proofmemory counter PM-573ada7cc5c867e5 --patch showcase/counterexamples/remove-code.patch --patch showcase/counterexamples/remove-message.patch
+proofmemory counter PM-4f3ded38e823f97f --patch showcase/counterexamples/remove-code.patch --patch showcase/counterexamples/remove-message.patch
 ```
 
 - Use `doctor --rules` offline. Plain `doctor` contacts Meko when credentials are configured and exits `4` if credentials are missing and local checks pass.
-- `counter` exits `3` because `remove-message.patch` survives (`results/transfer/proof-upgrade.json`).
+- `counter` catches both patches. The replaced proof `PM-573ada7cc5c867e5` missed `remove-message.patch` (`results/transfer/proof-upgrade.json`).
+- The saved answer below names that replaced rule, so recall now returns no rules and reports it as `superseded` with its successor.
 - Replay a saved Meko search answer in PowerShell:
 
 ```powershell
@@ -440,12 +441,12 @@ Review caught two regressions after the branch weakened its tests. **Review caug
 
 ## Limits
 
-- **Partial proofs pass the gate:** `PM-573ada7cc5c867e5` claims `{ error: { code, message } }` but does not check `error.message` (`results/transfer/proof-upgrade.json`).
+- **Partial proofs pass the gate:** `PM-573ada7cc5c867e5` claimed `{ error: { code, message } }` but never checked `error.message` (`results/transfer/proof-upgrade.json`). It was [replaced](../results/publish/2027-01-02.json).
 - **Pre-existing suite failures:** `alreadyFailing` excludes failing base suite files from blocking (`internal/gate/gate.go`).
 - **Test isolation:** `node --permission` leaves network access open, `--test-isolation=none` shares one process per call, fake TAP output can spoof admission, and regex test-edit checks can be bypassed (`internal/run/tests.go`, `internal/gate/changes.go`).
 - **Ledger, signatures & revocation:** Plain `audit` checks no signatures, cannot detect truncation of whole trailing records or a rebuilt chain, and `checkChain` tolerates an incomplete trailing `{` line (`internal/store/store.go`). `audit --signatures --pub FILE` verifies unencrypted Ed25519 receipt-hash signatures only (not `shared`, `superseded`, `revoked`, `confirmedBy`, `successor` or `note` events), trusts `--pub`, still misses trailing receipts removed with their signatures, and is not run by other commands. `export` and `dashboard` check the hash chain only (`export` omits `signatures.json`). `revoke` is local only.
 - **Scope:** Replay requires dependency-free `node:test` tests. The `submit` dependency warning (`internal/gate/dependencies.go`) is advisory only, skips unreadable or unparseable JSON, and checks `package.json` dependency sections (including `npm:` aliases) against 12 hardcoded names at edit distance 1, missing other names, distance ≥ 2, homoglyphs, `bundledDependencies`, `overrides`/`resolutions`, lockfiles and transitive dependencies. `map` misses dynamic imports, computed paths, aliases, and non-JS/TS files. `brief.jsonl` and `stats.jsonl` stay local to one clone; `brief check` checks file scope only.
-- **Unverified paths:** Live hosted API-key Meko calls and the continuation benchmark have no results under `results/`. OAuth callers see raw Meko text before filtering.
+- **Unverified paths:** The continuation benchmark has no results under `results/`. OAuth callers see raw Meko text before filtering.
 - **CI:** `.github/workflows/test.yml` runs the showcase tests, `proofmemory-demo gate`, the ledger audit, `gofmt`, `go vet`, and Go tests on Ubuntu, Windows, and macOS, plus `proofmemory review` built from the base commit on pull requests (Ubuntu).
 
 ## License

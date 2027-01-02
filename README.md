@@ -97,10 +97,10 @@ A shared task brief for handoffs and compaction, `resume`, PR review against sha
 
 - **The gate trusts the test report.** A determined author can still fake it, so a person should read the proof before sharing. The first two shared rules were published before anyone did, and accepted later.
 - **No OS sandbox.** Proof tests run with read-only file permissions; the network stays open. Run proofs only from repositories you trust.
-- **A proof can be partial.** The shared receipt `PM-573ada7cc5c867e5` checks `error.code` but not `error.message`. A [stronger proof](results/transfer/proof-upgrade.json) is verified and not yet shared.
+- **A proof can be partial.** Our first error rule never checked `error.message`. We [replaced it](results/publish/2027-01-02.json) on 2 January; the new proof still calls each handler only with a missing ID.
 - **Recall tests commits.** Uncommitted changes in your tree are not tested.
 - **Scope:** dependency-free `node:test` proofs only.
-- **Not yet run live:** the Meko API-key route, and `proofmemory share` for the two shared receipts (they were written through agent sign-in). The [live sessions and plugin installs](results/plugin/README.md) used agent sign-in.
+- **Live runs:** one publication with `proofmemory share` and one API-key recall ([record](results/publish/2027-01-02.json)), plus [agent sessions and plugin installs](results/plugin/README.md) with agent sign-in.
 
 [All limits](docs/reference.md#limits) · [Threat model](docs/threat-model.md) · [Architecture](docs/architecture.md)
 

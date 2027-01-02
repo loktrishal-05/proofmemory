@@ -26,7 +26,7 @@ type resultRow struct {
 func (b builder) run() (string, string, string) {
 	proven, rejected, status := b.receipts()
 	b.checkTransfer("3-claude-uses-codex-rule.json", "claude", trimmedID)
-	b.checkTransfer("4-codex-searches-meko-itself.json", "codex", provenID)
+	b.checkTransfer("4-codex-searches-meko-itself.json", "codex", firstID)
 	counts, tasks := b.round4()
 	data := content{
 		Repo: repo, Problem: b.problem(), Status: status,
@@ -133,8 +133,8 @@ th,td{padding:.4em .55em;text-align:left;border-bottom:1px solid var(--line)}
 <h2>A proven receipt</h2>
 <div class="receipt">
 <p><code>{{.ProvenID}}</code></p>
-<p>For a missing ID, shop errors must carry a code. The saved test failed without the change and passed with it in all {{.Checks}} checks.</p>
-<p>Ledger status: {{.Status}} (reported: published before a person read it, accepted later)</p>
+<p>For a missing ID, shop errors must carry a code and a message. The saved test failed without the change and passed with it in all {{.Checks}} checks.</p>
+<p>Ledger status: {{.Status}} (confirmed by Meko). It replaced an earlier proof that never checked the message.</p>
 </div>
 </section>
 <section>
@@ -181,8 +181,7 @@ th,td{padding:.4em .55em;text-align:left;border-bottom:1px solid var(--line)}
 <li>ProofMemory trusts the test report.</li>
 <li>Tests run without an OS sandbox and can access the network.</li>
 <li>Proofs use Node’s <code>node:test</code> only.</li>
-<li>The live API-key route was not run.</li>
-<li>The shared error receipt checks <code>error.code</code> only.</li>
+<li>A proof covers only what its test calls, here a missing ID.</li>
 </ul>
 </section>
 <section>

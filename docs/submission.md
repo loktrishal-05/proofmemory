@@ -49,8 +49,11 @@ Other results, including the ones that do not favour us:
 - The gate trusts the test report. A proof that fakes its report can still get through, so a person reads it before publishing.
 - No operating system sandbox, and the network stays open.
 - Dependency-free `node:test` proofs only.
-- Not run live: the Meko API-key route. [Sessions on 2 January](../results/plugin/README.md), including installs of both plugins, returned both rules. The two shared memories were written through agent sign-in, not `proofmemory share`, and Claude Code published them before the owner read them (accepted on 28 December 2026).
-- One shared proof is incomplete: it checks `error.code` but not `error.message`.
+- The first two shared rules were written through agent sign-in, and Claude Code published them before the owner read them (accepted on 28 December 2026).
+
+## Published with the product
+
+Our first error rule's proof never checked `error.message`. On 2 January the owner replaced it with a stronger one using `proofmemory share`: Meko confirmed the promotion, and an API-key recall then returned the new rule and not the old one ([record](../results/publish/2027-01-02.json)). [Sessions the same day](../results/plugin/README.md), including installs of both plugins, used agent sign-in.
 
 ## Try it offline
 

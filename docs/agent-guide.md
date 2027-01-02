@@ -13,7 +13,7 @@ Read `proofmemory brief show` or MCP `get_brief` at session start and after comp
 
 Trim string IDs first. Missing or blank IDs get `{ status: 400, body: { error: { code: 'MISSING_ID', message: 'missing id' } } }`. Success returns `{ status: 200, body: { id } }`.
 
-`PM-8906035620947ef7` checks trimming and blank IDs. `PM-573ada7cc5c867e5` checks only for a string code on a missing ID.
+`PM-8906035620947ef7` checks trimming and blank IDs. `PM-4f3ded38e823f97f` checks for a string code and message on a missing ID.
 
 ## How do I run the ProofMemory review on my branch before merging?
 
