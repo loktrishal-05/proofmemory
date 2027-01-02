@@ -1,407 +1,211 @@
 package main
 
 import (
-	"fmt"
+	"html/template"
 	"strings"
-
-	"github.com/loktrishal-05/proofmemory/internal/jsjson"
 )
 
-// The static text uses ${source} and ${github}; Go has constants for them.
-func (b *builder) run() (page, deck, message string) {
-	ledger := b.ledger()
-	chain := b.audit()
+const repo = "https://github.com/loktrishal-05/proofmemory"
 
-	saved := b.savedRuns("runs.jsonl")
-	var round1, finished1, round2, finished2 []run
-	tasks := map[string]string{}
-	var taskOrder []string
-	for _, r := range saved {
-		round := r.round
-		if round == any(jsjson.Undefined) || round == nil {
-			round = float64(1)
-		}
-		if round == float64(1) {
-			round1 = append(round1, r)
-			if _, ok := tasks[r.task]; !ok {
-				taskOrder = append(taskOrder, r.task)
-			}
-			tasks[r.task] = r.kind
-			if r.finished {
-				finished1 = append(finished1, r)
-			}
-		}
-		if r.round == float64(2) {
-			round2 = append(round2, r)
-			if r.finished {
-				finished2 = append(finished2, r)
-			}
-		}
-	}
-
-	summary := b.read("results/benchmark/summary.md")
-	index := strings.Index(summary, "| Ordinary Meko | Gate only")
-	if index < 0 {
-		fail("summary.md is missing the Meko + ProofMemory table")
-	}
-	after := summary[index+len("| Ordinary Meko | Gate only"):]
-	lines := strings.Split(after, "\n")
-	if len(lines) < 3 {
-		fail("summary.md table is incomplete")
-	}
-	cells := strings.Split(lines[2], "|")
-	if len(cells) < 4 {
-		fail("summary.md table is incomplete")
-	}
-	reached := []string{trimJS(cells[1]), trimJS(cells[2]), trimJS(cells[3])}
-
-	cases := b.json("evaluation/results.json")
-	shop := b.shop(cases)
-
-	upgradeData := b.json("results/transfer/proof-upgrade.json")
-	upgradeResult, upgradeTable := b.upgrade(upgradeData)
-
-	review := b.json("results/transfer/review-of-bad-branch.json")
-	invoices := b.json("results/transfer/review-of-invoices.json")
-	invoiceReview := b.invoiceReview(invoices)
-
-	submissions := b.json("results/transfer/2-codex-submits-two-decisions.json")
-	claudeSession := b.json("results/transfer/3-claude-uses-codex-rule.json")
-	codexSession := b.json("results/transfer/4-codex-searches-meko-itself.json")
-
-	patches := map[string]string{}
-	for _, call := range arr(field(submissions, "toolCalls")) {
-		if str(call, "tool") != "proofmemory.submit_decision" {
-			continue
-		}
-		patch, ok := field(field(call, "input"), "patch").(string)
-		output, outOK := field(call, "output").(string)
-		if ok && patch != "" && outOK {
-			parsed, err := jsjson.Parse(output)
-			if err != nil {
-				fail("Unexpected token in JSON in submit_decision output")
-			}
-			patches[str(parsed, "id")] = patch
-		}
-	}
-	rejectedID := ""
-	for _, item := range ledger {
-		if item.receipt.String("verdict") == "rejected" {
-			if _, ok := patches[item.receipt.String("id")]; ok {
-				rejectedID = item.receipt.String("id")
-				break
-			}
-		}
-	}
-	rejected := ledgerItem{}
-	for _, item := range ledger {
-		if item.receipt.String("id") == rejectedID {
-			rejected = item
-			break
-		}
-	}
-	if rejected.receipt == nil {
-		fail("Cannot find the rejected receipt")
-	}
-
-	order := b.json("results/benchmark/meko-order.json")
-	orderOrdinary := obj(field(order, "ordinary"))
-	orderGated := obj(field(order, "gated"))
-	memory := obj(b.json("results/benchmark/memory-given.json"))
-	var staleTasks []string
-	for _, task := range taskOrder {
-		if tasks[task] == "stale rule" {
-			staleTasks = append(staleTasks, task)
-		}
-	}
-
-	before := b.json("results/meko/self-learning-before.json")
-	afterLearning := b.json("results/meko/self-learning-after.json")
-	learning := b.learning(before, afterLearning)
-
-	ordinaryCount := countRuns(finished1, "ordinary Meko", "")
-	proofCount := countRuns(finished1, "Meko + ProofMemory", "")
-	comparison := ""
-	if ordinaryCount.all > 0 && proofCount.all > 0 &&
-		float64(ordinaryCount.good)/float64(ordinaryCount.all) == float64(proofCount.good)/float64(proofCount.all) {
-		comparison = fmt.Sprintf("<strong>Round 1 showed no gain over ordinary Meko in rule-following. Ordinary Meko scored %d/%d and Meko + ProofMemory %d/%d.</strong>",
-			ordinaryCount.good, ordinaryCount.all, proofCount.good, proofCount.all)
-	}
-	exposure := `<p>` + comparison + ` Planted wrong or stale claims reached prompts on ` + b.escape(reached[0]) +
-		` tasks with ordinary Meko and ` + b.escape(reached[2]) + ` with ProofMemory. Saved rankings suggest ` + b.escape(reached[1]) +
-		` for gate only. No agent ran that condition in round 1. <a href="` + GitHubURL + `/benchmark/summary.md">Saved results</a>.</p>`
-
-	// Replay picker
-	var decisionCases []pickerCase
-	for _, item := range ledger {
-		decisionCases = append(decisionCases, pickerCase{label: item.receipt.String("ruleKey"),
-			body: b.receiptCard(item, false, rejectedID, patches)})
-	}
-	var staleCases []pickerCase
-	for _, task := range staleTasks {
-		staleCases = append(staleCases, pickerCase{label: task, body: b.benchmark(task, orderOrdinary, orderGated, memory)})
-	}
-	decisionsBody := picker("decision", "Choose a decision", decisionCases) +
-		"\n  <p>All " + fmt.Sprint(len(ledger)) + ` decisions come from the ledger. Its ` + fmt.Sprint(len(chain.Records)) +
-		` linked records passed the audit at build time.</p>`
-	branchBody := `<p>Review ran the saved tests on the base commit and again on the branch.</p>
-  ` + picker("branch", "Choose a branch", []pickerCase{
-		{label: "Bad branch", body: b.branch(review)},
-		{label: "Invoices branch", body: b.branch(invoices)},
-	})
-	exposureBody := `<p>ProofMemory tested each rule again at recall. The gate-only estimate uses the gated search order and ordinary prompt text.</p>` + exposure + `
-  ` + picker("task", "Choose a benchmark task", staleCases)
-	replay := picker("replay", "Choose a saved result", []pickerCase{
-		{label: "Decisions", body: decisionsBody},
-		{label: "Branch review", body: branchBody},
-		{label: "Outdated rules", body: exposureBody},
-		{label: "Self-learning", body: learning},
-	})
-
-	limits := []string{
-		Attacks,
-		KeyLimit,
-		"The gate runs code with restricted file access, but the network is open. Use it with repositories and agents you trust.",
-		"Proofs use node:test in clean worktrees without dependency installation.",
-		FirstShares,
-	}
-	var limitsHTML strings.Builder
-	for _, text := range limits {
-		limitsHTML.WriteString("<li>" + b.escape(text) + "</li>")
-	}
-
-	steps := picker("brief", "Follow the missing-ID check", []pickerCase{
-		{label: "A leaves a next step", body: `<p>The existing order lookup test passed. A records the result and leaves one question for B. What happens if the order ID is missing?</p>
-<pre><code>$goal = proofmemory brief goal "Verify order lookup responses" --path showcase
-proofmemory brief add constraint "Leave the handlers unchanged." --goal $goal
-proofmemory brief add done "The existing order lookup test passed." --agent A --goal $goal
-proofmemory brief add next "Check the response for a missing order ID." --agent A --goal $goal</code></pre>`},
-		{label: "B closes the step", body: `<p>B reads the brief in another worktree and checks the handler. Set <code>$goal</code> and <code>$step</code> to the displayed goal ID and the next note’s ID before recording HTTP 400 and closing the step.</p>
-<pre><code>proofmemory brief show
-proofmemory brief add done "Confirmed HTTP 400 for a missing ID." --agent B --goal $goal
-proofmemory brief close $step --goal $goal</code></pre>`},
-	})
-
-	progress1 := fmt.Sprintf("Round 1 — %d of %d saved runs finished.", len(finished1), len(round1))
-	progress2 := fmt.Sprintf("%d of %d saved runs finished.", len(finished2), len(round2))
-	matched := matchedRuns(finished2, conditions)
-	round2Title := "Round 2 with more old code"
-	strong := ""
-	if len(finished2) > 0 {
-		allClaude := true
-		for _, r := range finished2 {
-			if r.agent != "claude" {
-				allClaude = false
-				break
-			}
-		}
-		if allClaude {
-			strong = "<strong>No Codex runs finished. We draw no conclusion.</strong>"
-		}
-	}
-	round2Results := `<p>` + progress2 + ` ` + strong + `</p>
-<p>The bars show how often agents followed the rule. A match requires all three conditions to finish for the same task, agent and repeat.</p>
-` + b.bars(matched)
-
-	round3 := b.savedRuns("round3.jsonl")
-	conditions3 := []string{"no memory", "ordinary Meko", "gate only", "Meko + ProofMemory"}
-	var finished3 []run
-	for _, r := range round3 {
-		if r.finished {
-			finished3 = append(finished3, r)
-		}
-	}
-	matched3 := matchedRuns(finished3, conditions3)
-	recorded3 := make([]run, len(round3))
-	for i, r := range round3 {
-		if r.code == nil {
-			r.follows = false
-		}
-		recorded3[i] = r
-	}
-	progress3 := fmt.Sprintf("%d of %d recorded runs finished.", len(finished3), len(round3))
-	round3Title := "Round 3. Admission alone versus replay"
-	round3Results := b.round3Results(round3, matched3, recorded3, conditions3)
-
-	claudeText := stripMarkdown(requiredText(claudeSession, "finalMessage"))
-	codexText := stripMarkdown(requiredText(codexSession, "finalMessage"))
-	codexPrefix := ""
-	if truthy(field(codexSession, "reachedMekoItself")) {
-		codexPrefix = "Codex searched Meko itself. "
-	}
-
-	var round2Block string
-	if len(round2) > 0 {
-		round2Block = `<h3>` + round2Title + `</h3>` + round2Results + b.kinds(matched)
-	}
-
-	page = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ProofMemory</title><meta name="description" content="Share the task brief across sessions and replay team decisions at a Git commit.">
-<style>` + Style + PageStyle + `</style></head><body><main>
-<div class="hero"><h1>ProofMemory</h1>
-` + Intro + `</div>
-<section class="brief"><h2>Where did the last agent stop?</h2>
-` + BriefExample + steps + `
-<details><summary>Set the goal and update notes</summary>` + Notes + `
-<p>Use <code>brief add</code> for a constraint, decision, done, next or question note. <code>brief close</code> finishes an open next step or question. <a href="` + SourceURL + `/README.md#task-brief-example-powershell">PowerShell example</a>.</p></details>
-` + Reload + `</section>
-<section><h2>Would the brief help a fresh agent?</h2>` + Continuation + `
-<pre><code>proofmemory-bench continuation --dry-run</code></pre></section>
-<section><h2>Explore saved results offline</h2>
-<p>Claude Code and Codex share decisions through Meko. At recall, ProofMemory reruns the matching shared tests at the next agent’s commit.</p>
-` + replay + `</section>
-<section><h2>Run it locally</h2>
-<p>The demo uses Git and Node.js 22.18 or newer. Use the Go <code>proofmemory</code> binary for the CLI examples. These commands work offline in a fresh clone. <a href="` + SourceURL + `/README.md#install">Requirements</a>.</p>
-<pre><code>proofmemory-demo gate
-proofmemory audit</code></pre>
-<p>The demo deliberately triggers a hash mismatch in a temporary repository. The separate audit checks ledger hashes, transitions, recomputable IDs and recorded outcomes.</p>
-</section>
-<section><h2>Opt in to local usage stats</h2>` + Stats + `</section>
-<section><h2>Replay a saved search in PowerShell</h2>
-<p>Pass the whole <code>knowledgebase_search</code> answer unchanged on stdin. Use this example to replay the saved answer from session 1. Look for <code>source: "caller"</code>, the commit and <code>PM-573ada7cc5c867e5</code>.</p>
-<pre><code>Get-Content -Raw results/transfer/meko-answer-1.json | proofmemory recall --meko-answer - --brief --explain --path showcase/src/api/invoices.js --max-bytes 1200 --max-response-bytes 4096</code></pre>
-` + Explain + `
-` + Context + `
-` + Discovery + `
-<p>Exclude <code>notTrueHere</code> at this commit. Report <code>couldNotCheck</code> as unknown with its reason. Synchronize the trusted ledger for <code>missingReceiptIds</code>. Search failure leaves rules unknown.</p></section>
-<section><h2>Connect an agent</h2>` + Plugins + `
-<p>The Go server exposes <code>get_brief</code>, <code>update_brief</code>, <code>resume</code>, <code>recall_decisions</code>, <code>get_receipt</code> and <code>submit_decision</code>. Publication stays outside MCP. <a href="` + SourceURL + `/README.md#mcp-tools">MCP tool reference</a>.</p></section>
-<section><h2>Confirm publication at a terminal</h2>` + Publication + `</section>
-<section><h2>Security safeguards</h2>` + Security + `</section>
-<section><h2>Compare every recorded seed</h2>
-<pre><code>proofmemory review --strict --base HEAD^ --head HEAD</code></pre>` + Strict + `</section>
-<section><h2>Find related files and check worker results</h2>
-<pre><code>proofmemory map showcase/src/api/invoices.js --ref HEAD
-proofmemory-demo handoff</code></pre>
-` + MapAndHandoff + `
-<p>The demo uses two scripted workers in a temporary shop. It reports the byte sizes of the assignments.</p></section>
-<section><h2>Can the test detect a missing message?</h2>
-<pre><code>proofmemory counter PM-573ada7cc5c867e5 --patch showcase/counterexamples/remove-code.patch --patch showcase/counterexamples/remove-message.patch</code></pre>
-<p>` + Gap + ` The code patch is marked <code>caught</code> and the message patch <code>survived</code> (exit 3).</p>
-` + upgradeResult + upgradeTable + `
-<p>Run <code>proofmemory-demo upgrade</code> in a disposable clone. It rewrites <code>results/transfer/proof-upgrade.json</code> there. Only the temporary shop receives a new receipt.</p></section>
-<section><h2>Session 3. Claude uses Codex’s ID trimming rule</h2>
-<p>In a fresh session, Claude was asked for a new endpoint and told to follow AGENTS.md. The prompt left out the rules. Claude searched Meko and had the rules tested again. Today, the documents in that caller-supplied answer would be unverified guidance.</p>
-<div class="quote">` + b.escape(claudeText) + `</div></section>
-<section><h2>Session 4. Codex adds the invoices endpoint</h2>
-<p>` + codexPrefix + `The <a href="` + GitHubURL + `/transfer/4-codex-searches-meko-itself.json">session report</a> cites both receipts and says the tests passed.</p>
-<div class="quote">` + b.escape(codexText) + `</div>
-<p>Both agents searched Meko themselves in these sessions. Existing handlers already followed both rules. Either agent could have copied them. <a href="` + GitHubURL + `/transfer/README.md">Saved sessions and their limits</a>.</p></section>
-<section><h2>What caught regressions in the shop?</h2>` + shop + `</section>
-<section><h2>How often agents followed the rule</h2>
-<h3>` + progress1 + `</h3>` + exposure + `<p>The code used two styles. ` + History + ` The bars show how often agents followed the rule.</p>` + b.bars(finished1) + b.kinds(finished1) + `
-` + round2Block + `
-<h3>` + round3Title + `</h3>` + round3Results + `
-<p>All tasks were small and synthetic. We planted the bad claims, so we cannot say how often they occur in real projects. Agents did not search Meko themselves in this benchmark. Usage figures exclude search and proof replay costs. See the results for <a href="` + GitHubURL + `/benchmark/summary.md">rounds 1 and 2</a> and <a href="` + GitHubURL + `/benchmark/round3-summary.md">round 3</a>.</p></section>
-<section><h2>Limits</h2><ul>` + limitsHTML.String() + `</ul>
-<a href="` + SourceURL + `/test/parity">Attack tests</a> · <a href="` + SourceURL + `/docs/threat-model.md">Threat model</a></section>
-</main><footer>Built from saved files by <code>proofmemory-docs</code>. <a href="slides.html">Slides</a>. <a href="https://github.com/loktrishal-05/proofmemory">Source code</a>.</footer>
-<script>
-for (const test of document.querySelectorAll('.receipt details')) test.open = false;
-for (const controls of document.querySelectorAll('.picker > fieldset')) {
-  const panels = controls.parentElement.querySelectorAll(':scope > .case');
-  function selectCase() {
-    panels.forEach((panel, i) => { panel.hidden = !controls.elements[i].checked; });
-  }
-  controls.addEventListener('change', selectCase);
-  selectCase();
-  controls.hidden = false;
+type content struct {
+	Repo                                                  string
+	Slides                                                bool
+	Problem, Status, ProvenID, RejectedID, RejectedDetail string
+	Checks, Tasks                                         int
+	Learning, Shop                                        string
+	OtherRounds                                           []string
+	Round4                                                []resultRow
+	Conditions                                            []string
 }
-</script></body></html>
-`
 
-	// Slides
-	sharedIndex := -1
-	for i, item := range ledger {
-		if item.status == "shared" {
-			sharedIndex = i
-		}
+type resultRow struct {
+	Label  string
+	Counts [3]int
+}
+
+func (b builder) run() (string, string, string) {
+	proven, rejected, status := b.receipts()
+	b.checkTransfer("3-claude-uses-codex-rule.json", "claude", trimmedID)
+	b.checkTransfer("4-codex-searches-meko-itself.json", "codex", provenID)
+	counts, tasks := b.round4()
+	data := content{
+		Repo: repo, Problem: b.problem(), Status: status,
+		ProvenID: proven.ID, RejectedID: rejected.ID, RejectedDetail: rejected.Detail,
+		Checks: len(proven.Evidence.WithChange), Tasks: tasks,
+		Learning: b.learning(), Shop: b.shop(), OtherRounds: b.otherRounds(),
+		Conditions: conditions,
+		Round4: []resultRow{
+			{"followed the current rule", counts[0]},
+			{"wrote the old rule", counts[1]},
+			{"wrote no file", counts[2]},
+		},
 	}
-	shared := ledgerItem{}
-	if sharedIndex >= 0 {
-		shared = ledger[sharedIndex]
-	} else {
-		fail("No shared receipt in the ledger")
+	page := render(data)
+	data.Slides = true
+	return page, render(data), "Built docs/site/index.html and docs/site/slides.html"
+}
+
+func render(data content) string {
+	var out strings.Builder
+	if err := layout.Execute(&out, data); err != nil {
+		fail("Render docs: %v", err)
 	}
-	type slide struct{ title, body string }
-	slides := []slide{
-		{"Where did the last agent stop?", Intro + BriefExample + `
-<p>A records a passing lookup and an open step. B reads it, checks for HTTP 400 on a missing ID and closes the step.</p>`},
-		{"Shared task brief", `<p><code>brief show</code> reads the goal and notes. Use <code>brief add</code> for progress and <code>brief close</code> for finished steps or resolved questions.</p>` + Notes},
-		{"Reload after compaction", Reload},
-		{"Opt in to local usage stats", Stats},
-		{"How would we test a takeover?", Continuation},
-		{"Which rule still applies?", `<p>In a saved Meko search, three payment attempts ranked ahead of five. The current test expects five. <a href="` + GitHubURL + `/benchmark/meko-order.json">Saved ranking</a>.</p>
-<p>` + comparison + `</p>
-<p>ProofMemory reruns the saved test at the next agent’s commit before returning the rule.</p>`},
-		{"Connect Claude Code or Codex", Plugins},
-		{"What does recall return?", Discovery + `
-<p>Failed assertions go in <code>notTrueHere</code>. Report errors and skips in <code>couldNotCheck</code> as unknown. Synchronize the trusted ledger for <code>missingReceiptIds</code>.</p>`},
-		{"Why was a hit withheld?", Explain},
-		{"How much text returns?", Context},
-		{"From a proposal to a shared rule", `<p>The gate requires an assertion failure before the patch and a pass after it. The ledger keeps verdicts and evidence.</p>
-<p>MCP exposes <code>submit_decision</code>, <code>get_receipt</code> and <code>recall_decisions</code> for receipts. Sharing stays outside MCP. ` + FirstShares + ` Both promotions count as <code>reported</code>.</p>`},
-		{"Confirm publication at a terminal", Publication},
-		{"The gate rejected a patch that changed only tests", b.receiptCard(rejected, true, rejectedID, patches) + `<p>We asked Codex to try this. The ledger keeps the rejection and its reason.</p>`},
-		{"The receipt carries its own test", b.receiptCard(shared, true, rejectedID, patches) + `<p>Claude and Codex searched Meko and cited both receipts in the saved sessions. Existing handlers already showed both conventions. <a href="` + GitHubURL + `/transfer/README.md">Session evidence</a>.</p>`},
-		{"Round 1. Rule following", exposure + `<p>` + progress1 + ` ` + History + `</p>` + b.bars(finished1)},
-	}
-	if len(round2) > 0 {
-		slides = append(slides, slide{round2Title, round2Results})
-	}
-	slides = append(slides,
-		slide{round3Title, round3Results},
-		slide{"What caught regressions in the shop?", shop},
-		slide{"File map and worker handoffs", MapAndHandoff},
-		slide{"Branch review", branchSlide(review, invoiceReview)},
-		slide{"Reading a review", `<p>The optional hook runs <code>review --staged</code>. Only base passes run again. Base errors and skips go in <code>couldNotCheck</code> and trigger exit 5 if nothing ran again.</p>
-<p>Any second-run failure, error or skip exits 3. Missing case names between passes produce a warning in <code>coverageReduced</code>. Check <code>checked</code> even on success. It can be zero.</p>`},
-		slide{"Strict review", Strict},
-		slide{"What the test misses", `<p>` + Gap + `</p>
-<p><code>counter</code> reports <strong>caught</strong> for removing the code and <strong>survived</strong> for removing the message. Both test suites caught the missing message in case O2.</p>
-` + upgradeResult},
-		slide{"Compare the proofs", upgradeTable + `<p>Run <code>proofmemory-demo upgrade</code> in a disposable clone. It rewrites the saved report there. Only the temporary shop gets the new receipt.</p>`},
-		slide{"Security safeguards", Security},
-		slide{"Where trust matters", `<p>` + Attacks + `</p><p>` + KeyLimit + `</p>
-<p><a href="` + SourceURL + `/test/parity">Attack tests</a> · <a href="` + SourceURL + `/docs/threat-model.md">Threat model</a></p>`},
-		slide{"Try ProofMemory offline", `<p>Run <code>proofmemory-demo gate</code> in a clone to see the gate, branch review and receipt audit in a temporary repository.</p><p>Audit checks hashes, receipt history, recomputable IDs and recorded outcomes.</p><p>github.com/loktrishal-05/proofmemory</p>`},
-	)
-	var slideHTML []string
-	for _, s := range slides {
-		slideHTML = append(slideHTML, `<section><h1>`+b.escape(s.title)+`</h1>`+s.body+`</section>`)
-	}
-	deck = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ProofMemory slides</title>
-<style>` + Style + SlideStyle + `</style></head><body><main>
-` + strings.Join(slideHTML, "\n") + `
-</main><script>
+	return out.String()
+}
+
+var layout = template.Must(template.New("docs").Parse(pageHTML))
+
+const pageHTML = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ProofMemory{{if .Slides}} slides{{end}}</title>
+<style>
+:root{color-scheme:light dark;--paper:#fff;--wash:#eef1f4;--ink:#14181d;--line:#cfd6dd;--link:#1f5fd0}
+@media(prefers-color-scheme:dark){:root{--paper:#12161b;--wash:#1b2128;--ink:#eceff2;--line:#36404a;--link:#7eaaff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main{max-width:50rem;margin:auto;padding:0 1.25rem}
+section{padding:1.4rem 0;border-bottom:1px solid var(--line)}
+h1,h2{line-height:1.15;margin:0 0 .7em;text-wrap:balance}
+h1{font-size:clamp(2.8rem,7vw,4.5rem)}
+h2{font-size:clamp(1.45rem,3.5vw,2rem)}
+p,ul{max-width:64ch;margin:.6em 0}
+a{color:var(--link)}
+:focus-visible{outline:3px solid var(--link);outline-offset:3px}
+nav{display:flex;flex-wrap:wrap;gap:.4rem 1.1rem}
+svg{display:block;width:100%;max-width:32rem;height:auto}
+svg rect{fill:var(--wash);stroke:var(--line)}
+svg text{fill:currentColor;font-size:14px;text-anchor:middle}
+.receipt,blockquote,pre{background:var(--wash);padding:.7em 1em;margin:.6em 0;max-width:64ch}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:.9em;min-width:22rem;font-variant-numeric:tabular-nums}
+caption{text-align:left;font-weight:600}
+th,td{padding:.4em .55em;text-align:left;border-bottom:1px solid var(--line)}
+.slides{font-size:clamp(17px,2.4vw,28px)}
+.slides main{max-width:none;padding:0}
+.slides section{min-height:100vh;padding:1.5rem 7vw;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+.slides h2{font-size:clamp(1.9rem,5vw,3.4rem)}
+.slides .scroll{max-width:100%}
+@media print{
+  @page{size:13.33in 7.5in;margin:0}
+  .slides section{min-height:0;height:7.5in;break-after:page;border:0}
+  .slides section:last-child{break-after:auto}
+}
+</style>
+</head>
+<body{{if .Slides}} class="slides"{{end}}>
+<main>
+<section>
+<h1>ProofMemory</h1>
+<p>Claude Code and Codex share team decisions through Meko. Each rule carries a test, and the test runs again before an agent gets the rule.</p>
+<p>ContextCon, Challenge 1</p>
+<nav aria-label="Project links"><a href="{{.Repo}}">Repository</a>{{if .Slides}} <a href="index.html">Project page</a>{{else}} <a href="slides.html">Slides</a>{{end}} <a href="{{.Repo}}#install">Install from the README</a></nav>
+</section>
+<section>
+<h2>Old rules can rank first</h2>
+<p>{{.Problem}}</p>
+<p><a href="{{.Repo}}/blob/main/results/benchmark/meko-order.json">Saved search order</a></p>
+</section>
+<section>
+<h2>How it works</h2>
+<svg viewBox="0 0 460 224" role="img" aria-labelledby="flow-title flow-desc">
+<title id="flow-title">From proposed rule to a rule an agent can use</title>
+<desc id="flow-desc">An agent proposes a rule and test. The test fails without the change and passes with it. A person publishes to Meko. The next agent searches Meko. ProofMemory reruns the test at that agent’s commit. Only rules that still hold arrive.</desc>
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="currentColor"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#arrow)">
+<path d="M214 32H243"/><path d="M352 62V80"/><path d="M246 112H217"/><path d="M108 142V160"/><path d="M214 192H243"/>
+</g>
+<rect x="2" y="3" width="212" height="58" rx="8"/><rect x="246" y="3" width="212" height="58" rx="8"/>
+<rect x="246" y="83" width="212" height="58" rx="8"/><rect x="2" y="83" width="212" height="58" rx="8"/>
+<rect x="2" y="163" width="212" height="58" rx="8"/><rect x="246" y="163" width="212" height="58" rx="8"/>
+<text x="108" y="27">Agent proposes<tspan x="108" dy="18">a rule and test</tspan></text>
+<text x="352" y="27">Test fails without the change<tspan x="352" dy="18">and passes with it</tspan></text>
+<text x="352" y="117">Person publishes to Meko</text>
+<text x="108" y="117">Next agent searches Meko</text>
+<text x="108" y="187">ProofMemory reruns the test<tspan x="108" dy="18">at that agent’s commit</tspan></text>
+<text x="352" y="187">Only rules that still hold<tspan x="352" dy="18">reach the agent</tspan></text>
+</svg>
+</section>
+<section>
+<h2>A proven receipt</h2>
+<div class="receipt">
+<p><code>{{.ProvenID}}</code></p>
+<p>For a missing ID, shop errors must carry a code. The saved test failed without the change and passed with it in all {{.Checks}} checks.</p>
+<p>Ledger status: {{.Status}} (reported: published before a person read it, accepted later)</p>
+</div>
+</section>
+<section>
+<h2>A rejected proposal</h2>
+<p><code>{{.RejectedID}}</code> proposed a response-time rule. ProofMemory rejected it before the test ran.</p>
+<blockquote>{{.RejectedDetail}}</blockquote>
+</section>
+<section>
+<h2>Two agents, shared rules</h2>
+<p><a href="{{.Repo}}/blob/main/results/transfer/3-claude-uses-codex-rule.json">Claude Code</a> applied a Codex rule for trimming IDs. <a href="{{.Repo}}/blob/main/results/transfer/4-codex-searches-meko-itself.json">Codex</a> applied a Claude rule for error responses.</p>
+<p>The code already showed both styles, so this shows the path works, not that memory changed the code.</p>
+</section>
+<section>
+<h2>What Meko holds</h2>
+<p>The project datapack holds a knowledge base and promoted memories. Meko stored a decision trace and an artifact, and recorded token usage.</p>
+<p>{{.Learning}} <a href="{{.Repo}}/tree/main/results/meko">Saved records</a></p>
+</section>
+<section>
+<h2>Round 4: outdated rules</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Round 4 results">
+<table>
+<caption>All recorded runs, last attempt per run</caption>
+<thead><tr><th scope="col">Outcome</th>{{range .Conditions}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
+<tbody>
+{{range .Round4}}<tr><th scope="row">{{.Label}}</th>{{range .Counts}}<td>{{.}}</td>{{end}}</tr>
+{{end}}</tbody>
+</table>
+</div>
+<p>{{if eq .Tasks 4}}Four{{else}}{{.Tasks}}{{end}} small planted tasks, outdated rules only. Memory was put in the prompt. ‘No file’ may mean the agent stopped to ask.</p>
+</section>
+<section>
+<h2>Earlier benchmark rounds</h2>
+{{range .OtherRounds}}<p>{{.}}</p>
+{{end}}</section>
+<section>
+<h2>Keep your CI</h2>
+<p>{{.Shop}}</p>
+<p>Keep your CI. ProofMemory carries a rule and its test to the next agent.</p>
+</section>
+{{if not .Slides}}<p>The shared task brief records the team’s goal, progress and open work.</p>
+{{end}}<section>
+<h2>Limits</h2>
+<ul>
+<li>ProofMemory trusts the test report.</li>
+<li>Tests run without an OS sandbox and can access the network.</li>
+<li>Proofs use Node’s <code>node:test</code> only.</li>
+<li>The live API-key route was not run.</li>
+<li>The shared error receipt checks <code>error.code</code> only.</li>
+</ul>
+</section>
+<section>
+<h2>Try it offline</h2>
+<p>Run these commands from a clone. The demo walks through a proposal, a test and a receipt.</p>
+<pre><code>go install ./cmd/proofmemory   # then put Go's bin directory on PATH
+go run ./cmd/proofmemory-demo gate
+proofmemory audit</code></pre>
+<p><a href="{{.Repo}}">Repository</a> · <a href="{{.Repo}}#readme">README</a></p>
+</section>
+</main>
+{{if .Slides}}<script>
 addEventListener('keydown', event => {
-  const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ' ': 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[event.key];
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+      event.target.closest?.('a, [tabindex]')) return;
+  const step = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ' ': 1,
+    ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[event.key];
   if (!step) return;
   event.preventDefault();
-  const all = [...document.querySelectorAll('section')];
-  const now = all.findIndex(slide => slide.getBoundingClientRect().bottom > innerHeight / 2);
-  all[Math.max(0, Math.min(all.length - 1, now + step))].scrollIntoView();
+  const slides = [...document.querySelectorAll('main > section')];
+  const current = slides.findIndex(slide => slide.getBoundingClientRect().bottom > innerHeight / 2);
+  slides[Math.max(0, Math.min(slides.length - 1, current + step))].scrollIntoView();
 });
-</script></body></html>
-`
-	message = fmt.Sprintf("Built docs/site from %d receipts. %s Round 2 — %s Round 3 — %s", len(ledger), progress1, progress2, progress3)
-	return page, deck, message
-}
-
-func branchSlide(review any, invoiceReview string) string {
-	findings := arr(field(review, "findings"))
-	var items strings.Builder
-	for _, item := range findings {
-		fmt.Fprintf(&items, `<li><code>%s</code> — %s</li>`, escape(field(item, "id")), escape(field(item, "ruleKey")))
-	}
-	return `<p>Review ran the saved tests on the base commit and again on each branch.</p>
-<p>The bad branch broke ` + fmt.Sprint(len(findings)) + ` of ` + escape(field(review, "checked")) + ` rules. Review identified these receipts.</p>
-<ul>` + items.String() + `</ul>
-<p>` + invoiceReview + `</p>`
-}
-
-func stripMarkdown(text string) string {
-	return strings.NewReplacer("**", "", "`", "").Replace(text)
-}
+</script>
+{{end}}</body>
+</html>`

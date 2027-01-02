@@ -75,4 +75,4 @@ jobs:
       # Built from the base branch. "go run" would hide the exit code.
       - run: CGO_ENABLED=0 go build -o "$RUNNER_TEMP/proofmemory" ./cmd/proofmemory
       # Exit code 3 means the pull request breaks a proven rule.
-      - run: '"$RUNNER_TEMP/proofmemory" review --base ${{ github.event.pull_request.base.sha }} --head ${{ github.event.pull_request.head.sha }}'
+      - run: '"$RUNNER_TEMP/proofmemory" review --strict --base ${{ github.event.pull_request.base.sha }} --head ${{ github.event.pull_request.head.sha }}'
