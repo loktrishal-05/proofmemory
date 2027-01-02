@@ -406,6 +406,20 @@ Each fresh clone had one initial commit and one example of each style. All `11` 
 
 Matched wins/ties/losses for Meko + ProofMemory: vs no memory `18`/`6`/`0`; vs ordinary Meko `6`/`18`/`0`; vs gate only `3`/`21`/`0`. All `3` matched wins over gate only came from Claude on `retries`; Codex had no complete sets for `times` or `retries`.
 
+#### Round 4 — outdated rules only, `66/72` finished ([`results/benchmark/round4-summary.md`](results/benchmark/round4-summary.md))
+
+Four tasks not used before, each with a rule that was proven and then replaced, under a [protocol](benchmark/round4.md) merged before the runs. It tests only the case ProofMemory targets. There is no gate-only condition, because every claim had passed the gate.
+
+| All recorded runs | No memory | Ordinary Meko | Meko + ProofMemory |
+| --- | ---: | ---: | ---: |
+| Followed the current rule | `20/24` | `15/24` | `24/24` |
+| `money` / `pages` / `status` / `ids` | `3/6` / `6/6` / `5/6` / `6/6` | `0/6` / `6/6` / `6/6` / `3/6` | `6/6` / `6/6` / `6/6` / `6/6` |
+| Wrote a file that broke the rule | `4` | `3` | `0` |
+| Wrote no file | `0` | `6` | `0` |
+| Finished runs only | `20/24` | `15/18` | `24/24` |
+
+Two of the four tasks showed no difference between ordinary Meko and ProofMemory. All `6` runs with no file are `money` with ordinary Meko. The runner did not save what the agents said. In a separate repeat, Codex stopped to ask which note to use, and Claude used the current rule with a warning. So a missing file is not evidence that an agent would have followed the old rule. Separate from this round, one measurement of the command's memory and disk use is in [`results/resources.md`](results/resources.md).
+
 No continuation benchmark results exist under `results/`.
 
 ### Shop evaluation · What review caught

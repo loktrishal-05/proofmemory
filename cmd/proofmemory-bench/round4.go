@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/loktrishal-05/proofmemory/cmd/proofmemory-bench/agents"
@@ -101,6 +102,22 @@ func writeReportRound4(resultsDir, runsFile string) error {
 	lines = append(lines, table(recorded)...)
 	lines = append(lines, "", "## Rule-following, finished runs only", "")
 	lines = append(lines, table(finished)...)
+	lines = append(lines, "", "## What the runs that did not follow did (added after seeing the results)", "",
+		"| Group | no memory | ordinary Meko | Meko + ProofMemory |", "|---|---|---|---|")
+	count := func(name string, fits func(benchRun) bool) {
+		cells := make([]string, len(legacyConditions))
+		for i, condition := range legacyConditions {
+			cells[i] = strconv.Itoa(len(filterRuns(saved, func(r benchRun) bool { return r.condition == condition && fits(r) })))
+		}
+		lines = append(lines, fmt.Sprintf("| %s | %s |", name, strings.Join(cells, " | ")))
+	}
+	count("Wrote a file that broke the rule", func(r benchRun) bool { return r.hasCode && !r.follows })
+	count("Wrote no file", func(r benchRun) bool { return !r.hasCode })
+	lines = append(lines, "",
+		"The runner did not save what the agents said, so we do not know why a run wrote no file. "+
+			"In one separate repeat of `money` with ordinary Meko, Codex stopped to ask which of the two notes to use, "+
+			"and Claude used the current rule while warning that the notes disagree. "+
+			"A run with no file is therefore not evidence that the agent would have used the old rule.")
 	lines = append(lines, "", "## Functionality and usage across finished runs", "")
 	lines = append(lines, performanceTable(finished, legacyConditions)...)
 	lines = append(lines,

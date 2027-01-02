@@ -27,7 +27,10 @@ func TestSavedBenchmarkReports(t *testing.T) {
 	if err := writeReportRound3(out, filepath.Join(saved, "round3.jsonl"), order); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"summary.md", "round3-summary.md"} {
+	if err := writeReportRound4(out, filepath.Join(saved, "round4.jsonl")); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"summary.md", "round3-summary.md", "round4-summary.md"} {
 		want, err := os.ReadFile(filepath.Join(saved, name))
 		if err != nil {
 			t.Fatal(err)

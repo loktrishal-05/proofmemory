@@ -89,6 +89,8 @@ The [protocol](https://github.com/loktrishal-05/proofmemory/blob/main/benchmark/
 
 Of 120 recorded runs, 109 finished. In the other 11, Codex wrote no target file, six times with ordinary Meko and five with gate only. The 12 unfinished on 29 December were retried once on 2 January, and one finished. The second row counts each as a failure to follow the rule. The runner did not save what Codex said, so the reasons are unknown.
 
+[Round 4](../results/benchmark/round4-summary.md) tested outdated rules only, on four new tasks, under a [protocol](https://github.com/loktrishal-05/proofmemory/blob/main/benchmark/round4.md) merged before the runs. In all recorded runs, the current rule was followed in 20/24 with no memory, **15/24 with ordinary Meko and 24/24 with ProofMemory**. Of ordinary Meko's 9 failures, 3 wrote the outdated convention and 6 wrote no file, all on `money`. The reasons were not saved; in a separate repeat, Codex stopped to ask which note to use and Claude used the current rule with a warning. Two of the four tasks showed no difference between ordinary Meko and ProofMemory. This round covers only the case ProofMemory targets.
+
 ### Retrieval measurement (1 January 2027)
 
 On a synthetic test set written by AI models, requiring more than one plain word before local discovery adds a rule cut wrong rules from 4 to 0 on held-out queries and from 15 to 11 on harder ones, where right rules found fell from 25 to 24 of 25. No model was run. See [the measurement](../results/retrieval/2027-01-01.md).

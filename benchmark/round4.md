@@ -33,3 +33,12 @@ published, including ties, losses and unfinished runs.
 
 `proofmemory-bench --round 4 --dry-run` previews the inputs and
 `proofmemory-bench --round 4 --execute` runs the agents.
+
+## After the run (2027-01-02)
+
+72 runs were recorded. The 8 unfinished ones were retried once, and 66 of 72
+finished. All 6 still unfinished are ordinary Meko on `money`, where no file was
+written. The [report](../results/benchmark/round4-summary.md) keeps the primary
+measure above. After seeing the results, we added counts of runs that broke the
+rule or wrote no file, and repeated the `money` case once outside the results to
+read what the agents said.
