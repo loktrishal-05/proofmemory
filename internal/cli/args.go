@@ -35,7 +35,7 @@ func allowedEnv(key, value string) bool {
 		return true
 	}
 	upper := strings.ToUpper(key)
-	if strings.HasPrefix(upper, "GIT_") || strings.HasPrefix(upper, "NODE_") {
+	if strings.HasPrefix(upper, "GIT_") || strings.HasPrefix(upper, "NODE_") || upper == "PROOFMEMORY_PUB" {
 		return false
 	}
 	return len(security.EnvironmentSecrets([]string{key + "=" + value})) > 0

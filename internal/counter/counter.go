@@ -43,9 +43,7 @@ func Counter(repo, id string, patches []string, ref string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	baseline, err := run.WithWorktree(repo, commit, func(dir string) (gate.Replay, error) {
-		return gate.RunProof(dir, receipt, gate.ReplayNormally)
-	})
+	baseline, err := gate.RunProof(repo, commit, receipt, gate.ReplayNormally, nil)
 	if errors.Is(err, run.ErrTrackedSymlink) {
 		baseline = gate.Replay{TestRun: run.TestRun{Detail: err.Error()}}
 	} else if err != nil {
@@ -70,24 +68,13 @@ func hasTests(receipt *jsjson.Object) bool {
 }
 
 func checkPatch(repo, commit, patch string, receipt *jsjson.Object) PatchResult {
-	result, err := run.WithWorktree(repo, commit, func(dir string) (PatchResult, error) {
-		why, err := applyCounterexample(dir, patch, receipt)
-		if err != nil {
-			return PatchResult{}, err
-		}
-		if why != "" {
-			return PatchResult{patch, "unchecked", why}, nil
-		}
-		replay, err := gate.RunProof(dir, receipt, gate.ReplayCounter)
-		if err != nil {
-			return PatchResult{}, err
-		}
-		return replayedPatchResult(patch, replay.TestRun), nil
+	replay, err := gate.RunProof(repo, commit, receipt, gate.ReplayCounter, func(dir string) (string, error) {
+		return applyCounterexample(dir, patch, receipt)
 	})
 	if err != nil {
 		return PatchResult{patch, "unchecked", checkError(err)}
 	}
-	return result
+	return replayedPatchResult(patch, replay.TestRun)
 }
 
 func replayedPatchResult(patch string, replay run.TestRun) PatchResult {

@@ -40,7 +40,7 @@ func lock(path string) (os.FileInfo, error) {
 				return nil, err
 			}
 			if time.Since(info.ModTime()) > staleLock {
-				if err := removeLock(path, info); err != nil && !errors.Is(err, os.ErrNotExist) {
+				if err := removeLock(path, info, true); err != nil && !errors.Is(err, os.ErrNotExist) {
 					return nil, err
 				}
 			}
@@ -51,13 +51,16 @@ func lock(path string) (os.FileInfo, error) {
 	}
 }
 
-func removeLock(path string, owner os.FileInfo) error {
+func removeLock(path string, owner os.FileInfo, stale bool) error {
 	current, err := os.Lstat(path)
 	if err != nil {
 		return err
 	}
 	if !os.SameFile(owner, current) {
 		return errors.New("File lock changed owners")
+	}
+	if stale && time.Since(current.ModTime()) <= staleLock {
+		return nil
 	}
 	return safepath.Unlink(path)
 }
@@ -74,8 +77,29 @@ func WithFileLock(path string, write func() error) (err error) {
 	if err != nil {
 		return err
 	}
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(5 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case <-ticker.C:
+				current, err := os.Lstat(name)
+				if err == nil && os.SameFile(owner, current) {
+					now := time.Now()
+					_ = os.Chtimes(name, now, now)
+				}
+			}
+		}
+	}()
 	defer func() {
-		if removeErr := removeLock(name, owner); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) && err == nil {
+		close(stop)
+		<-done
+		if removeErr := removeLock(name, owner, false); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) && err == nil {
 			err = removeErr
 		}
 	}()

@@ -21,7 +21,6 @@ import (
 	"github.com/loktrishal-05/proofmemory/internal/gate"
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
 	"github.com/loktrishal-05/proofmemory/internal/ledger"
-	"github.com/loktrishal-05/proofmemory/internal/memory"
 	"github.com/loktrishal-05/proofmemory/internal/run"
 	"github.com/loktrishal-05/proofmemory/internal/safepath"
 	"github.com/loktrishal-05/proofmemory/internal/security"
@@ -287,9 +286,7 @@ func reviewHead(repo string) (Check, error) {
 		if state == nil || state.Receipt == nil {
 			return check, nil
 		}
-		replay, err := run.WithWorktree(repo, "HEAD", func(dir string) (gate.Replay, error) {
-			return memory.RunProof(dir, state.Receipt, gate.ReplayNormally)
-		})
+		replay, err := gate.RunProof(repo, "HEAD", state.Receipt, gate.ReplayNormally, nil)
 		if err != nil {
 			return check, err
 		}

@@ -214,10 +214,6 @@ func describeObj(receipt *jsjson.Object) *jsjson.Object {
 	)
 }
 
-func RunProof(dir string, receipt *jsjson.Object, mode gate.ReplayMode) (gate.Replay, error) {
-	return gate.RunProof(dir, receipt, mode)
-}
-
 func Replay(repo, ref string, list []*jsjson.Object, strict bool) (map[string]gate.Replay, error) {
 	commit, err := run.ResolveCommit(repo, ref)
 	if err != nil {
@@ -233,9 +229,7 @@ func replayAt(repo, commit string, list []*jsjson.Object, strict bool) (map[stri
 	}
 	// Each receipt gets a clean checkout, so one receipt's test files cannot affect another's result.
 	runs, err := run.MapLimit(list, func(receipt *jsjson.Object) (gate.Replay, error) {
-		res, err := run.WithWorktree(repo, commit, func(dir string) (gate.Replay, error) {
-			return RunProof(dir, receipt, mode)
-		})
+		res, err := gate.RunProof(repo, commit, receipt, mode, nil)
 		if err != nil {
 			if errors.Is(err, run.ErrTrackedSymlink) {
 				return gate.Replay{TestRun: run.TestRun{Outcome: "error", Detail: err.Error()}}, nil
@@ -991,6 +985,8 @@ func replayAnswer(repo string, answer any, ref string, opts RecallOpts, source, 
 			why := "Proof test error"
 			if r.Skipped > 0 {
 				why = "Proof test skipped cases"
+			} else if r.TrustError {
+				why = r.Detail
 			}
 			couldNotCheck = append(couldNotCheck, contextfit.Warning{ID: id, RuleKey: ruleKey, Why: why})
 		} else {
@@ -1071,6 +1067,7 @@ func replayAnswer(repo string, answer any, ref string, opts RecallOpts, source, 
 		nextSteps = []string{"Synchronise the trusted ledger for this project and retry recall."}
 	}
 	return contextfit.PackRecall(contextfit.Diagnostics{
+		Repo:                  repo,
 		Ref:                   ref,
 		Commit:                pinCommit,
 		Events:                events,
@@ -1355,9 +1352,9 @@ func Review(repo, base, head string, strict bool) (*jsjson.Object, error) {
 			o := describeObj(receipt)
 			o.Set("why", prior.Detail)
 			notTrueAtBase = append(notTrueAtBase, o)
-		} else if linked := hasRun && runRes.Detail == run.ErrTrackedSymlink.Error(); prior.Outcome == "error" || linked {
+		} else if unchecked := hasRun && (runRes.TrustError || runRes.Detail == run.ErrTrackedSymlink.Error()); prior.Outcome == "error" || unchecked {
 			detail := prior.Detail
-			if linked {
+			if unchecked {
 				detail = runRes.Detail
 				uncheckedHead++
 			}

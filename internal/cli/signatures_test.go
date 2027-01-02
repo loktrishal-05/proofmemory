@@ -81,7 +81,7 @@ func TestDetachedReceiptSignature(t *testing.T) {
 	if !bytes.Equal(before, read(store.LedgerPath(repo))) {
 		t.Fatal("sign changed the ledger")
 	}
-	if err := os.WriteFile(signaturePath(repo), []byte(`{"PM-old":"AA=="}`), 0600); err != nil {
+	if err := os.WriteFile(store.SignaturePath(repo), []byte(`{"PM-old":"AA=="}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	cli(false, audit...)
@@ -117,9 +117,9 @@ func TestSignatureInputsRejectLinks(t *testing.T) {
 		read       func(string) error
 	}{
 		{"private key", key, func(path string) error { return signReceipt(repo, id, path) }},
-		{"public key", pub, func(path string) error { return verifySignatures(repo, found, path) }},
-		{"signatures", signaturePath(repo), func(path string) error {
-			_, err := readSignatures(path)
+		{"public key", pub, func(path string) error { return store.VerifySignatures(repo, found, path) }},
+		{"signatures", store.SignaturePath(repo), func(path string) error {
+			_, err := store.ReadSignatures(path)
 			return err
 		}},
 	} {

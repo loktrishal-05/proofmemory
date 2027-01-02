@@ -31,6 +31,7 @@ import (
 	"github.com/loktrishal-05/proofmemory/internal/meko"
 	"github.com/loktrishal-05/proofmemory/internal/memory"
 	"github.com/loktrishal-05/proofmemory/internal/run"
+	"github.com/loktrishal-05/proofmemory/internal/safepath"
 	"github.com/loktrishal-05/proofmemory/internal/security"
 	"github.com/loktrishal-05/proofmemory/internal/stats"
 	"github.com/loktrishal-05/proofmemory/internal/store"
@@ -63,7 +64,7 @@ const usage = `Usage: proofmemory <command>
   recall (--query TEXT | --meko-answer -) [--ref REF] [--path FILE]... [--max-bytes N]
          [--brief] [--explain] [--max-response-bytes N]
                                   Prefer a direct search. For OAuth, pipe the whole knowledgebase_search JSON
-                                  answer to stdin. Its documents are unverified guidance.
+                                  answer to stdin. Excerpts need a local text match to count as approved.
   review --base REF --head REF [--strict]
                                   Re-run proven rules. Strict checks all recorded seeds and completeness
   review --staged                  Check staged changes against HEAD
@@ -76,7 +77,7 @@ const usage = `Usage: proofmemory <command>
   keygen --key FILE --pub FILE    Create an Ed25519 key pair outside the checkout
   sign ID --key FILE              Sign a receipt's ledger hash
   audit [--signatures --pub FILE] Check the receipt chain and optionally require signatures
-  doctor                          Check Node, Git, the test limits and Meko
+  doctor                          Check Node, Git, the test limits, network isolation and Meko
   doctor --rules [--ref REF]      Check verified and shared rules offline (default HEAD)
   mcp-config                      Print stdio MCP configuration for this installation
   mcp                             Start the MCP server for agents
@@ -203,6 +204,9 @@ func byteBudget(name, value string, hasValue bool) (*int, error) {
 // standardsSecret reports whether redacting the text would change it. The
 // message names the file and never includes the secret.
 func standardsSecret(file string, data []byte) error {
+	if len(data) > store.MaxStandardSize {
+		return &gate.InvalidInput{Message: "Standards must be at most 1 MiB per file"}
+	}
 	if !utf8.Valid(data) {
 		return &gate.InvalidInput{Message: "Standards must be valid UTF-8 text. Save the document as UTF-8 and retry."}
 	}
@@ -220,6 +224,24 @@ func standardsSecret(file string, data []byte) error {
 		return &gate.InvalidInput{Message: "Standard " + name + " contains a secret"}
 	}
 	return nil
+}
+
+func saveStandard(path string, data []byte) error {
+	if err := safepath.Check(path); err != nil {
+		return err
+	}
+	temp, err := os.CreateTemp(filepath.Dir(filepath.Dir(path)), ".standard-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(temp.Name())
+	if _, err := temp.Write(data); err != nil {
+		return errors.Join(err, temp.Close())
+	}
+	if err := temp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(temp.Name(), path)
 }
 
 func required(value, name string) (string, error) {
@@ -349,6 +371,7 @@ func runDoctor(repo string, out io.Writer) (int, error) {
 	}
 	nodeVer, nodeErr := run.NodeVersion()
 	nodeOK := nodeErr == nil && supportedNodeVersion(nodeVer)
+	network := run.TestNetworkState(nodeVer)
 	if nodeErr != nil {
 		nodeVer = "failed: Could not run node --version. " + nodeInstallHint
 	} else if !nodeOK {
@@ -373,6 +396,7 @@ func runDoctor(repo string, out io.Writer) (int, error) {
 		"repository", "ok",
 		"ledger", ledgerText,
 		"testLimits", limits,
+		"network", network,
 	)
 	code := 0
 	if !nodeOK || !chain.OK || limits != "ok" {
@@ -1008,11 +1032,25 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 				return 0, err
 			}
 		}
+		dir := store.StandardsDir(repo)
+		if err := safepath.Check(dir); err != nil {
+			return 0, err
+		}
+		if err := os.MkdirAll(dir, 0777); err != nil {
+			return 0, err
+		}
 		for i, file := range files {
 			filename := filepath.Base(file)
+			target := filepath.Join(dir, filename)
+			if err := safepath.Check(target); err != nil {
+				return 0, err
+			}
 			status, err := client.UploadDocument(filename, contents[i])
 			if err != nil {
 				return 0, &meko.MekoUnavailable{Message: err.Error() + " Check the destination in the Meko portal and reconcile the datapack before retrying."}
+			}
+			if err := saveStandard(target, contents[i]); err != nil {
+				return 0, fmt.Errorf("uploaded %s but could not save the approved copy: %w", filename, err)
 			}
 			if err := printJSON(stdout, jsjson.New("filename", filename, "status", status)); err != nil {
 				return 1, err
@@ -1266,7 +1304,7 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		}
 		out := jsjson.New("ok", res.OK)
 		if res.OK && values.signatures {
-			if err := verifySignatures(repo, found, values.pub); err != nil {
+			if err := store.VerifySignatures(repo, found, values.pub); err != nil {
 				out.Set("ok", false)
 				out.Set("reason", err.Error())
 				res.OK = false

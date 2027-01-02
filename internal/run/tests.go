@@ -7,9 +7,11 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
+	"github.com/loktrishal-05/proofmemory/internal/security"
 )
 
 type TestRun struct {
@@ -257,7 +259,11 @@ func ReadTAP(output string) TestRun {
 	if assertions > 0 && assertions == failures {
 		outcome = "fail"
 	}
-	detail := jsjson.Prefix(jsjson.TrimSpace(failureMessage(details)), 300)
+	clean, err := security.Redact(failureMessage(details), security.Options{KeepHomePaths: true})
+	detail := "Could not redact proof failure"
+	if err == nil {
+		detail = jsjson.Prefix(jsjson.TrimSpace(clean.(string)), 300)
+	}
 	return TestRun{Outcome: outcome, Tests: tests, Skipped: skipped, Detail: detail, FailedAssertions: &assertions}
 }
 
@@ -272,10 +278,65 @@ func testEnvironment(seed string) []string {
 }
 
 func NodeVersion() (string, error) {
-	cmd := exec.Command("node", "--version")
+	return nodeVersion("node")
+}
+
+func nodeVersion(path string) (string, error) {
+	cmd := exec.Command(path, "--version")
 	cmd.Env = testEnvironment("1")
 	out, err := execute(cmd, "node", maxOutput, testTimeout, true)
 	return jsjson.TrimSpace(out), err
+}
+
+var legacyNetworkWrapper = sync.OnceValue(func() []string {
+	var args []string
+	switch runtime.GOOS {
+	case "linux":
+		args = []string{"unshare", "-r", "-n"}
+	case "darwin":
+		path, err := exec.LookPath("sandbox-exec")
+		if err != nil {
+			return nil
+		}
+		return []string{path, "-p", "(version 1)(allow default)(deny network*)"}
+	default:
+		return nil
+	}
+	cmd := exec.Command(args[0], append(args[1:], "true")...)
+	cmd.Env = testEnvironment("1")
+	if _, err := execute(cmd, args[0], maxOutput, testTimeout, true); err != nil {
+		return nil
+	}
+	args[0] = cmd.Path
+	return args
+})
+
+func nodeBlocksNetwork(version string) bool {
+	major, _, _ := strings.Cut(strings.TrimPrefix(version, "v"), ".")
+	n, err := strconv.Atoi(major)
+	return err == nil && n >= 25
+}
+
+var nodeBlocksByPath sync.Map
+
+// nodeBlocks asks each Node binary for its version once.
+func nodeBlocks(path string) bool {
+	if known, ok := nodeBlocksByPath.Load(path); ok {
+		return known.(bool)
+	}
+	version, err := nodeVersion(path)
+	blocks := nodeBlocksNetwork(version)
+	if err == nil {
+		nodeBlocksByPath.Store(path, blocks)
+	}
+	return blocks
+}
+
+func TestNetworkState(version string) string {
+	if nodeBlocksNetwork(version) || legacyNetworkWrapper() != nil {
+		return "blocked"
+	}
+	return "open"
 }
 
 func NodePlatform() string {
@@ -297,6 +358,15 @@ func RunTests(dir string, files []string, seed int) TestRun {
 func RunTestsSeed(dir string, files []string, seed string) TestRun {
 	args := []string{"--permission", "--allow-fs-read=" + dir, "--test", "--test-isolation=none", "--test-reporter=tap", "--"}
 	cmd := exec.Command("node", append(args, files...)...)
+	if cmd.Err == nil && (runtime.GOOS == "linux" || runtime.GOOS == "darwin") {
+		if !nodeBlocks(cmd.Path) {
+			if wrapper := legacyNetworkWrapper(); wrapper != nil {
+				wrapped := append([]string{}, wrapper[1:]...)
+				wrapped = append(wrapped, cmd.Path)
+				cmd = exec.Command(wrapper[0], append(wrapped, cmd.Args[1:]...)...)
+			}
+		}
+	}
 	cmd.Dir = dir
 	cmd.Env = testEnvironment(seed)
 	stdout, err := execute(cmd, "node", maxOutput, testTimeout, true)
