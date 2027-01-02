@@ -11,6 +11,7 @@ import (
 
 	contextfit "github.com/loktrishal-05/proofmemory/internal/context"
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
+	"github.com/loktrishal-05/proofmemory/internal/ledger"
 	"github.com/loktrishal-05/proofmemory/internal/memory"
 	"github.com/loktrishal-05/proofmemory/internal/run"
 )
@@ -24,6 +25,24 @@ func runContextReplay(repo string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
+	// The saved sessions cite the first error rule, so replay them in a
+	// temporary clone with the ledger from before it was replaced.
+	clone, err := os.MkdirTemp("", "context-replay-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(clone)
+	if _, err := run.Git(repo, []string{"clone", "-q", "--", repo, clone}, nil); err != nil {
+		return err
+	}
+	data, err := os.ReadFile(filepath.Join(repo, ".proofmemory", "ledger.jsonl"))
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(clone, ".proofmemory", "ledger.jsonl"), ledger.BeforeReplacement(data), 0644); err != nil {
+		return err
+	}
+	repo = clone
 	entries, err := os.ReadDir(sessions)
 	if err != nil {
 		return err

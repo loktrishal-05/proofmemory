@@ -20,6 +20,7 @@ import (
 	"github.com/loktrishal-05/proofmemory/internal/cli"
 	"github.com/loktrishal-05/proofmemory/internal/gate"
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
+	"github.com/loktrishal-05/proofmemory/internal/ledger"
 	"github.com/loktrishal-05/proofmemory/internal/memory"
 	"github.com/loktrishal-05/proofmemory/internal/run"
 	"github.com/loktrishal-05/proofmemory/internal/safepath"
@@ -376,6 +377,15 @@ func evaluate(root, id string, edits []edit) (row Row, cleanup func(), err error
 			if err := copyTree(filepath.Join(root, filepath.FromSlash(p)), filepath.Join(repo, filepath.FromSlash(p))); err != nil {
 				return err
 			}
+		}
+		// The saved results were measured before the error rule was replaced.
+		ledgerFile := filepath.Join(repo, ".proofmemory", "ledger.jsonl")
+		data, err := os.ReadFile(ledgerFile)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(ledgerFile, ledger.BeforeReplacement(data), 0644); err != nil {
+			return err
 		}
 		if err := commit(repo, "Base shop"); err != nil {
 			return err
