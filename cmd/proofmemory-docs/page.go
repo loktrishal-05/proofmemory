@@ -133,7 +133,7 @@ th,td{padding:.4em .55em;text-align:left;border-bottom:1px solid var(--line)}
 <h2>A proven receipt</h2>
 <div class="receipt">
 <p><code>{{.ProvenID}}</code></p>
-<p>Shop API errors carry a code. The saved test failed without the change and passed with it in all {{.Checks}} checks.</p>
+<p>For a missing ID, shop errors must carry a code. The saved test failed without the change and passed with it in all {{.Checks}} checks.</p>
 <p>Ledger status: {{.Status}} (reported: published before a person read it, accepted later)</p>
 </div>
 </section>
@@ -188,7 +188,7 @@ th,td{padding:.4em .55em;text-align:left;border-bottom:1px solid var(--line)}
 <section>
 <h2>Try it offline</h2>
 <p>Run these commands from a clone. The demo walks through a proposal, a test and a receipt.</p>
-<pre><code>go install ./cmd/proofmemory
+<pre><code>go install ./cmd/proofmemory   # then put Go's bin directory on PATH
 go run ./cmd/proofmemory-demo gate
 proofmemory audit</code></pre>
 <p><a href="{{.Repo}}">Repository</a> · <a href="{{.Repo}}#readme">README</a></p>

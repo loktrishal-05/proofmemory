@@ -8,7 +8,7 @@ Claude Code and Codex share team decisions through Meko. Each rule carries a tes
 
 ## Problem
 
-Shared memory keeps old rules. In a [saved Meko search](../results/benchmark/meko-order.json), the replaced rule "3 retry attempts" ranked above the current rule "5 attempts". An agent that trusts the first hit writes the old behaviour.
+Shared memory keeps old rules. In a [saved Meko search](../results/benchmark/meko-order.json), the replaced rule "3 retry attempts" ranked above the current rule "5 attempts". An agent that trusts the first hit could write the old behaviour.
 
 ## What it does
 
@@ -57,7 +57,7 @@ Other results, including the ones that do not favour us:
 Needs Git 2.31+, Go 1.27+ and Node.js 22.18+.
 
 ```sh
-go install ./cmd/proofmemory
+go install ./cmd/proofmemory    # then put "bin" inside `go env GOPATH` on PATH
 go run ./cmd/proofmemory-demo gate
 proofmemory audit
 ```

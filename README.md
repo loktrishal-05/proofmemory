@@ -14,7 +14,7 @@ Claude Code and Codex share team decisions through [Meko](https://mcp.mekodata.a
 
 ## The problem
 
-Shared memory keeps old rules. In a saved Meko search, the replaced rule "3 retry attempts" ranked above the current rule "5 attempts" ([saved ranking](results/benchmark/meko-order.json)). An agent that trusts the first hit writes the old behaviour.
+Shared memory keeps old rules. In a saved Meko search, the replaced rule "3 retry attempts" ranked above the current rule "5 attempts" ([saved ranking](results/benchmark/meko-order.json)). An agent that trusts the first hit could write the old behaviour.
 
 ## How it works
 
@@ -29,7 +29,7 @@ flowchart LR
     R -->|fails| D[Held back, with the reason]
 ```
 
-Meko does the search and the sharing. A local, hash-chained ledger in the repository holds each receipt and its test, so what Meko returns is only a pointer that has to prove itself.
+Meko does the search and the sharing. A local, hash-chained ledger in the repository holds each receipt and its test, so what Meko returns is only a pointer that has to prove itself. After a direct search, recall can also add closely matching shared rules from the ledger that Meko missed; they are tested the same way.
 
 ## Results
 
@@ -60,7 +60,7 @@ cd proofmemory
 go install ./cmd/proofmemory
 ```
 
-Put Go's bin directory on `PATH`. Then try it offline, no Meko account needed:
+Put Go's bin directory (`bin` inside `go env GOPATH`) on `PATH`. Then try it offline, no Meko account needed:
 
 ```sh
 go run ./cmd/proofmemory-demo gate    # admit one rule, reject another, on a temporary repository
@@ -95,7 +95,7 @@ A shared task brief for handoffs and compaction, `resume`, PR review against sha
 
 ## Limits
 
-- **The gate trusts the test report.** A determined author can still fake it, so a person reads the proof before sharing.
+- **The gate trusts the test report.** A determined author can still fake it, so a person should read the proof before sharing. The first two shared rules were published before anyone did, and accepted later.
 - **No OS sandbox.** Proof tests run with read-only file permissions; the network stays open. Run proofs only from repositories you trust.
 - **A proof can be partial.** The shared receipt `PM-573ada7cc5c867e5` checks `error.code` but not `error.message`. A [stronger proof](results/transfer/proof-upgrade.json) is verified and not yet shared.
 - **Scope:** dependency-free `node:test` proofs only.
