@@ -146,6 +146,14 @@ func runSeeds(dir string, files []string, seeds []int) []run.TestRun {
 	return runs
 }
 
+func passingSeed(seeds []int, runs []run.TestRun) (int, bool) {
+	i := slices.IndexFunc(runs, func(result run.TestRun) bool { return result.Outcome == "pass" && result.Skipped == 0 })
+	if i < 0 {
+		return 0, false
+	}
+	return seeds[i], true
+}
+
 func checkSeeds(before, after []run.TestRun, flaky bool) error {
 	for _, side := range [][]run.TestRun{before, after} {
 		for _, test := range side {
@@ -322,7 +330,11 @@ func compareProof(repo string, decision Decision, id, before, after string, chan
 	if len(sources) == 0 {
 		return nil, &Rejected{"Admission requires a changed JavaScript source file that exists after the patch; deletions and non-JavaScript changes alone cannot be proved"}
 	}
-	observed, executed := run.ObserveExecution(after, proof, sources, seeds[0])
+	seed, ok := passingSeed(seeds, runsAfter)
+	if !ok {
+		return nil, &Inconclusive{"Could not observe proof execution: no passing seed"}
+	}
+	observed, executed := run.ObserveExecution(after, proof, sources, seed)
 	if observed.Outcome != "pass" || observed.Skipped > 0 {
 		return nil, &Inconclusive{"Could not observe proof execution: " + observed.Detail}
 	}

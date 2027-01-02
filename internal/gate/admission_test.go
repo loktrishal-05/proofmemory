@@ -7,7 +7,19 @@ import (
 	"testing"
 
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
+	"github.com/loktrishal-05/proofmemory/internal/run"
 )
+
+func TestPassingSeed(t *testing.T) {
+	seeds := []int{1, 2, 3}
+	runs := []run.TestRun{{Outcome: "fail"}, {Outcome: "pass", Skipped: 1}, {Outcome: "pass"}}
+	if seed, ok := passingSeed(seeds, runs); !ok || seed != 3 {
+		t.Fatalf("passingSeed = %d, %v, want 3, true", seed, ok)
+	}
+	if seed, ok := passingSeed(seeds[:2], runs[:2]); ok {
+		t.Fatalf("passingSeed = %d, true with no eligible run", seed)
+	}
+}
 
 func TestAdmissionRequiresSourceExecution(t *testing.T) {
 	for _, tc := range []struct {
