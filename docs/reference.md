@@ -410,6 +410,8 @@ Four tasks not used before, each with a rule that was proven and then replaced, 
 | Wrote no file | `0` | `6` | `0` |
 | Finished runs only | `20/24` | `15/18` | `24/24` |
 
+The [same 72 runs repeated on the hardened release](../results/benchmark/round4-repeat-summary.md), with unchanged prompts, gave no memory `22/24`, ordinary Meko `14/24` and ProofMemory `24/24`. The figures below are the first run.
+
 Two of the four tasks showed no difference between ordinary Meko and ProofMemory. All `6` runs with no file are `money` with ordinary Meko. The runner did not save what the agents said. In a separate repeat, Codex stopped to ask which note to use, and Claude used the current rule with a warning. So a missing file is not evidence that an agent would have followed the old rule. Separate from this round, one measurement of the command's memory and disk use is in [`results/resources.md`](../results/resources.md).
 
 No continuation benchmark results exist under `results/`.

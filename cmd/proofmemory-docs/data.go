@@ -133,8 +133,7 @@ func (b builder) runs(file string) map[string]run {
 
 var conditions = []string{"no memory", ordinary, proof}
 
-func (b builder) round4() ([3][3]int, int) {
-	const path = "round4.jsonl"
+func (b builder) round4(path string) ([3][3]int, int) {
 	var counts [3][3]int
 	tasks := map[string]bool{}
 	for _, r := range b.runs(path) {

@@ -36,7 +36,9 @@ Claude Code applied a trimming rule that Codex proved, and Codex applied an erro
 | --- | --- | --- | --- |
 | Followed the current rule | 20/24 | 15/24 | 24/24 |
 
-Ordinary Meko missed 9 times: 3 wrote the old rule and 6 wrote no file, all on one task. Two of the four tasks showed no difference. Memory text was put in the prompt. This round covers only the case ProofMemory targets.
+The [same 72 runs repeated on the hardened release](../results/benchmark/round4-repeat-summary.md), with unchanged prompts, gave no memory 22/24, ordinary Meko 14/24 and ProofMemory 24/24. 
+
+In the first run, ordinary Meko missed 9 times: 3 wrote the old rule and 6 wrote no file, all on one task. Two of the four tasks showed no difference. Memory text was put in the prompt. This round covers only the case ProofMemory targets.
 
 Other results, including the ones that do not favour us:
 
