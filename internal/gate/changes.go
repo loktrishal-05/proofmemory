@@ -20,6 +20,8 @@ var (
 	disabled   = regexp.MustCompile("\\." + jsSpace + "*(?:skip|todo|only)\\b|\\b(?:skip|todo|only)" + jsSpace + "*:|\\bx(?:it|test|describe)" + jsSpace + "*\\(")
 	assertions = regexp.MustCompile("\\bassert(?:" + jsSpace + "*\\." + jsSpace + "*\\w+)*" + jsSpace + "*\\(|\\bexpect" + jsSpace + "*\\(")
 	cases      = regexp.MustCompile("\\b(?:test|it)" + jsSpace + "*\\(")
+	// A speed bump against a forged report. Indirect access still gets through: see docs/threat-model.md.
+	reporting = regexp.MustCompile("\\bconsole" + jsSpace + "*\\.|\\bprocess" + jsSpace + "*\\." + jsSpace + "*(?:exit|reallyExit|stdout)\\b")
 )
 
 func checkTestEdit(path, before, after string) error {
@@ -31,6 +33,9 @@ func checkTestEdit(path, before, after string) error {
 	}
 	if len(cases.FindAllStringIndex(after, -1)) < len(cases.FindAllStringIndex(before, -1)) {
 		return &Rejected{path + " removes test cases"}
+	}
+	if len(reporting.FindAllStringIndex(after, -1)) > len(reporting.FindAllStringIndex(before, -1)) {
+		return &Rejected{path + " prints output or exits the process, which can fake a test report"}
 	}
 	return nil
 }
