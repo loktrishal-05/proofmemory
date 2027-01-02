@@ -621,6 +621,8 @@ func TestContextPackParity(t *testing.T) {
 
 	mekoDiag := diagnostics
 	mekoDiag.Source = "meko"
+	mekoDiag.Repo = t.TempDir()
+	cliWriteFile(t, filepath.Join(mekoDiag.Repo, ".proofmemory", "standards", "style.md"), "standard")
 	mekoDiag.Commit = ""
 	runCase(t, mekoDiag, []contextfit.Rule{rule}, []string{"standard"}, contextfit.Options{})
 	nulls := rule
@@ -859,6 +861,7 @@ func TestMemoryShareRecallReviewParity(t *testing.T) {
 		rfFake := s3StartFakeMeko(t)
 		rfFake.promoted = []*jsjson.Object{jsjson.New("id", "m1", "data", "["+id+"] body")}
 		rfFake.files = []string{"Standard guide"}
+		cliWriteFile(t, filepath.Join(repo, ".proofmemory", "standards", "style.md"), "Standard guide")
 		rfRes, err := memory.RecallFrom(repo, rfFake.connect("test-key"), memory.RecallRequest{Query: s3StrPtr("value"), Explain: s3BoolPtr(true)})
 		check(t, err)
 		tsRF := s3MustResult(t, nextRecordedObject(t, "slice-recall-decisions")).(*jsjson.Object)

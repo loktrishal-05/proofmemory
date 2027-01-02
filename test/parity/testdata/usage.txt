@@ -25,7 +25,7 @@ Usage: proofmemory <command>
   recall (--query TEXT | --meko-answer -) [--ref REF] [--path FILE]... [--max-bytes N]
          [--brief] [--explain] [--max-response-bytes N]
                                   Prefer a direct search. For OAuth, pipe the whole knowledgebase_search JSON
-                                  answer to stdin. Its documents are unverified guidance.
+                                  answer to stdin. Excerpts need a local text match to count as approved.
   review --base REF --head REF [--strict]
                                   Re-run proven rules. Strict checks all recorded seeds and completeness
   review --staged                  Check staged changes against HEAD
@@ -38,7 +38,7 @@ Usage: proofmemory <command>
   keygen --key FILE --pub FILE    Create an Ed25519 key pair outside the checkout
   sign ID --key FILE              Sign a receipt's ledger hash
   audit [--signatures --pub FILE] Check the receipt chain and optionally require signatures
-  doctor                          Check Node, Git, the test limits and Meko
+  doctor                          Check Node, Git, the test limits, network isolation and Meko
   doctor --rules [--ref REF]      Check verified and shared rules offline (default HEAD)
   mcp-config                      Print stdio MCP configuration for this installation
   mcp                             Start the MCP server for agents

@@ -702,6 +702,7 @@ func cliNormalizeText(s, repoDir string) string {
 }
 
 var cliNodeField = regexp.MustCompile(`(?m)^( +"node": ")v\d+\.\d+\.\d+(?:[-+][^"\r\n]+)?(",?)$`)
+var cliNetworkField = regexp.MustCompile(`(?m)^( +"network": ")(?:open|blocked)(",?)$`)
 var cliPlatformField = regexp.MustCompile(`(?m)^( +"platform": ")(?:win32|linux|darwin)(",?)$`)
 var cliMCPNodeField = regexp.MustCompile(`(\\n +\\"node\\": \\")v\d+\.\d+\.\d+(?:[-+][^"\\]+)?(\\",?\\n)`)
 var cliMCPPlatformField = regexp.MustCompile(`(\\n +\\"platform\\": \\")(?:win32|linux|darwin)(\\",?\\n)`)
@@ -709,6 +710,9 @@ var cliMCPPlatformField = regexp.MustCompile(`(\\n +\\"platform\\": \\")(?:win32
 func normalizeCLIEnvironment(got, want string, nodeField, platformField *regexp.Regexp) string {
 	if strings.Contains(want, "<NODE>") {
 		got = nodeField.ReplaceAllString(got, "${1}<NODE>${2}")
+	}
+	if strings.Contains(want, "<NETWORK>") {
+		got = cliNetworkField.ReplaceAllString(got, "${1}<NETWORK>${2}")
 	}
 	if strings.Contains(want, "<PLATFORM>") {
 		got = platformField.ReplaceAllString(got, "${1}<PLATFORM>${2}")

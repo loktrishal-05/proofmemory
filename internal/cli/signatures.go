@@ -74,27 +74,6 @@ func writeNewKey(path string, data []byte) error {
 	return nil
 }
 
-func signaturePath(repo string) string {
-	return filepath.Join(repo, ".proofmemory", "signatures.json")
-}
-
-func readSignatures(path string) (map[string][]byte, error) {
-	f, err := safepath.Open(path, os.O_RDONLY)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	data, err := io.ReadAll(f)
-	if err != nil {
-		return nil, err
-	}
-	var signatures map[string][]byte
-	if json.Unmarshal(data, &signatures) != nil || signatures == nil {
-		return nil, errors.New("invalid signature file")
-	}
-	return signatures, nil
-}
-
 func signReceipt(repo, id, key string) error {
 	key, err := filepath.Abs(key)
 	if err != nil {
@@ -127,7 +106,7 @@ func signReceipt(repo, id, key string) error {
 	if !ed25519.NewKeyFromSeed(private[:ed25519.SeedSize]).Equal(ed25519.PrivateKey(private)) {
 		return errors.New("invalid Ed25519 private key")
 	}
-	path := signaturePath(repo)
+	path := store.SignaturePath(repo)
 	return store.WithFileLock(path, func() error {
 		found := store.History{}
 		result, err := store.Audit(repo, found)
@@ -140,7 +119,7 @@ func signReceipt(repo, id, key string) error {
 		if found[id] == nil {
 			return fmt.Errorf("unknown receipt %s", id)
 		}
-		signatures, err := readSignatures(path)
+		signatures, err := store.ReadSignatures(path)
 		if errors.Is(err, os.ErrNotExist) {
 			signatures = make(map[string][]byte)
 		} else if err != nil {
@@ -159,32 +138,4 @@ func signReceipt(repo, id, key string) error {
 		}
 		return os.Rename(temp.Name(), path)
 	})
-}
-
-func verifySignatures(repo string, found store.History, pub string) error {
-	f, err := safepath.Open(pub, os.O_RDONLY)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	public, err := io.ReadAll(f)
-	if err != nil {
-		return err
-	}
-	if len(public) != ed25519.PublicKeySize {
-		return errors.New("invalid Ed25519 public key")
-	}
-	signatures, err := readSignatures(signaturePath(repo))
-	if err != nil {
-		return err
-	}
-	for id, state := range found {
-		if !ed25519.Verify(public, []byte(state.Receipt.String("hash")), signatures[id]) {
-			return fmt.Errorf("missing or invalid signature for %s", id)
-		}
-	}
-	if len(signatures) != len(found) {
-		return errors.New("signature for unknown receipt")
-	}
-	return nil
 }

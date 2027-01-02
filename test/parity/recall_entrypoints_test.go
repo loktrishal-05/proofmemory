@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -172,6 +173,7 @@ func TestDirectRecallWithholdsClaimsAcrossCLIAndMCP(t *testing.T) {
 		recordEvent(t, repo, "type", "shared", "receiptId", tc.id)
 	}
 	answer := recallAnswer(stale+" "+broken, "Guide quoting "+claim, reason, "Use two spaces.", "Old claim "+revoked, "Old reason "+superseded)
+	cliWriteFile(t, filepath.Join(repo, ".proofmemory", "standards", "style.md"), "# Style\nUse  two\tspaces.\n")
 	fixtureSearchResponse(t, answer)
 	direct := runFixtureCLI([]string{"recall", "--query", "shop", "--brief", "--max-response-bytes", "1000"}, nil)
 	if direct.code != 0 || len(direct.stdout) > 1000 || strings.Contains(direct.stdout, claim) || strings.Contains(direct.stdout, reason) {
@@ -200,8 +202,8 @@ func TestDirectRecallWithholdsClaimsAcrossCLIAndMCP(t *testing.T) {
 	caller := parse(t, supplied.stdout).(*jsjson.Object)
 	compareJSON(t, caller.Get("notTrueHere"), []any{jsjson.New("id", stale, "ruleKey", "shop.stale", "why", "Assertion failed")})
 	compareJSON(t, caller.Get("couldNotCheck"), []any{jsjson.New("id", broken, "ruleKey", "shop.broken", "why", "Proof test error")})
-	compareJSON(t, caller.Get("approvedStandards"), []any{})
-	compareJSON(t, caller.Get("unverifiedGuidance"), []any{"Use two spaces."})
+	compareJSON(t, caller.Get("approvedStandards"), []any{"Use two spaces."})
+	compareJSON(t, caller.Get("unverifiedGuidance"), []any{})
 	compareJSON(t, caller.Get("omittedStandards"), 4)
 	receipt := parse(t, show.stdout).(*jsjson.Object).Get("receipt").(*jsjson.Object)
 	compareJSON(t, receipt.Get("claim"), claim)
