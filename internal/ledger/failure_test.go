@@ -9,7 +9,7 @@ import (
 
 func TestAppendRedactsAFailureMessage(t *testing.T) {
 	record := jsjson.New("type", "receipt", "evidence", jsjson.New("failure", "token hunter2hunter2 leaked"))
-	entry, err := AppendLine(filepath.Join(t.TempDir(), "ledger.jsonl"), record, nil, []string{"hunter2hunter2"})
+	entry, err := AppendLine(filepath.Join(tempDir(t), "ledger.jsonl"), record, nil, []string{"hunter2hunter2"})
 	if err != nil {
 		t.Fatalf("a secret in a failure message must be redacted, not refused: %v", err)
 	}

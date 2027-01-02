@@ -20,7 +20,7 @@ func TestAppendRejectsRedactionOfEventFields(t *testing.T) {
 	} {
 		t.Run(fixture.secret, func(t *testing.T) {
 			t.Setenv("FIXTURE_API_KEY", fixture.secret)
-			path := filepath.Join(t.TempDir(), "ledger.jsonl")
+			path := filepath.Join(tempDir(t), "ledger.jsonl")
 			if _, err := AppendLine(path, fixture.record, nil, nil); err == nil {
 				t.Fatal("appended an event whose meaning changed")
 			}
@@ -32,7 +32,7 @@ func TestAppendRejectsRedactionOfEventFields(t *testing.T) {
 }
 
 func TestLedgerInputLimit(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "ledger.jsonl")
+	path := filepath.Join(tempDir(t), "ledger.jsonl")
 	f, err := os.Create(path)
 	if err != nil {
 		t.Fatal(err)

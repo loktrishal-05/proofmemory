@@ -308,7 +308,8 @@ func testResult(stdout string, err error) TestRun {
 		if failure.Killed {
 			return TestRun{Outcome: "error", Detail: "Timed out or printed too much"}
 		}
-		if failure.Signal != "" {
+		// Output overflow also ends in a signal on Unix. It is handled below.
+		if failure.Signal != "" && failure.Code != "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" {
 			return TestRun{Outcome: "error", Detail: "Test process terminated by signal " + failure.Signal}
 		}
 	}
