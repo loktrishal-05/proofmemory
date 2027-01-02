@@ -45,5 +45,9 @@ func writeNewReport(path, data string) error {
 		return err
 	}
 	_, writeErr := io.WriteString(f, data)
-	return errors.Join(writeErr, f.Close())
+	if err := errors.Join(writeErr, f.Close()); err != nil {
+		// A partial report would block the retry, since the file must be new.
+		return errors.Join(err, os.Remove(path))
+	}
+	return nil
 }
