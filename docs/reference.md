@@ -312,7 +312,7 @@ proofmemory mcp-config
 
 Copy the printed `mcpServers.proofmemory` entry (absolute executable path and `["mcp"]`) into your client's stdio MCP config.
 
-> A Go test (`test/parity/plugin_test.go`) checks the plugin manifests, shared skill, hook command and the `proofmemory` MCP server launch together (not the `meko` entry). A [session on 2 January](../results/plugin/README.md) loaded the Claude Code plugin from the folder with a real model. A marketplace-installed plugin has not been run.
+> A Go test (`test/parity/plugin_test.go`) checks the plugin manifests, shared skill, hook command and the `proofmemory` MCP server launch together (not the `meko` entry). [Sessions on 2 January](../results/plugin/README.md) ran both plugins, installed from the local marketplace, with real models.
 
 ## MCP tools
 
@@ -445,7 +445,7 @@ Review caught two regressions after the branch weakened its tests. **Review caug
 - **Test isolation:** `node --permission` leaves network access open, `--test-isolation=none` shares one process per call, fake TAP output can spoof admission, and regex test-edit checks can be bypassed (`internal/run/tests.go`, `internal/gate/changes.go`).
 - **Ledger, signatures & revocation:** Plain `audit` checks no signatures, cannot detect truncation of whole trailing records or a rebuilt chain, and `checkChain` tolerates an incomplete trailing `{` line (`internal/store/store.go`). `audit --signatures --pub FILE` verifies unencrypted Ed25519 receipt-hash signatures only (not `shared`, `superseded`, `revoked`, `confirmedBy`, `successor` or `note` events), trusts `--pub`, still misses trailing receipts removed with their signatures, and is not run by other commands. `export` and `dashboard` check the hash chain only (`export` omits `signatures.json`). `revoke` is local only.
 - **Scope:** Replay requires dependency-free `node:test` tests. The `submit` dependency warning (`internal/gate/dependencies.go`) is advisory only, skips unreadable or unparseable JSON, and checks `package.json` dependency sections (including `npm:` aliases) against 12 hardcoded names at edit distance 1, missing other names, distance ≥ 2, homoglyphs, `bundledDependencies`, `overrides`/`resolutions`, lockfiles and transitive dependencies. `map` misses dynamic imports, computed paths, aliases, and non-JS/TS files. `brief.jsonl` and `stats.jsonl` stay local to one clone; `brief check` checks file scope only.
-- **Unverified paths:** Live hosted API-key Meko calls, real-model sessions with installed plugins, and the continuation benchmark have no results under `results/`. OAuth callers see raw Meko text before filtering.
+- **Unverified paths:** Live hosted API-key Meko calls and the continuation benchmark have no results under `results/`. OAuth callers see raw Meko text before filtering.
 - **CI:** `.github/workflows/test.yml` runs the showcase tests, `proofmemory-demo gate`, the ledger audit, `gofmt`, `go vet`, and Go tests on Ubuntu, Windows, and macOS, plus `proofmemory review` built from the base commit on pull requests (Ubuntu).
 
 ## License
