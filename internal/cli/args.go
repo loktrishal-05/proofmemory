@@ -267,6 +267,10 @@ func readEnvFile(path string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Opening a pipe with no writer would block forever.
+	if err == nil && info.Mode()&os.ModeNamedPipe != 0 {
+		return nil, errors.New(".env must be a regular file")
+	}
 	f, err := safepath.Open(path, os.O_RDONLY)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
