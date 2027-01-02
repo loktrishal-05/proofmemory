@@ -969,7 +969,7 @@ func runBenchmark(repoRoot string, args []string, stdout io.Writer) error {
 			repeatsStr = values.repeats
 		}
 		if (!values.report && values.dryRun == values.execute) || (values.report && (roundVal != 4 || values.dryRun || values.execute)) || values.only != "" || values.agent != "" || repeatsStr != "3" {
-			return errors.New("Rounds 3 and 4 require --dry-run or --execute and uses the full three-repeat protocol")
+			return fmt.Errorf("Round %d requires --dry-run or --execute and uses the full three-repeat protocol", int(roundVal))
 		}
 	} else if values.dryRun || values.execute || (roundVal != 1 && roundVal != 2) {
 		return errors.New("Use --round 3 or 4 with --dry-run or --execute")
