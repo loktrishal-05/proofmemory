@@ -50,6 +50,7 @@ type Event struct {
 }
 
 type Diagnostics struct {
+	Repo                  string
 	Events                []Event // nil omits events from the answer.
 	Ref                   string
 	Commit                string // "" omits commit from the answer.
@@ -114,6 +115,7 @@ func eventToJSON(e Event) *jsjson.Object {
 type guide struct {
 	standard   int
 	text       string
+	approved   bool
 	references []int // indices into candidates
 }
 
@@ -168,6 +170,7 @@ func PackRecall(
 	}
 
 	var guides []guide
+	documents := approvedDocuments(diagnostics.Repo)
 	for standard, text := range standards {
 		quoted := false
 		for _, rule := range hidden {
@@ -191,7 +194,7 @@ func PackRecall(
 					}
 				}
 			}
-			guides = append(guides, guide{standard: standard, text: text, references: references})
+			guides = append(guides, guide{standard: standard, text: text, references: references, approved: matchesStandard(documents, text)})
 		} else if opts.MaxBytes != nil || opts.MaxResponseBytes != nil {
 			omitted = append(omitted, jsjson.New("standard", float64(standard), "why", why))
 		}
@@ -241,7 +244,8 @@ func PackRecall(
 				}
 			}
 		}
-		excerpts := []any{}
+		approved := []any{}
+		unverified := []any{}
 		for _, g := range guides {
 			blocked := false
 			for _, refIdx := range g.references {
@@ -254,8 +258,10 @@ func PackRecall(
 				omissions = append(omissions, jsjson.New("standard", float64(g.standard), "why", "quotes a withheld rule"))
 			} else if excludedStd[g.standard] {
 				omissions = append(omissions, jsjson.New("standard", float64(g.standard), "why", over))
+			} else if g.approved {
+				approved = append(approved, g.text)
 			} else {
-				excerpts = append(excerpts, g.text)
+				unverified = append(unverified, g.text)
 			}
 		}
 		answer := jsjson.New("ref", diagnostics.Ref)
@@ -282,16 +288,9 @@ func PackRecall(
 			answer.Set("events", explained)
 		}
 		answer.Set("omitted", omissions)
-		approved := []any{}
-		unverified := []any{}
-		if diagnostics.Source == "meko" {
-			approved = excerpts
-		} else {
-			unverified = excerpts
-		}
 		answer.Set("approvedStandards", approved)
 		answer.Set("unverifiedGuidance", unverified)
-		answer.Set("omittedStandards", float64(len(standards)-len(excerpts)))
+		answer.Set("omittedStandards", float64(len(standards)-len(approved)-len(unverified)))
 		answer.Set("ignoredWithoutReceipt", float64(diagnostics.IgnoredWithoutReceipt))
 		return answer
 	}

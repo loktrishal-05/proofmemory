@@ -2,13 +2,13 @@
   "cli-doctor-corrupt-ledger": {
     "exit": 1,
     "files": {},
-    "stdout": "{\n  \"node\": \"<NODE>\",\n  \"repository\": \"ok\",\n  \"ledger\": \"failed at line 1: Invalid ledger JSON at line 1\",\n  \"testLimits\": \"ok\",\n  \"meko\": \"failed: Set MEKO_API_KEY and MEKO_DATAPACK_ID in the environment or .env\"\n}\n",
+    "stdout": "{\n  \"node\": \"<NODE>\",\n  \"repository\": \"ok\",\n  \"ledger\": \"failed at line 1: Invalid ledger JSON at line 1\",\n  \"testLimits\": \"ok\",\n  \"network\": \"<NETWORK>\",\n  \"meko\": \"failed: Set MEKO_API_KEY and MEKO_DATAPACK_ID in the environment or .env\"\n}\n",
     "stderr": ""
   },
   "cli-doctor-no-creds": {
     "exit": 4,
     "files": {},
-    "stdout": "{\n  \"node\": \"<NODE>\",\n  \"repository\": \"ok\",\n  \"ledger\": \"ok, 0 records\",\n  \"testLimits\": \"ok\",\n  \"meko\": \"failed: Set MEKO_API_KEY and MEKO_DATAPACK_ID in the environment or .env\"\n}\n",
+    "stdout": "{\n  \"node\": \"<NODE>\",\n  \"repository\": \"ok\",\n  \"ledger\": \"ok, 0 records\",\n  \"testLimits\": \"ok\",\n  \"network\": \"<NETWORK>\",\n  \"meko\": \"failed: Set MEKO_API_KEY and MEKO_DATAPACK_ID in the environment or .env\"\n}\n",
     "stderr": ""
   },
   "cli-doctor-rules-bad-ref": {

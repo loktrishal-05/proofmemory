@@ -53,7 +53,7 @@ func toolsList() []any {
 			"description", "Get proven team rules before you design, edit or review code. Each rule is re-tested at the commit you name. "+
 				"First pass query: ProofMemory searches Meko itself, so unchecked memories never reach you. This needs an API key. "+
 				"Without one, call Meko knowledgebase_search and pass its whole answer as mekoAnswer alone. "+
-				"Its documents are unverifiedGuidance. Only direct searches can return approvedStandards. "+
+				"Excerpts that match a local approved standard appear in approvedStandards. Other excerpts appear in unverifiedGuidance. "+
 				"Synchronise the trusted ledger for missingReceiptIds. Cite the receipt id of any rule you follow.",
 			"inputSchema", jsjson.New(
 				"type", "object",

@@ -2,6 +2,7 @@ package gate
 
 import (
 	"errors"
+	"os"
 	"strings"
 
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
@@ -111,11 +112,32 @@ type ReplayAttempt struct {
 
 type Replay struct {
 	run.TestRun
+	TrustError  bool
 	Attempts    []ReplayAttempt
 	CasesBySeed [][]string
 }
 
-func RunProof(dir string, receipt *jsjson.Object, mode ReplayMode) (Replay, error) {
+func RunProof(repo, commit string, receipt *jsjson.Object, mode ReplayMode, prepare func(string) (string, error)) (Replay, error) {
+	if pub := os.Getenv("PROOFMEMORY_PUB"); pub != "" {
+		if err := store.VerifyReceiptSignature(repo, pub, receipt); err != nil {
+			return Replay{TrustError: true, TestRun: run.TestRun{Outcome: "error", Detail: err.Error()}}, nil
+		}
+	}
+	return run.WithWorktree(repo, commit, func(dir string) (Replay, error) {
+		if prepare != nil {
+			why, err := prepare(dir)
+			if err != nil {
+				return Replay{}, err
+			}
+			if why != "" {
+				return Replay{TestRun: run.TestRun{Outcome: "error", Detail: why}}, nil
+			}
+		}
+		return runProof(dir, receipt, mode)
+	})
+}
+
+func runProof(dir string, receipt *jsjson.Object, mode ReplayMode) (Replay, error) {
 	seeds := ReplaySeeds(receipt, mode == ReplayStrict)
 	if len(seeds) == 0 {
 		detail := "No recorded seeds"
