@@ -100,7 +100,7 @@ A shared task brief for handoffs and compaction, `resume`, PR review against sha
 - **A proof can be partial.** The shared receipt `PM-573ada7cc5c867e5` checks `error.code` but not `error.message`. A [stronger proof](results/transfer/proof-upgrade.json) is verified and not yet shared.
 - **Recall tests commits.** Uncommitted changes in your tree are not tested.
 - **Scope:** dependency-free `node:test` proofs only.
-- **Not yet run live:** the Meko API-key route, `proofmemory share` for the two shared receipts (they were written through agent sign-in), and marketplace-installed plugins. The [live sessions](results/plugin/README.md) loaded the Claude Code plugin from the folder and used agent sign-in.
+- **Not yet run live:** the Meko API-key route, and `proofmemory share` for the two shared receipts (they were written through agent sign-in). The [live sessions and plugin installs](results/plugin/README.md) used agent sign-in.
 
 [All limits](docs/reference.md#limits) · [Threat model](docs/threat-model.md) · [Architecture](docs/architecture.md)
 
