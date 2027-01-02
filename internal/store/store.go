@@ -152,6 +152,17 @@ type State struct {
 	Successor   string
 }
 
+func (state *State) JSON() *jsjson.Object {
+	out := jsjson.New("receipt", state.Receipt, "status", state.Status)
+	if state.ConfirmedBy != "" {
+		out.Set("confirmedBy", state.ConfirmedBy)
+	}
+	if state.Successor != "" {
+		out.Set("successor", state.Successor)
+	}
+	return out
+}
+
 type History map[string]*State
 
 // Invalid transitions leave the current state intact. Audit reports the

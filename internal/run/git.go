@@ -15,6 +15,8 @@ import (
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
 )
 
+var ErrTrackedSymlink = errors.New("Proof checkout contains a tracked symbolic link")
+
 var gitConfig = []string{"-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.autocrlf=false"}
 
 func git(dir string, args []string, env []string, limit int) (string, error) {
@@ -25,6 +27,12 @@ func git(dir string, args []string, env []string, limit int) (string, error) {
 	cmd := exec.Command(file, append(append([]string{}, gitConfig...), args...)...)
 	cmd.Args[0] = "git"
 	cmd.Dir = dir
+	if len(args) > 0 && (args[0] == "apply" || (args[0] == "worktree" && len(args) > 1 && args[1] == "add")) {
+		if env == nil {
+			env = os.Environ()
+		}
+		env = append(append([]string{}, env...), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)
+	}
 	cmd.Env = env
 	return execute(cmd, "git", limit, 0, false)
 }
@@ -200,6 +208,15 @@ func WithWorktree[T any](repo, commit string, use func(string) (T, error)) (resu
 		return result, err
 	}
 	defer func() { _ = worktree(repo, lock, "remove", "--force", dir) }()
+	tree, err := Git(dir, []string{"ls-tree", "-r", "-z", "HEAD"}, nil)
+	if err != nil {
+		return result, err
+	}
+	for entry := range strings.SplitSeq(tree, "\x00") {
+		if strings.HasPrefix(entry, "120000 ") {
+			return result, ErrTrackedSymlink
+		}
+	}
 	return use(dir)
 }
 

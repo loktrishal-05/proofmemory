@@ -78,9 +78,9 @@ func Submit(repo string, input any) (*jsjson.Object, error) {
 		facts.Set("verdict", "rejected")
 		facts.Set("detail", rejected.Error())
 		facts.Set("tests", []any{})
-	case errors.As(err, &inconclusive):
+	case errors.As(err, &inconclusive), errors.Is(err, run.ErrTrackedSymlink):
 		facts.Set("verdict", "inconclusive")
-		facts.Set("detail", inconclusive.Error())
+		facts.Set("detail", err.Error())
 		facts.Set("tests", []any{})
 	default:
 		return nil, err

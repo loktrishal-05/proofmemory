@@ -18,7 +18,7 @@ func ReplaySeeds(receipt *jsjson.Object, strict bool) []any {
 	if strict || truthy(receipt.Get("flaky")) {
 		evidence, _ := receipt.Get("evidence").(*jsjson.Object)
 		runs, _ := evidence.Get("withChange").([]any)
-		return runs
+		return runs[:min(len(runs), 20)]
 	}
 	return []any{jsjson.New("seed", 1)}
 }

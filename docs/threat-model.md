@@ -71,3 +71,22 @@ Inspect the receipt, test and proposed text before publication. [Direct sharing]
 A retry can reuse a matching private or promoted memory visible to the same account and datapack. The lookup and write are separate requests. Concurrent writers, delayed visibility or a lost receipt reference can defeat deduplication. Revoking locally cannot undo a remote write.
 
 Publication rechecks audit and status before each mutation and the full preview under the final local lock. The lock never spans network calls. After a race or lost reply, reconcile the listed possible actions with the datapack, private memories, artifacts, traces and ledger before retrying. Remote writes can persist even when the ledger records no promotion.
+
+## Hardening and what remains (2 January 2027)
+
+A review added these defences:
+
+- A checkout with a tracked symbolic link runs no proof; the check reports that it could not run.
+- Proof checkouts and patch application ignore global and system Git configuration, so filter programs set there do not run.
+- A test that times out, prints too much or is killed by a signal is never evidence.
+- A ledger event is refused if redaction would change one of its fields, so a `.env` value cannot alter a revocation.
+- The Meko key is scrubbed from remote error messages.
+- Meko answers, MCP requests, decision files, `.env` and the ledger have size limits, and replay uses at most 20 seeds.
+
+Still open, and why you should run ProofMemory only on repositories you trust:
+
+- **No OS sandbox.** Proof tests run your repository's code with the network open.
+- **The ledger in a clone is not authenticated.** A hostile repository can bring its own proofs, and `review` or `recall` will run them. The pull request check in CI reads the ledger from the base branch for this reason.
+- **Approved standards** are only as trustworthy as the people who can write to your datapack.
+- Filter drivers set in the repository's own `.git/config` still run.
+- The ledger lock is treated as stale after 30 seconds.

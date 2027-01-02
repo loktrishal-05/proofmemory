@@ -130,8 +130,9 @@ func clearGitOverrides() {
 	}
 }
 
-func printJSON(out io.Writer, value any) {
-	_, _ = fmt.Fprintln(out, jsjson.Stringify(value, 2))
+func printJSON(out io.Writer, value any) error {
+	_, err := fmt.Fprintln(out, jsjson.Stringify(value, 2))
+	return err
 }
 
 func isReaderTTY(r io.Reader) bool {
@@ -177,7 +178,9 @@ func readConfirmation(in io.Reader, out, errOut io.Writer, preview *jsjson.Objec
 	if !isReaderTTY(in) || !isWriterTTY(out) || !isWriterTTY(errOut) {
 		return "", false, &gate.InvalidInput{Message: "Confirmation requires a trusted interactive terminal"}
 	}
-	printJSON(out, preview)
+	if err := printJSON(out, preview); err != nil {
+		return "", false, err
+	}
 	_, _ = fmt.Fprintf(errOut, "Review the full preview. Type %s followed by a space and the digest, or Enter to cancel: ", name)
 	return readLine(bufio.NewReader(in))
 }
@@ -226,8 +229,20 @@ func required(value, name string) (string, error) {
 	return value, nil
 }
 
-func readJSON(path, label string) (any, error) {
-	raw, err := os.ReadFile(path)
+func readJSON(path, label string, limit int64) (any, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var reader io.Reader = f
+	if limit > 0 {
+		reader = io.LimitReader(f, limit+1)
+	}
+	raw, err := io.ReadAll(reader)
+	if err == nil && limit > 0 && int64(len(raw)) > limit {
+		return nil, &gate.InvalidInput{Message: fmt.Sprintf("%s exceeds %d MiB", label, limit>>20)}
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -255,17 +270,6 @@ func readStdinJSON(in io.Reader) (any, error) {
 func sha256Bytes(data []byte) string {
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
-}
-
-func formatReceiptState(state *store.State) *jsjson.Object {
-	out := jsjson.New("receipt", state.Receipt, "status", state.Status)
-	if state.ConfirmedBy != "" {
-		out.Set("confirmedBy", state.ConfirmedBy)
-	}
-	if state.Successor != "" {
-		out.Set("successor", state.Successor)
-	}
-	return out
 }
 
 func codeMapJSON(r codemap.Result) *jsjson.Object {
@@ -390,7 +394,9 @@ func runDoctor(repo string, out io.Writer) (int, error) {
 	if mekoText != "ok" && code == 0 {
 		code = 4
 	}
-	printJSON(out, report)
+	if err := printJSON(out, report); err != nil {
+		return 1, err
+	}
 	return code, nil
 }
 
@@ -422,6 +428,9 @@ func RunInDir(dir string, args []string, stdin io.Reader, stdout, stderr io.Writ
 	code, err := execute(dir, args, stdin, stdout, stderr)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err.Error())
+		if code == 1 {
+			return code
+		}
 		return exitCode(err)
 	}
 	return code
@@ -575,7 +584,9 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 			return 0, err
 		}
 		proofmemory := jsjson.New("command", exe, "args", []any{"mcp"})
-		printJSON(stdout, jsjson.New("mcpServers", jsjson.New("proofmemory", proofmemory)))
+		if err := printJSON(stdout, jsjson.New("mcpServers", jsjson.New("proofmemory", proofmemory))); err != nil {
+			return 1, err
+		}
 		return 0, nil
 	}
 	local := slices.Contains([]string{"counter", "map", "handoff", "brief", "resume", "stats", "export", "dashboard", "keygen", "sign"}, command) || values.signatures
@@ -721,7 +732,7 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		if err != nil {
 			return 0, err
 		}
-		decision, err := readJSON(file, "The decision file")
+		decision, err := readJSON(file, "The decision file", 2<<20)
 		if err != nil {
 			return 0, err
 		}
@@ -738,7 +749,9 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 			}
 		}
 		out.Set("tests", paths)
-		printJSON(stdout, out)
+		if err := printJSON(stdout, out); err != nil {
+			return 1, err
+		}
 		return verdictCode(receipt.String("verdict")), nil
 
 	case "list":
@@ -757,7 +770,9 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 			row.Set("detail", state.Receipt.Get("detail"))
 			items[i] = row
 		}
-		printJSON(stdout, items)
+		if err := printJSON(stdout, items); err != nil {
+			return 1, err
+		}
 		return 0, nil
 
 	case "show":
@@ -769,7 +784,9 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		if err != nil {
 			return 0, err
 		}
-		printJSON(stdout, formatReceiptState(state))
+		if err := printJSON(stdout, state.JSON()); err != nil {
+			return 1, err
+		}
 		return 0, nil
 
 	case "export":
@@ -809,7 +826,9 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		if err != nil {
 			return 0, err
 		}
-		_, _ = fmt.Fprintln(stdout, jsjson.Stringify(codeMapJSON(mapped), 0))
+		if _, err := fmt.Fprintln(stdout, jsjson.Stringify(codeMapJSON(mapped), 0)); err != nil {
+			return 1, err
+		}
 		return 0, nil
 
 	case "counter":
@@ -832,7 +851,9 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		if err != nil {
 			return 0, err
 		}
-		printJSON(stdout, counterJSON(report))
+		if err := printJSON(stdout, counterJSON(report)); err != nil {
+			return 1, err
+		}
 		hasUnchecked := false
 		for _, item := range report.Results {
 			if item.Outcome == "survived" {
@@ -866,16 +887,20 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 			return 0, err
 		}
 		if preview.String("status") == "shared" {
-			printJSON(stdout, jsjson.New(
+			if err := printJSON(stdout, jsjson.New(
 				"id", name,
 				"status", preview.Get("status"),
 				"confirmedBy", preview.Get("confirmedBy"),
 				"note", "Already shared",
-			))
+			)); err != nil {
+				return 1, err
+			}
 			return 0, nil
 		}
 		if !values.confirm {
-			printJSON(stdout, preview)
+			if err := printJSON(stdout, preview); err != nil {
+				return 1, err
+			}
 			return 2, nil
 		}
 		reader := func(plan *jsjson.Object) (string, bool, error) {
@@ -901,7 +926,9 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 				return 0, err
 			}
 		}
-		printJSON(stdout, result)
+		if err := printJSON(stdout, result); err != nil {
+			return 1, err
+		}
 		return 0, nil
 
 	case "standards":
@@ -945,7 +972,9 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		previewDigest := sha256Bytes([]byte(rawFields))
 		preview := jsjson.New("mode", "maintainer standards", "datapackId", dpVal, "documents", documents, "digest", previewDigest)
 		if !values.confirm {
-			printJSON(stdout, preview)
+			if err := printJSON(stdout, preview); err != nil {
+				return 1, err
+			}
 			return 2, nil
 		}
 		client, err := meko.FromEnvironment()
@@ -985,7 +1014,9 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 			if err != nil {
 				return 0, &meko.MekoUnavailable{Message: err.Error() + " Check the destination in the Meko portal and reconcile the datapack before retrying."}
 			}
-			printJSON(stdout, jsjson.New("filename", filename, "status", status))
+			if err := printJSON(stdout, jsjson.New("filename", filename, "status", status)); err != nil {
+				return 1, err
+			}
 		}
 		return 0, nil
 
@@ -1043,7 +1074,9 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		if answer.String("commit") == "" {
 			serialized += "\n"
 		}
-		_, _ = io.WriteString(stdout, serialized)
+		if _, err := io.WriteString(stdout, serialized); err != nil {
+			return 1, err
+		}
 		return 0, nil
 
 	case "handoff":
@@ -1054,7 +1087,7 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		if err != nil {
 			return 0, err
 		}
-		tasks, err := readJSON(file, file)
+		tasks, err := readJSON(file, file, 0)
 		if err != nil {
 			return 0, err
 		}
@@ -1072,14 +1105,16 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 			if err != nil {
 				return 0, err
 			}
-			_, _ = fmt.Fprintln(stdout, jsjson.Stringify(assignments, 0))
+			if _, err := fmt.Fprintln(stdout, jsjson.Stringify(assignments, 0)); err != nil {
+				return 1, err
+			}
 			return 0, nil
 		}
 		resultsFile, err := required(values.results, "--results")
 		if err != nil {
 			return 0, err
 		}
-		results, err := readJSON(resultsFile, resultsFile)
+		results, err := readJSON(resultsFile, resultsFile, 0)
 		if err != nil {
 			return 0, err
 		}
@@ -1087,7 +1122,9 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		if err != nil {
 			return 0, err
 		}
-		printJSON(stdout, report)
+		if err := printJSON(stdout, report); err != nil {
+			return 1, err
+		}
 		return verdictCode(report.String("verdict")), nil
 
 	case "review":
@@ -1124,7 +1161,9 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		if err != nil {
 			return 0, err
 		}
-		printJSON(stdout, report)
+		if err := printJSON(stdout, report); err != nil {
+			return 1, err
+		}
 		findings, _ := report.Get("findings").([]any)
 		inconclusive := report.Get("inconclusive") == true
 		if values.strict {
@@ -1199,7 +1238,9 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		if err != nil {
 			return 0, err
 		}
-		printJSON(stdout, res)
+		if err := printJSON(stdout, res); err != nil {
+			return 1, err
+		}
 		return 0, nil
 
 	case "keygen":
@@ -1237,7 +1278,9 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		}
 		out.Set("records", len(res.Records))
 		out.Set("droppedTail", res.DroppedTail)
-		printJSON(stdout, out)
+		if err := printJSON(stdout, out); err != nil {
+			return 1, err
+		}
 		if res.OK {
 			return 0, nil
 		}
@@ -1286,7 +1329,9 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 				broken = append(broken, rule)
 			}
 		}
-		printJSON(stdout, jsjson.New("ref", ref, "holds", holds, "broken", broken, "couldNotCheck", couldNotCheck))
+		if err := printJSON(stdout, jsjson.New("ref", ref, "holds", holds, "broken", broken, "couldNotCheck", couldNotCheck)); err != nil {
+			return 1, err
+		}
 		if len(broken) > 0 {
 			return 3, nil
 		}

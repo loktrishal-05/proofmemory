@@ -279,9 +279,12 @@ func readEnvFile(path string) (map[string]string, error) {
 		return nil, err
 	}
 	defer f.Close()
-	raw, err := io.ReadAll(f)
+	raw, err := io.ReadAll(io.LimitReader(f, (1<<20)+1))
 	if err != nil {
 		return nil, err
+	}
+	if len(raw) > 1<<20 {
+		return nil, errors.New(".env exceeds 1 MiB")
 	}
 	content := strings.TrimPrefix(jsjson.DecodeBytes(raw), "\ufeff")
 	// Node strips physical carriage returns, including inside multiline values.

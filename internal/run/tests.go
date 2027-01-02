@@ -300,10 +300,24 @@ func RunTestsSeed(dir string, files []string, seed string) TestRun {
 	cmd.Dir = dir
 	cmd.Env = testEnvironment(seed)
 	stdout, err := execute(cmd, "node", maxOutput, testTimeout, true)
-	if failure, ok := err.(*CommandError); ok && failure.Killed {
-		return TestRun{Outcome: "error", Detail: "Timed out or printed too much"}
+	return testResult(stdout, err)
+}
+
+func testResult(stdout string, err error) TestRun {
+	if failure, ok := err.(*CommandError); ok {
+		if failure.Killed {
+			return TestRun{Outcome: "error", Detail: "Timed out or printed too much"}
+		}
+		// Output overflow also ends in a signal on Unix. It is handled below.
+		if failure.Signal != "" && failure.Code != "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" {
+			return TestRun{Outcome: "error", Detail: "Test process terminated by signal " + failure.Signal}
+		}
 	}
 	result := ReadTAP(stdout)
+	// A cut-off report can still parse. It proves nothing.
+	if failure, ok := err.(*CommandError); ok && failure.Code == "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" && result.Outcome != "error" {
+		return TestRun{Outcome: "error", Detail: "Timed out or printed too much"}
+	}
 	if err != nil && result.Outcome == "pass" {
 		result.Outcome = "error"
 		result.Detail = "Tests passed but the process failed"

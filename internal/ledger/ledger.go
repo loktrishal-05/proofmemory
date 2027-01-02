@@ -20,6 +20,8 @@ import (
 	"github.com/loktrishal-05/proofmemory/internal/security"
 )
 
+const maxLedgerBytes = 64 << 20
+
 const Genesis = "0000000000000000000000000000000000000000000000000000000000000000"
 
 func SHA256(s string) string {
@@ -84,12 +86,16 @@ func RedactedJSON(record any, space int, extraSecrets []string) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	secrets := append(security.EnvironmentSecrets(nil), extraSecrets...)
-	clean, err := security.Redact(v, security.Options{Legacy: true, Secrets: secrets})
+	clean, err := redactRecord(v, extraSecrets)
 	if err != nil {
 		return "", err
 	}
 	return jsjson.Stringify(clean, space), nil
+}
+
+func redactRecord(record any, extraSecrets []string) (any, error) {
+	secrets := append(security.EnvironmentSecrets(nil), extraSecrets...)
+	return security.Redact(record, security.Options{Legacy: true, Secrets: secrets})
 }
 
 type Verification struct {
@@ -157,9 +163,12 @@ func LoadLines(path string) (Lines, error) {
 		return Lines{}, err
 	}
 	defer f.Close()
-	data, err := io.ReadAll(f)
+	data, err := io.ReadAll(io.LimitReader(f, maxLedgerBytes+1))
 	if err != nil {
 		return Lines{}, err
+	}
+	if len(data) > maxLedgerBytes {
+		return Lines{}, errors.New("Ledger exceeds 64 MiB")
 	}
 	var lines Lines
 	for len(data) > 0 {
@@ -263,13 +272,27 @@ func AppendLine(path string, record any, afterSync func(), extraSecrets []string
 	if err != nil {
 		return nil, err
 	}
-	data, err := RedactedJSON(record, 0, extraSecrets)
+	original, err := jsjson.Parse(jsjson.Stringify(record, 0))
 	if err != nil {
 		return nil, err
 	}
-	v, err := jsjson.Parse(data)
+	v, err := redactRecord(original, extraSecrets)
 	if err != nil {
 		return nil, err
+	}
+	if before, ok := original.(*jsjson.Object); ok {
+		after, _ := v.(*jsjson.Object)
+		// Text may be redacted. The fields that decide what an event does may not.
+		keys := []string{"type", "kind", "id", "receiptId", "successor", "goalId", "ruleKey", "verdict", "confirmedBy"}
+		if before.String("kind") == "close" {
+			// A close entry names the note to close in its text.
+			keys = append(keys, "text")
+		}
+		for _, key := range keys {
+			if jsjson.CanonicalJSON(before.Get(key)) != jsjson.CanonicalJSON(after.Get(key)) {
+				return nil, errors.New("Redaction would change a ledger event field")
+			}
+		}
 	}
 	var fields *jsjson.Object
 	switch value := v.(type) {
@@ -293,6 +316,9 @@ func AppendLine(path string, record any, afterSync func(), extraSecrets []string
 	hash := SHA256(prior.hash + jsjson.CanonicalJSON(entry))
 	entry.Set("hash", hash)
 	line := []byte(jsjson.CanonicalJSON(entry) + "\n")
+	if prior.size+int64(len(line)) > maxLedgerBytes {
+		return nil, errors.New("Ledger exceeds 64 MiB")
+	}
 	f, err := safepath.Open(file, os.O_CREATE|os.O_APPEND|os.O_WRONLY)
 	if err != nil {
 		return nil, err
