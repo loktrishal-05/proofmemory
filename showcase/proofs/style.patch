@@ -1,0 +1,26 @@
+diff --git a/showcase/src/api/orders.js b/showcase/src/api/orders.js
+--- a/showcase/src/api/orders.js
++++ b/showcase/src/api/orders.js
+@@ -1,4 +1,6 @@
+ export function handler(id) {
+-  if (typeof id === 'string') id = id.trim();
++  if (typeof id === 'string') {
++    id = id.trim();
++  }
+   if (!id) {
+     return { status: 400, body: { error: { code: 'MISSING_ID', message: 'missing id' } } };
+diff --git a/showcase/test/orders-style.test.js b/showcase/test/orders-style.test.js
+new file mode 100644
+--- /dev/null
++++ b/showcase/test/orders-style.test.js
+@@ -0,0 +1,10 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { readFileSync } from 'node:fs';
++
++test('order guards use braces', () => {
++  const source = readFileSync(new URL('../src/api/orders.js', import.meta.url), 'utf8');
++  const guards = source.split(/\r?\n/).filter(line => /^\s*if\s*\(/.test(line));
++  assert.ok(guards.length > 0);
++  for (const guard of guards) assert.match(guard, /\) \{$/);
++});

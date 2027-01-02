@@ -32,11 +32,11 @@ A Go test (`test/parity/plugin_test.go`) checks the plugin manifests, shared ski
 | `recall_decisions` | Passing shared rules, diagnostics and separate document excerpts |
 | `get_receipt` | One local receipt with status, evidence and any saved test |
 
-Goal setting, scope checks, stats, mapping, handoffs, review and publication are CLI operations. MCP exposes no sharing tool.
+Goal setting, scope checks, stats, export, dashboard generation, mapping, handoffs, review, key generation, receipt signing, auditing and publication are CLI operations. MCP exposes no sharing tool.
 
 ## Life of a decision
 
-The [gate](../internal/gate/gate.go) screens the patch and runs the submitted `node:test` proof in clean worktrees. A steady proof must fail by assertion on all three base runs. A flaky proof must fail on at least one of twenty seeds. Every patched run must pass. The gate also checks for regressions in previously passing test files.
+The [gate](../internal/gate/gate.go) screens the patch and runs the submitted `node:test` proof in clean worktrees. Before running proof code, [`internal/gate/dependencies.go`](../internal/gate/dependencies.go) compares `package.json` blobs against `HEAD` (including `npm:` aliases) and appends an advisory `detail` warning for any new dependency one edit from 12 hardcoded popular npm names, never blocking admission. A steady proof must fail by assertion on all three base runs. A flaky proof must fail on at least one of twenty seeds. Every patched run must pass. The gate also checks for regressions in previously passing test files.
 
 ```mermaid
 stateDiagram-v2
@@ -54,7 +54,7 @@ stateDiagram-v2
 
 The gate keeps rejected and inconclusive decisions local with their reasons.
 
-Offline `audit` checks the hash chain, then replays receipt events in order. It reports the first illegal transition, mismatched ID or invalid fail/pass evidence. Only an inconclusive verdict permits another receipt with the same ID. The gate and audit derive IDs from the same decision fields, patch hash and policy when available.
+Offline `audit` checks the hash chain, then replays receipt events in order. It reports the first illegal transition, mismatched ID or invalid fail/pass evidence. Only an inconclusive verdict permits another receipt with the same ID. The gate and audit derive IDs from the same decision fields, patch hash and policy when available. Optional detached Ed25519 signing (`keygen`, `sign`, `audit --signatures --pub`) stores receipt-hash signatures in `.proofmemory/signatures.json`, refusing linked key files plus in-repo or group/other-accessible private keys on Unix when signing; signatures cover receipt hashes only (not lifecycle or `note` events) and no other command checks them. `export --out FILE` (JSON without signatures) and `dashboard --out FILE.html [--repo PATH]...` (static HTML with local stats) create new files, redact secret-named values from each repo's `.env` (refusing linked `.env` files), and check the hash chain only.
 
 ### Publication
 
@@ -190,7 +190,7 @@ Run `proofmemory-demo upgrade` (or `go run ./cmd/proofmemory-demo upgrade`) in a
 
 Receipt `PM-573ada7cc5c867e5` claims shop errors carry both `code` and `message`. Its test checks only that `error.code` is a string for a missing ID. It never checks `error.message`. Both test suites caught that omission in [shop case O2](../evaluation/results.md). Review missed it. Across six regressions, protected CI caught 5/6, review 3/6 and branch tests 2/6. Review caught nothing protected CI missed.
 
-Documents in `mekoAnswer` can only appear in `unverifiedGuidance`. Fabricated TAP output with matching exit codes can earn a verified receipt without an assertion. The runner leaves network access open. The hash chain can reveal edits, but removing whole records from the end or rebuilding the chain can go undetected.
+Documents in `mekoAnswer` can only appear in `unverifiedGuidance`. Fabricated TAP output with matching exit codes can earn a verified receipt without an assertion. The runner leaves network access open. The `submit` dependency warning is advisory only (12 hardcoded names, edit distance 1, 4 `package.json` sections plus `npm:` aliases, skips unreadable or unparseable JSON). The hash chain can reveal edits, but removing whole records from the end or rebuilding the chain can go undetected; `audit --signatures --pub` checks receipt hashes only, misses trailing receipts removed with their signatures, trusts `--pub`, and is not run by other commands, while `export` and `dashboard` check the hash chain only.
 
 ## Files
 
@@ -199,11 +199,11 @@ Go implementation under `cmd/` and `internal/`:
 | File | Job |
 | --- | --- |
 | `cmd/proofmemory/main.go` | CLI entry point |
-| `internal/cli/cli.go`, `internal/cli/args.go` | Subcommands, flags, TTY confirmation, `.env` allowlist and `GIT_*` clearing |
+| `internal/cli/cli.go`, `args.go`, `export.go`, `dashboard.go`, `signatures.go`, `keyfile_unix.go`, `keyfile_windows.go` | Subcommands, flags, TTY confirmation, `.env` allowlist, `GIT_*` clearing, JSON export, HTML dashboard and detached Ed25519 signing |
 | `internal/mcp/mcp.go` | Stdio MCP server (6 tools including `resume`) |
 | `internal/brief/brief.go`, `internal/brief/resume.go` | Local `[unproven]` task brief, goal IDs, retry dedup, path checks and offline `resume` |
 | `internal/stats/stats.go` | Opt-in local usage stats (`PROOFMEMORY_STATS=1`, `stats.jsonl`) |
-| `internal/gate/gate.go`, `decision.go`, `changes.go`, `replay.go` | Proof admission, diff/path/test checks and replay modes |
+| `internal/gate/gate.go`, `decision.go`, `changes.go`, `dependencies.go`, `replay.go` | Proof admission, diff/path/test checks, advisory `package.json` look-alike warnings and replay modes |
 | `internal/counter/counter.go` | Isolated regression checks against one saved proof |
 | `internal/run/git.go`, `tests.go`, `process.go`, `limit.go` | Detached worktrees, restricted `node:test` execution and process-tree cleanup |
 | `internal/store/store.go`, `lock.go`, `internal/ledger/ledger.go` | Hash-chained ledger, locking and audit rules |

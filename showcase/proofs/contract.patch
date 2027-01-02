@@ -1,0 +1,27 @@
+diff --git a/showcase/src/api/customers.js b/showcase/src/api/customers.js
+--- a/showcase/src/api/customers.js
++++ b/showcase/src/api/customers.js
+@@ -3,5 +3,8 @@
+   if (!id) {
+     return { status: 400, body: { error: { code: 'MISSING_ID', message: 'missing id' } } };
+   }
++  if (typeof id !== 'string') {
++    return { status: 400, body: { error: { code: 'INVALID_ID', message: 'expected a string' } } };
++  }
+   return { status: 200, body: { id } };
+ }
+diff --git a/showcase/test/customer-contract.test.js b/showcase/test/customer-contract.test.js
+new file mode 100644
+--- /dev/null
++++ b/showcase/test/customer-contract.test.js
+@@ -0,0 +1,10 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { handler } from '../src/api/customers.js';
++
++test('a numeric customer id returns the invalid-id envelope', () => {
++  assert.deepEqual(handler(42), {
++    status: 400,
++    body: { error: { code: 'INVALID_ID', message: 'expected a string' } },
++  });
++});

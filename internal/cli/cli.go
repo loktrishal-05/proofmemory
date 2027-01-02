@@ -41,6 +41,9 @@ const usage = `Usage: proofmemory <command>
   submit --file decision.json     Test a decision and write a receipt
   list                            List receipts and their status
   show ID                         Print one receipt with its evidence and test
+  export --out FILE               Write a redacted JSON bundle of receipts and their status
+  dashboard --out FILE.html [--repo PATH...]
+                                  Write an offline ledger and usage dashboard
   brief goal TEXT [--path P]... [--replace]
                                   Set the shared task goal and optional file scope
   brief add constraint|decision|done|next|question TEXT [--agent NAME] [--goal ID]
@@ -70,7 +73,9 @@ const usage = `Usage: proofmemory <command>
                                   Repeat --head in assignment order. Review each candidate independently
   hook install                     Install a pre-commit hook for staged review
   revoke ID --reason TEXT         Stop using a decision
-  audit                           Check the receipt chain
+  keygen --key FILE --pub FILE    Create an Ed25519 key pair outside the checkout
+  sign ID --key FILE              Sign a receipt's ledger hash
+  audit [--signatures --pub FILE] Check the receipt chain and optionally require signatures
   doctor                          Check Node, Git, the test limits and Meko
   doctor --rules [--ref REF]      Check verified and shared rules offline (default HEAD)
   mcp-config                      Print stdio MCP configuration for this installation
@@ -480,6 +485,8 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		"submit":     {"file"},
 		"list":       {},
 		"show":       {},
+		"export":     {"out"},
+		"dashboard":  {"out", "repo"},
 		"brief":      briefFlags,
 		"resume":     {"since", "max-bytes"},
 		"stats":      {},
@@ -492,7 +499,9 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		"review":     {"base", "head", "staged", "strict"},
 		"hook":       {},
 		"revoke":     {"reason"},
-		"audit":      {},
+		"keygen":     {"key", "pub"},
+		"sign":       {"key"},
+		"audit":      {"signatures", "pub"},
 		"doctor":     doctorFlags,
 		"mcp-config": {},
 		"mcp":        {},
@@ -532,7 +541,7 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 	if !known {
 		return 0, &gate.InvalidInput{Message: fmt.Sprintf("Unknown command: %s\n\n%s", command, usage)}
 	}
-	takesArgument := slices.Contains([]string{"show", "map", "counter", "share", "handoff", "hook", "revoke"}, command)
+	takesArgument := slices.Contains([]string{"show", "map", "counter", "share", "handoff", "hook", "revoke", "sign"}, command)
 	maxArgs := 1
 	if hasBrief {
 		maxArgs = briefSpecVal.args
@@ -551,7 +560,7 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 			}
 			return 0, &gate.InvalidInput{Message: fmt.Sprintf("Unexpected --%s for %s", tok.name, command)}
 		}
-		repeatable := tok.name == "patch" || tok.name == "path" || tok.name == "resolve" || (tok.name == "head" && command == "handoff")
+		repeatable := tok.name == "patch" || tok.name == "path" || tok.name == "resolve" || tok.name == "repo" || (tok.name == "head" && command == "handoff")
 		if seen[tok.name] && !repeatable {
 			return 0, &gate.InvalidInput{Message: "Duplicate --" + tok.name}
 		}
@@ -569,7 +578,7 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		printJSON(stdout, jsjson.New("mcpServers", jsjson.New("proofmemory", proofmemory)))
 		return 0, nil
 	}
-	local := slices.Contains([]string{"counter", "map", "handoff", "brief", "resume", "stats"}, command)
+	local := slices.Contains([]string{"counter", "map", "handoff", "brief", "resume", "stats", "export", "dashboard", "keygen", "sign"}, command) || values.signatures
 	if local || command == "mcp" {
 		clearGitOverrides()
 	}
@@ -580,7 +589,12 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 			return 0, err
 		}
 	}
-	repo, err = run.RepoRoot(cwd)
+	repoDir := cwd
+	if command == "dashboard" && len(values.repos) > 0 {
+		repoDir = fromDir(cwd, values.repos[0])
+		values.repos = values.repos[1:]
+	}
+	repo, err = run.RepoRoot(repoDir)
 	if err != nil {
 		if notGitRepoRE.MatchString(err.Error()) {
 			if command == "brief" && id == "show" {
@@ -596,13 +610,11 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 	loadEnv := !local || search || writingBrief
 	envFile := filepath.Join(repo, ".env")
 	loadRepoEnv := func() error {
-		if info, statErr := os.Stat(envFile); statErr == nil && !info.IsDir() {
-			if err := loadEnvFile(envFile); err != nil {
-				return err
-			}
-			if writingBrief || command == "mcp" {
-				clearGitOverrides()
-			}
+		if err := loadEnvFile(envFile); err != nil {
+			return err
+		}
+		if writingBrief || command == "mcp" {
+			clearGitOverrides()
 		}
 		return nil
 	}
@@ -759,6 +771,30 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		}
 		printJSON(stdout, formatReceiptState(state))
 		return 0, nil
+
+	case "export":
+		path, err := required(values.out, "--out")
+		if err != nil {
+			return 0, err
+		}
+		return 0, exportReceipts(repo, fromDir(cwd, path))
+
+	case "dashboard":
+		path, err := required(values.out, "--out")
+		if err != nil {
+			return 0, err
+		}
+		repos := []string{repo}
+		for _, dir := range values.repos {
+			root, err := run.RepoRoot(fromDir(cwd, dir))
+			if err != nil {
+				return 0, err
+			}
+			if !slices.Contains(repos, root) {
+				repos = append(repos, root)
+			}
+		}
+		return 0, writeDashboard(repos, fromDir(cwd, path))
 
 	case "map":
 		file, err := required(id, "FILE")
@@ -1166,13 +1202,36 @@ func execute(cwd string, args []string, stdin io.Reader, stdout, stderr io.Write
 		printJSON(stdout, res)
 		return 0, nil
 
+	case "keygen":
+		if values.key == "" || values.pub == "" {
+			return 0, &gate.InvalidInput{Message: "keygen requires --key and --pub"}
+		}
+		return 0, generateKeys(repo, values.key, values.pub)
+
+	case "sign":
+		if id == "" || values.key == "" {
+			return 0, &gate.InvalidInput{Message: "sign requires ID and --key"}
+		}
+		return 0, signReceipt(repo, id, values.key)
+
 	case "audit":
-		res, err := store.Audit(repo, nil)
+		if values.signatures != (values.pub != "") {
+			return 0, &gate.InvalidInput{Message: "Use --signatures and --pub together"}
+		}
+		found := store.History{}
+		res, err := store.Audit(repo, found)
 		if err != nil {
 			return 0, err
 		}
 		out := jsjson.New("ok", res.OK)
-		if !res.OK {
+		if res.OK && values.signatures {
+			if err := verifySignatures(repo, found, values.pub); err != nil {
+				out.Set("ok", false)
+				out.Set("reason", err.Error())
+				res.OK = false
+			}
+		}
+		if res.Reason != "" {
 			out.Set("firstBadSeq", res.FirstBadSeq)
 			out.Set("reason", res.Reason)
 		}
