@@ -41,6 +41,8 @@ Round 4: four small planted tasks, each with a rule that was proven and then rep
 | Wrote a file with the old rule | `4` | `3` | `0` |
 | Wrote no file | `0` | `6` | `0` |
 
+The [same 72 runs repeated on the hardened release](results/benchmark/round4-repeat-summary.md), with unchanged prompts, gave no memory `22/24`, ordinary Meko `14/24` and ProofMemory `24/24`. In the repeat, no memory also did better than ordinary Meko.
+
 Read it with these in mind:
 
 - It tests only the case ProofMemory targets, and two of the four tasks showed no difference.

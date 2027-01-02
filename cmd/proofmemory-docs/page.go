@@ -15,6 +15,7 @@ type content struct {
 	Learning, Shop                                        string
 	OtherRounds                                           []string
 	Round4                                                []resultRow
+	Repeat                                                [3]int
 	Conditions                                            []string
 }
 
@@ -27,13 +28,15 @@ func (b builder) run() (string, string, string) {
 	proven, rejected, status := b.receipts()
 	b.checkTransfer("3-claude-uses-codex-rule.json", "claude", trimmedID)
 	b.checkTransfer("4-codex-searches-meko-itself.json", "codex", firstID)
-	counts, tasks := b.round4()
+	counts, tasks := b.round4("round4.jsonl")
+	repeat, _ := b.round4("round4-repeat.jsonl")
 	data := content{
 		Repo: repo, Problem: b.problem(), Status: status,
 		ProvenID: proven.ID, RejectedID: rejected.ID, RejectedDetail: rejected.Detail,
 		Checks: len(proven.Evidence.WithChange), Tasks: tasks,
 		Learning: b.learning(), Shop: b.shop(), OtherRounds: b.otherRounds(),
 		Conditions: conditions,
+		Repeat:     repeat[0],
 		Round4: []resultRow{
 			{"followed the current rule", counts[0]},
 			{"wrote the old rule", counts[1]},
@@ -164,6 +167,7 @@ th,td{padding:.4em .55em;text-align:left;border-bottom:1px solid var(--line)}
 </table>
 </div>
 <p>{{if eq .Tasks 4}}Four{{else}}{{.Tasks}}{{end}} small planted tasks, outdated rules only. Memory was put in the prompt. ‘No file’ may mean the agent stopped to ask.</p>
+<p>A repeat on the hardened release, same prompts, followed the current rule in {{index .Repeat 0}}, {{index .Repeat 1}} and {{index .Repeat 2}} of 24 runs, in column order.</p>
 </section>
 <section>
 <h2>Earlier benchmark rounds</h2>
