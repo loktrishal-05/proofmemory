@@ -20,7 +20,7 @@ Shared memory keeps old rules. In a saved Meko search, the replaced rule "3 retr
 
 ```mermaid
 flowchart LR
-    A[Agent proposes<br/>rule + test] --> G{Gate: test fails without<br/>the change, passes with it}
+    A[Agent proposes<br/>rule + test] --> G{Gate: test fails without the change,<br/>passes with it and runs the changed code}
     G -->|no| X[Rejected]
     G -->|yes| P[A person publishes it to Meko]
     P --> S[Next agent searches Meko]
@@ -28,6 +28,8 @@ flowchart LR
     R -->|passes| U[Agent follows and cites the rule]
     R -->|fails| D[Held back, with the reason]
 ```
+
+The gate rejects a proof that never runs a changed JavaScript file, or that adds a constant assertion such as `assert.ok(true)`.
 
 Meko does the search and the sharing. A local, hash-chained ledger in the repository holds each receipt and its test, so what Meko returns is only a pointer that has to prove itself. After a direct search, recall can also add closely matching shared rules from the ledger that Meko missed; they are tested the same way.
 
@@ -95,11 +97,24 @@ Other MCP clients: `proofmemory mcp-config` prints the entry. [Details](docs/ref
 
 A shared task brief for handoffs and compaction, `resume`, PR review against shared rules, counterexample patches to test how strong a proof is, and split-work handoffs. See the [reference](docs/reference.md).
 
+## Security
+
+| Risk | Defence |
+| --- | --- |
+| A proof sends data out | No network on macOS, Node 25+, and Linux where `unshare` works |
+| A proof reads your files | Node read access to its own checkout only; tracked symlinks are refused |
+| A checkout runs your Git filters | Global, system and repository filter drivers are off |
+| Someone else's proofs or shares in a ledger | Set `PROOFMEMORY_PUB`: only what you signed runs or counts as shared |
+| Secrets in logs or the ledger | Redaction, and the Meko key is scrubbed from errors |
+| Cut-off or crashed test runs | Never count as evidence |
+
+These came from a review on 2 January 2027. Report a problem through [SECURITY.md](SECURITY.md).
+
 ## Limits
 
 - **The gate trusts the test report.** A determined author can still fake it, so a person should read the proof before sharing. The first two shared rules were published before anyone did, and accepted later.
-- **No OS sandbox.** Proof tests run with read-only file permissions; the network stays open. Run proofs only from repositories you trust.
-- **A proof can be partial.** Our first error rule never checked `error.message`. We [replaced it](results/publish/2027-01-02.json) on 2 January; the new proof still calls each handler only with a missing ID.
+- **No full OS sandbox.** The network stays open on Windows below Node 25 and wherever `unshare` is unavailable. Signing is off unless you set a key. Run proofs only from repositories you trust.
+- **A proof can be partial.** It can load a changed file without asserting anything about it. Our first error rule never checked `error.message`. We [replaced it](results/publish/2027-01-02.json) on 2 January; the new proof still calls each handler only with a missing ID.
 - **Recall tests commits.** Uncommitted changes in your tree are not tested.
 - **Scope:** dependency-free `node:test` proofs only.
 - **Live runs:** one publication with `proofmemory share` and one API-key recall ([record](results/publish/2027-01-02.json)), plus [agent sessions and plugin installs](results/plugin/README.md) with agent sign-in.
