@@ -26,14 +26,6 @@ func SHA256(s string) string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(s)))
 }
 
-func RunKey(commit, testID string, seed, order any) string {
-	return SHA256(jsjson.Stringify([]any{commit, testID, seed, order}, 0))
-}
-
-func EffectKey(taskID, kind, candidateSHA string) string {
-	return SHA256(jsjson.Stringify([]any{taskID, kind, candidateSHA}, 0))
-}
-
 func Scrub(text string, secrets []string) (string, error) {
 	clean, err := security.Redact(text, security.Options{Legacy: true, Secrets: secrets})
 	if err != nil {

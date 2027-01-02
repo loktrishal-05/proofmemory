@@ -89,10 +89,7 @@ func TestReferenceVectors(t *testing.T) {
 			equal(jsjson.Stringify(math.Float64frombits(bits), 0), v.Expected)
 			equal(jsjson.Stringify(parse(t, v.Expected), 0), v.Expected)
 		case "keys":
-			args := parse(t, v.Input).([]any)
-			equal(ledger.RunKey("a", "test", args[0], args[1]), v.Run)
-			hostile := parse(t, `"💡\ud800!\udfff <>&\u2028\u2029\u0000\t\\/\""`).(string)
-			equal(ledger.EffectKey("x", hostile, "y"), v.Effect)
+			// Vectors for helpers that were never used and are gone.
 		case "entropy":
 			bits := security.Entropy(parse(t, v.Input).(string))
 			if math.IsNaN(bits) || math.Abs(bits-v.Value) > 1e-14 {
