@@ -15,10 +15,14 @@ func MapLimit[T, R any](items []T, work func(T) (R, error)) ([]R, error) {
 				done <- err
 			}()
 		}
+		var firstErr error
 		for i := start; i < end; i++ {
-			if err := <-done; err != nil {
-				return nil, err
+			if err := <-done; firstErr == nil {
+				firstErr = err
 			}
+		}
+		if firstErr != nil {
+			return nil, firstErr
 		}
 	}
 	return results, nil

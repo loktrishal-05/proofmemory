@@ -32,3 +32,18 @@ func TestPatchRejectionSuggestsRegeneratingDiff(t *testing.T) {
 		t.Fatalf("expected patch recovery instructions, got %v", err)
 	}
 }
+
+func TestReplayCapsRecordedSeeds(t *testing.T) {
+	runs := make([]any, 21)
+	for i := range runs {
+		runs[i] = jsjson.New("seed", i+1)
+	}
+	receipt := jsjson.New("flaky", true, "tests", []any{jsjson.New("path", "proof.test.js")},
+		"evidence", jsjson.New("withChange", runs))
+	for _, strict := range []bool{false, true} {
+		seeds := ReplaySeeds(receipt, strict)
+		if len(seeds) != 20 || seeds[19].(*jsjson.Object).Get("seed") != 20 {
+			t.Fatalf("strict=%v: unexpected seeds %v", strict, seeds)
+		}
+	}
+}

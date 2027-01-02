@@ -46,7 +46,9 @@ func Counter(repo, id string, patches []string, ref string) (Result, error) {
 	baseline, err := run.WithWorktree(repo, commit, func(dir string) (gate.Replay, error) {
 		return gate.RunProof(dir, receipt, gate.ReplayNormally)
 	})
-	if err != nil {
+	if errors.Is(err, run.ErrTrackedSymlink) {
+		baseline = gate.Replay{TestRun: run.TestRun{Detail: err.Error()}}
+	} else if err != nil {
 		baseline = gate.Replay{}
 	}
 	results, _ := run.MapLimit(patches, func(patch string) (PatchResult, error) {
@@ -106,6 +108,8 @@ func replayedPatchResult(patch string, replay run.TestRun) PatchResult {
 func checkError(err error) string {
 	var commandErr *run.CommandError
 	switch {
+	case errors.Is(err, run.ErrTrackedSymlink):
+		return err.Error()
 	case errors.Is(err, safepath.ErrSymlink), errors.Is(err, safepath.ErrHardLink):
 		return "A path is linked. Check the paths in the patch and saved proof test."
 	case errors.Is(err, os.ErrNotExist):

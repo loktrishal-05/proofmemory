@@ -104,7 +104,8 @@ func capture(cmd *exec.Cmd, name string, limit int, timeout time.Duration, tree 
 		_ = kill()
 		err = <-done
 	case <-deadline:
-		killed = kill() == nil
+		killed = true
+		_ = kill()
 		err = <-done
 	}
 

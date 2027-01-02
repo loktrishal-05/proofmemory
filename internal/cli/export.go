@@ -23,7 +23,7 @@ func exportReceipts(repo, path string) error {
 	}
 	receipts := make([]any, len(states))
 	for i, state := range states {
-		receipts[i] = formatReceiptState(state)
+		receipts[i] = state.JSON()
 	}
 	data, err := ledger.RedactedJSON(jsjson.New("receipts", receipts), 2, secrets)
 	if err != nil {

@@ -19,7 +19,6 @@ import (
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
 	"github.com/loktrishal-05/proofmemory/internal/memory"
 	"github.com/loktrishal-05/proofmemory/internal/stats"
-	"github.com/loktrishal-05/proofmemory/internal/store"
 )
 
 const maxSafeInt = 9007199254740991
@@ -239,17 +238,6 @@ func parseRecallRequest(args *jsjson.Object) (memory.RecallRequest, error) {
 	return req, nil
 }
 
-func formatReceiptState(state *store.State) *jsjson.Object {
-	out := jsjson.New("receipt", state.Receipt, "status", state.Status)
-	if state.ConfirmedBy != "" {
-		out.Set("confirmedBy", state.ConfirmedBy)
-	}
-	if state.Successor != "" {
-		out.Set("successor", state.Successor)
-	}
-	return out
-}
-
 func allIn(keys, allowed []string) bool {
 	for _, key := range keys {
 		if !slices.Contains(allowed, key) {
@@ -291,7 +279,7 @@ func callTool(repo, name string, args *jsjson.Object) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return jsjson.Stringify(formatReceiptState(state), 2), nil
+		return jsjson.Stringify(state.JSON(), 2), nil
 	case "resume":
 		if !allIn(args.Keys(false), []string{"since", "maxBytes"}) {
 			return "", errors.New("resume accepts only since and maxBytes")
@@ -465,6 +453,9 @@ func readLine(r *bufio.Reader) (string, bool, error) {
 		}
 		if b == '\n' || b == '\r' {
 			return jsjson.DecodeBytes(buf), true, nil
+		}
+		if len(buf) == 4<<20 {
+			return "", false, errors.New("MCP request line exceeds 4 MiB")
 		}
 		buf = append(buf, b)
 	}

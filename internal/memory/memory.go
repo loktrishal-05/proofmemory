@@ -237,6 +237,9 @@ func replayAt(repo, commit string, list []*jsjson.Object, strict bool) (map[stri
 			return RunProof(dir, receipt, mode)
 		})
 		if err != nil {
+			if errors.Is(err, run.ErrTrackedSymlink) {
+				return gate.Replay{TestRun: run.TestRun{Outcome: "error", Detail: err.Error()}}, nil
+			}
 			if !strict {
 				return gate.Replay{}, err
 			}
@@ -1304,6 +1307,14 @@ func Review(repo, base, head string, strict bool) (*jsjson.Object, error) {
 		return strictReview(repo, base, head)
 	}
 	start := time.Now()
+	baseSHA, err := run.ResolveCommit(repo, base)
+	if err != nil {
+		return nil, err
+	}
+	headSHA, err := run.ResolveCommit(repo, head)
+	if err != nil {
+		return nil, err
+	}
 	active, err := activeProofs(repo)
 	if err != nil {
 		return nil, err
@@ -1312,7 +1323,7 @@ func Review(repo, base, head string, strict bool) (*jsjson.Object, error) {
 	for i, item := range active {
 		list[i] = item.Receipt
 	}
-	before, err := Replay(repo, base, list, false)
+	before, err := replayAt(repo, baseSHA, list, false)
 	if err != nil {
 		return nil, err
 	}
@@ -1322,7 +1333,7 @@ func Review(repo, base, head string, strict bool) (*jsjson.Object, error) {
 			eligible = append(eligible, receipt)
 		}
 	}
-	after, err := Replay(repo, head, eligible, false)
+	after, err := replayAt(repo, headSHA, eligible, false)
 	if err != nil {
 		return nil, err
 	}
@@ -1330,6 +1341,7 @@ func Review(repo, base, head string, strict bool) (*jsjson.Object, error) {
 	coverageReduced := []any{}
 	notTrueAtBase := []any{}
 	couldNotCheck := []any{}
+	uncheckedHead := 0
 	for _, item := range active {
 		receipt := item.Receipt
 		id := receipt.String("id")
@@ -1343,9 +1355,14 @@ func Review(repo, base, head string, strict bool) (*jsjson.Object, error) {
 			o := describeObj(receipt)
 			o.Set("why", prior.Detail)
 			notTrueAtBase = append(notTrueAtBase, o)
-		} else if prior.Outcome == "error" {
+		} else if linked := hasRun && runRes.Detail == run.ErrTrackedSymlink.Error(); prior.Outcome == "error" || linked {
+			detail := prior.Detail
+			if linked {
+				detail = runRes.Detail
+				uncheckedHead++
+			}
 			o := describeObj(receipt)
-			o.Set("why", prior.Detail)
+			o.Set("why", detail)
 			couldNotCheck = append(couldNotCheck, o)
 		} else if hasRun && runRes.Outcome != "pass" {
 			o := describeObj(receipt)
@@ -1369,7 +1386,7 @@ func Review(repo, base, head string, strict bool) (*jsjson.Object, error) {
 			}
 		}
 	}
-	inconclusive := len(after) == 0 && len(couldNotCheck) > 0
+	inconclusive := len(after) == uncheckedHead && len(couldNotCheck) > 0
 	elapsedMs := math.Round(float64(time.Since(start).Nanoseconds()) / 1e6)
 	return jsjson.New(
 		"base", base,

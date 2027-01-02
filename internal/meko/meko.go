@@ -161,6 +161,17 @@ func isJSSpace(r rune) bool {
 
 // CheckMekoError checks whether a tool response or search answer signals failure.
 func CheckMekoError(name string, value any, isError bool, text string) error {
+	return checkMekoError(name, value, isError, text, jsjson.TrimSpace(os.Getenv("MEKO_API_KEY")))
+}
+
+func remoteError(prefix, message, key string) error {
+	if key != "" {
+		message = strings.ReplaceAll(message, key, "[REDACTED]")
+	}
+	return &MekoUnavailable{Message: prefix + jsjson.Prefix(message, 300)}
+}
+
+func checkMekoError(name string, value any, isError bool, text, key string) error {
 	status := objGet(value, "status")
 	failed := isError ||
 		truthy(objGet(value, "isError")) ||
@@ -194,7 +205,7 @@ func CheckMekoError(name string, value any, isError bool, text string) error {
 	if truthy(detail) {
 		message = jsString(detail)
 	}
-	return &MekoUnavailable{Message: fmt.Sprintf("%s failed: %s", name, jsjson.Prefix(message, 300))}
+	return remoteError(name+" failed: ", message, key)
 }
 
 // Meko may reword a memory. It must still name its receipt, or recall could not find it.
@@ -295,7 +306,7 @@ func (c *Client) send(body *jsjson.Object) (*jsjson.Object, error) {
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url, strings.NewReader(payload))
 	if err != nil {
-		return nil, &MekoUnavailable{Message: "Meko did not answer: " + err.Error()}
+		return nil, remoteError("Meko did not answer: ", err.Error(), c.key)
 	}
 	req.Header.Set("Authorization", "Bearer "+c.key)
 	req.Header.Set("Content-Type", "application/json")
@@ -306,7 +317,7 @@ func (c *Client) send(body *jsjson.Object) (*jsjson.Object, error) {
 	}
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, &MekoUnavailable{Message: "Meko did not answer: " + err.Error()}
+		return nil, remoteError("Meko did not answer: ", err.Error(), c.key)
 	}
 	defer resp.Body.Close()
 	if values := resp.Header.Values("Mcp-Session-Id"); len(values) > 0 {
@@ -314,9 +325,12 @@ func (c *Client) send(body *jsjson.Object) (*jsjson.Object, error) {
 	}
 	status := resp.StatusCode
 	contentType := resp.Header.Get("Content-Type")
-	raw, err := io.ReadAll(resp.Body)
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, (8<<20)+1))
 	if err != nil {
-		return nil, &MekoUnavailable{Message: "Meko did not answer: " + err.Error()}
+		return nil, remoteError("Meko did not answer: ", err.Error(), c.key)
+	}
+	if len(raw) > 8<<20 {
+		return nil, &MekoUnavailable{Message: "Meko response body exceeds 8 MiB"}
 	}
 	text := strings.TrimPrefix(jsjson.DecodeBytes(raw), "\ufeff")
 	if status == 401 || status == 403 {
@@ -358,7 +372,7 @@ func (c *Client) request(method string, params *jsjson.Object) (*jsjson.Object, 
 	}
 	if truthy(reply.Get("error")) {
 		msg := jsString(objGet(reply.Get("error"), "message"))
-		return nil, &MekoUnavailable{Message: "Meko error: " + jsjson.Prefix(msg, 300)}
+		return nil, remoteError("Meko error: ", msg, c.key)
 	}
 	result, ok := reply.Get("result").(*jsjson.Object)
 	if !ok || result == nil {
@@ -434,7 +448,7 @@ func (c *Client) call(name string, args *jsjson.Object, beforeSend func() error)
 			value = jsjson.New("text", text)
 		}
 	}
-	if err := CheckMekoError(name, value, truthy(result.Get("isError")), text); err != nil {
+	if err := checkMekoError(name, value, truthy(result.Get("isError")), text, c.key); err != nil {
 		return nil, err
 	}
 	return value, nil
