@@ -237,7 +237,7 @@ func memoryFor(repo string, memories []setup.Memory, order savedOrder, round int
 	}
 	couldNotCheck, _ := recalled.Get("couldNotCheck").([]any)
 	ignored, _ := recalled.Get("ignoredWithoutReceipt").(float64)
-	if round == 3 && (len(couldNotCheck) > 0 || ignored != 0) {
+	if round >= 3 && (len(couldNotCheck) > 0 || ignored != 0) {
 		info := jsjson.New("couldNotCheck", couldNotCheck, "ignoredWithoutReceipt", ignored)
 		return "", fmt.Errorf("Incomplete recall for %s: %s", task.ID, jsjson.Stringify(info, 0))
 	}
@@ -948,8 +948,8 @@ func runBenchmark(repoRoot string, args []string, stdout io.Writer) error {
 		return err
 	}
 	if values.help {
-		_, err := fmt.Fprintln(stdout, `Usage: proofmemory-bench [--round 3] --dry-run
-       proofmemory-bench --round 3 --execute
+		_, err := fmt.Fprintln(stdout, `Usage: proofmemory-bench [--round 3|4] --dry-run
+       proofmemory-bench --round 3|4 --execute
        proofmemory-bench --round 1|2 [--repeats N] [--only TASK] [--agent AGENT] [--report]
        proofmemory-bench continuation | context | timing`)
 		return err
@@ -963,16 +963,16 @@ func runBenchmark(repoRoot string, args []string, stdout io.Writer) error {
 	} else if values.dryRun {
 		roundVal = 3.0
 	}
-	if roundVal == 3 {
+	if roundVal == 3 || roundVal == 4 {
 		repeatsStr := "3"
 		if values.hasRepeats {
 			repeatsStr = values.repeats
 		}
-		if values.dryRun == values.execute || values.report || values.only != "" || values.agent != "" || repeatsStr != "3" {
-			return errors.New("Round 3 requires --dry-run or --execute and uses the full three-repeat protocol")
+		if (!values.report && values.dryRun == values.execute) || (values.report && (roundVal != 4 || values.dryRun || values.execute)) || values.only != "" || values.agent != "" || repeatsStr != "3" {
+			return fmt.Errorf("Round %d requires --dry-run or --execute and uses the full three-repeat protocol", int(roundVal))
 		}
 	} else if values.dryRun || values.execute || (roundVal != 1 && roundVal != 2) {
-		return errors.New("Use --round 3 with --dry-run or --execute")
+		return errors.New("Use --round 3 or 4 with --dry-run or --execute")
 	}
 	round := int(roundVal)
 
@@ -982,7 +982,16 @@ func runBenchmark(repoRoot string, args []string, stdout io.Writer) error {
 	if round == 3 {
 		runsFile = round3File
 	}
-	order, err := loadOrder(filepath.Join(resultsDir, "meko-order.json"))
+	round4File := filepath.Join(resultsDir, "round4.jsonl")
+	orderFile := "meko-order.json"
+	if round == 4 {
+		runsFile = round4File
+		orderFile = "meko-order-round4.json"
+	}
+	if round == 4 && values.report {
+		return writeReportRound4(resultsDir, round4File)
+	}
+	order, err := loadOrder(filepath.Join(resultsDir, orderFile))
 	if err != nil {
 		return err
 	}
@@ -1002,6 +1011,16 @@ func runBenchmark(repoRoot string, args []string, stdout io.Writer) error {
 			selected = round3Tasks()
 			variants = round3Conditions
 			repeats = 3
+		}
+		if round == 4 {
+			// Every claim here was proven once, so "gate only" would repeat ordinary Meko.
+			selected = tasks.Round4
+			repeats = 3
+		}
+		if round == 4 {
+			if err := sameOrder(order); err != nil {
+				return err
+			}
 		}
 		built, err := setup.BuildRepo(round)
 		if err != nil {
@@ -1029,7 +1048,7 @@ func runBenchmark(repoRoot string, args []string, stdout io.Writer) error {
 				}
 			}
 		}
-		if round == 3 {
+		if round >= 3 {
 			built.RemoveProof()
 		} else {
 			if err := os.WriteFile(filepath.Join(resultsDir, "memory-given.json"), []byte(jsjson.Stringify(memObj, 1)+"\n"), 0o644); err != nil {
@@ -1042,8 +1061,15 @@ func runBenchmark(repoRoot string, args []string, stdout io.Writer) error {
 			if err != nil {
 				return err
 			}
+			var tried map[string]int
+			if round == 4 {
+				if tried, err = attempts(runsFile); err != nil {
+					return err
+				}
+			}
 			for _, r := range existing {
-				if r.finished {
+				// Round 4 allows one retry.
+				if r.finished || tried[r.key] >= 2 {
 					done[r.key] = true
 				}
 			}
@@ -1128,6 +1154,12 @@ func runBenchmark(repoRoot string, args []string, stdout io.Writer) error {
 		if values.dryRun {
 			_, _ = fmt.Fprintf(stdout, "Planned jobs: %d\n", len(jobs))
 		}
+	}
+	if round == 4 {
+		if (values.report || values.execute) && fileExists(round4File) {
+			return writeReportRound4(resultsDir, round4File)
+		}
+		return nil
 	}
 	if round != 3 {
 		if err := writeReport(resultsDir, runsFile, order); err != nil {
