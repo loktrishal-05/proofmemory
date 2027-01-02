@@ -1,0 +1,23 @@
+{
+  "date": "2027-01-02",
+  "published": {
+    "id": "PM-4f3ded38e823f97f",
+    "predecessor": "PM-573ada7cc5c867e5",
+    "status": "shared",
+    "confirmedBy": "meko",
+    "how": "The owner ran proofmemory share --confirm in a terminal with their own Meko API key."
+  },
+  "recall": {
+    "command": "proofmemory recall --query \"shop error responses\"",
+    "source": "meko",
+    "rules": [
+      "PM-8906035620947ef7",
+      "PM-4f3ded38e823f97f"
+    ],
+    "notTrueHere": [],
+    "couldNotCheck": [],
+    "missingReceiptIds": [],
+    "approvedStandards": 1,
+    "ignoredWithoutReceipt": 1
+  }
+}

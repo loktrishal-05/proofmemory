@@ -14,6 +14,7 @@ import (
 	"github.com/loktrishal-05/proofmemory/internal/cli"
 	"github.com/loktrishal-05/proofmemory/internal/gate"
 	"github.com/loktrishal-05/proofmemory/internal/jsjson"
+	"github.com/loktrishal-05/proofmemory/internal/ledger"
 	"github.com/loktrishal-05/proofmemory/internal/run"
 	"github.com/loktrishal-05/proofmemory/internal/safepath"
 	"github.com/loktrishal-05/proofmemory/internal/store"
@@ -315,7 +316,7 @@ func admitEnvelopeUpgrade(root, repo string) (original *store.State, replacement
 	if err != nil {
 		return nil, nil, "", err
 	}
-	if err := os.WriteFile(store.LedgerPath(repo), ledgerData, 0o644); err != nil {
+	if err := os.WriteFile(store.LedgerPath(repo), ledger.BeforeReplacement(ledgerData), 0o644); err != nil {
 		return nil, nil, "", err
 	}
 	found, err := store.Receipts(repo)

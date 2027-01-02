@@ -45,7 +45,8 @@ func require(ok bool, path string) {
 }
 
 const (
-	provenID   = "PM-573ada7cc5c867e5"
+	provenID   = "PM-4f3ded38e823f97f"
+	firstID    = "PM-573ada7cc5c867e5"
 	trimmedID  = "PM-8906035620947ef7"
 	rejectedID = "PM-c5fa2f38619dd5d4"
 	ledgerPath = ".proofmemory/ledger.jsonl"
@@ -77,7 +78,7 @@ func (b builder) receipts() (receipt, receipt, string) {
 			}
 		}
 	}
-	require(proven.Verdict == "verified" && status == "shared" && confirmation == "person", ledgerPath)
+	require(proven.Verdict == "verified" && status == "shared" && confirmation == "meko", ledgerPath)
 	require(rejected.Verdict == "rejected" && rejected.Detail != "", ledgerPath)
 	require(len(proven.Evidence.WithChange) == len(proven.Evidence.WithoutChange), ledgerPath)
 	for _, outcomes := range []struct {
