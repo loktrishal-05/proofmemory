@@ -42,3 +42,12 @@ written. The [report](../results/benchmark/round4-summary.md) keeps the primary
 measure above. After seeing the results, we added counts of runs that broke the
 rule or wrote no file, and repeated the `money` case once outside the results to
 read what the agents said.
+
+## Repeat on the hardened release (fixed 2027-01-02, before any run)
+
+The same 72 runs are repeated once on the code after the security changes. The
+prompts are the same as the first time, so this checks that the result holds
+again. It is not a new test of other tasks. The same models, search order,
+measure and single retry apply. The first results stay as they are. The repeat is
+saved as `results/benchmark/round4-repeat.jsonl` and
+`results/benchmark/round4-repeat-summary.md` and published whatever it shows.
