@@ -90,3 +90,4 @@ Still open, and why you should run ProofMemory only on repositories you trust:
 - **Standards trust the checkout.** Anyone who can replace its local approved files can change which excerpts qualify.
 - Filter drivers set in the repository's own `.git/config` still run.
 - Lock holders refresh the lock every five seconds. A lock with no refresh for 30 seconds can be reclaimed, including if its writer is suspended that long.
+- With `PROOFMEMORY_PUB` set, a receipt counts as shared only if the share event is signed too: run `proofmemory sign ID` again after sharing. Revocations count whether or not they are signed. Signing cannot detect events removed from the end of a ledger.
