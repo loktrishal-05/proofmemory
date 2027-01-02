@@ -259,7 +259,7 @@ func ReadTAP(output string) TestRun {
 	if assertions > 0 && assertions == failures {
 		outcome = "fail"
 	}
-	clean, err := security.Redact(failureMessage(details), security.Options{})
+	clean, err := security.Redact(failureMessage(details), security.Options{KeepHomePaths: true})
 	detail := "Could not redact proof failure"
 	if err == nil {
 		detail = jsjson.Prefix(jsjson.TrimSpace(clean.(string)), 300)
