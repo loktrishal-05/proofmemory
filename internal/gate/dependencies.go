@@ -49,7 +49,7 @@ func dependencyNames(dir, blob string) map[string]bool {
 	if err != nil {
 		return nil
 	}
-	value, err := jsjson.Parse(text)
+	value, err := jsjson.Parse(strings.TrimPrefix(text, "\ufeff")) // npm accepts a BOM
 	if err != nil {
 		return nil
 	}

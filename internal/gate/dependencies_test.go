@@ -75,7 +75,7 @@ func TestDependencyWarningsResolveAliases(t *testing.T) {
 	}
 	writeManifest(`{"dependencies":{"existing":"npm:jestt@1","client":"npm:react@1"}}`)
 	git("commit", "-qm", "base")
-	writeManifest(`{"dependencies":{"client":"npm:recat@1","reactt":"npm:react@1","server":"NPM:exprexs","scoped":"npm:@fixture/lodassh@1"},"devDependencies":{"renamed":"npm:jestt@2"}}`)
+	writeManifest("\ufeff" + `{"dependencies":{"client":"npm:recat@1","reactt":"npm:react@1","server":"NPM:exprexs","scoped":"npm:@fixture/lodassh@1"},"devDependencies":{"renamed":"npm:jestt@2"}}`)
 	warnings := dependencyWarnings(dir, []Change{{Path: "package.json", Status: "M"}})
 	want := "Warning: package.json adds dependency \"exprexs\" one edit from \"express\"\n" +
 		"Warning: package.json adds dependency \"recat\" one edit from \"react\""
