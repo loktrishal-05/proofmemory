@@ -127,6 +127,9 @@ func signReceipt(repo, id, key string) error {
 		}
 		hash := found[id].Receipt.String("hash")
 		signatures[id] = ed25519.Sign(private, []byte(hash))
+		if shareHash := found[id].ShareHash; shareHash != "" {
+			signatures[store.ShareSignatureKey(shareHash)] = ed25519.Sign(private, []byte(shareHash))
+		}
 		temp, err := os.CreateTemp(filepath.Dir(path), "signatures-*")
 		if err != nil {
 			return err

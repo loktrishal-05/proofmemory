@@ -17,6 +17,19 @@ func SignaturePath(repo string) string {
 	return filepath.Join(repo, ".proofmemory", "signatures.json")
 }
 
+func ShareSignatureKey(hash string) string {
+	return "share:" + hash
+}
+
+func shareVerifier(repo, pub string) func(string) bool {
+	public, keyErr := readPublicKey(pub)
+	signatures, signaturesErr := ReadSignatures(SignaturePath(repo))
+	return func(hash string) bool {
+		return keyErr == nil && signaturesErr == nil &&
+			ed25519.Verify(public, []byte(hash), signatures[ShareSignatureKey(hash)])
+	}
+}
+
 func ReadSignatures(path string) (map[string][]byte, error) {
 	f, err := safepath.Open(path, os.O_RDONLY)
 	if err != nil {
@@ -83,12 +96,21 @@ func VerifySignatures(repo string, found History, pub string) error {
 	if err != nil {
 		return err
 	}
+	checked := len(found)
 	for _, state := range found {
 		if err := verifyReceiptSignature(public, signatures, state.Receipt); err != nil {
 			return err
 		}
+		if state.ShareHash != "" {
+			if signature, ok := signatures[ShareSignatureKey(state.ShareHash)]; ok {
+				if !ed25519.Verify(public, []byte(state.ShareHash), signature) {
+					return fmt.Errorf("invalid share signature for %s", state.Receipt.String("id"))
+				}
+				checked++
+			}
+		}
 	}
-	if len(signatures) != len(found) {
+	if len(signatures) != checked {
 		return errors.New("signature for unknown receipt")
 	}
 	return nil

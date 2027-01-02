@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -150,6 +151,7 @@ type State struct {
 	Status      string
 	ConfirmedBy string
 	Successor   string
+	ShareHash   string
 }
 
 func (state *State) JSON() *jsjson.Object {
@@ -209,6 +211,7 @@ func (found History) apply(entry *jsjson.Object) string {
 		}
 	}
 	target.Status = "shared"
+	target.ShareHash = entry.String("hash")
 	target.ConfirmedBy = "reported"
 	if entry.Get("confirmedBy") == "meko" {
 		target.ConfirmedBy = "meko"
@@ -274,8 +277,16 @@ func readHistory(repo string) (History, []string, error) {
 	}
 	found := History{}
 	var order []string
+	pub := os.Getenv("PROOFMEMORY_PUB")
+	var verifyShare func(string) bool
+	if pub != "" {
+		verifyShare = shareVerifier(repo, pub)
+	}
 	for _, v := range records {
 		entry := v.(*jsjson.Object)
+		if verifyShare != nil && entry.String("type") == "shared" && !verifyShare(entry.String("hash")) {
+			continue
+		}
 		id := entry.String("id")
 		prior := found[id]
 		found.apply(entry)
