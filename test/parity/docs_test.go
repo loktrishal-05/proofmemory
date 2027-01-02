@@ -170,8 +170,6 @@ func TestDocsInvalidInput(t *testing.T) {
 		{"evaluation/results.json", "{}"},
 		{"evaluation/results.json", "\ufeff[]"},
 		{"evaluation/results.json", `[{"id":"O1"}]`},
-		{"results/transfer/review-of-bad-branch.json", "{}"},
-		{"results/transfer/proof-upgrade.json", `{"original":{"status":"shared"},"replacement":{"status":"verified"}}`},
 		{"results/transfer/3-claude-uses-codex-rule.json", "{}"},
 		{"results/benchmark/memory-given.json", "{}"},
 		{"results/benchmark/runs.jsonl", "null\n"},
