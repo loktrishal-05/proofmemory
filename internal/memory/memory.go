@@ -1148,6 +1148,25 @@ func zeroCounts() *jsjson.Object {
 	)
 }
 
+func replayReview(repo, baseSha, headSha string, active []*store.State, strict bool) (map[string]gate.Replay, map[string]gate.Replay, int, error) {
+	list := make([]*jsjson.Object, len(active))
+	for i, item := range active {
+		list[i] = item.Receipt
+	}
+	before, err := replayAt(repo, baseSha, list, strict)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	var eligible []*jsjson.Object
+	for _, receipt := range list {
+		if before[receipt.String("id")].Outcome == "pass" {
+			eligible = append(eligible, receipt)
+		}
+	}
+	after, err := replayAt(repo, headSha, eligible, strict)
+	return before, after, len(eligible), err
+}
+
 func strictReview(repo, base, head string) (*jsjson.Object, error) {
 	start := time.Now()
 	active, err := activeProofs(repo)
@@ -1162,27 +1181,13 @@ func strictReview(repo, base, head string) (*jsjson.Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	list := make([]*jsjson.Object, len(active))
-	for i, item := range active {
-		list[i] = item.Receipt
-	}
-	before, err := replayAt(repo, baseSha, list, true)
-	if err != nil {
-		return nil, err
-	}
-	var eligible []*jsjson.Object
-	for _, receipt := range list {
-		if before[receipt.String("id")].Outcome == "pass" {
-			eligible = append(eligible, receipt)
-		}
-	}
-	after, err := replayAt(repo, headSha, eligible, true)
+	before, after, eligibleCount, err := replayReview(repo, baseSha, headSha, active, true)
 	if err != nil {
 		return nil, err
 	}
 	totals := jsjson.New(
 		"active", float64(len(active)),
-		"eligible", float64(len(eligible)),
+		"eligible", float64(eligibleCount),
 		"base", zeroCounts(),
 		"head", zeroCounts(),
 	)
@@ -1256,7 +1261,7 @@ func strictReview(repo, base, head string) (*jsjson.Object, error) {
 			}
 		}
 	}
-	if len(eligible) == 0 {
+	if eligibleCount == 0 {
 		incomplete = append(incomplete, "No eligible base proofs")
 	}
 	for _, check := range []struct{ ref, expected, side string }{
@@ -1316,21 +1321,7 @@ func Review(repo, base, head string, strict bool) (*jsjson.Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	list := make([]*jsjson.Object, len(active))
-	for i, item := range active {
-		list[i] = item.Receipt
-	}
-	before, err := replayAt(repo, baseSHA, list, false)
-	if err != nil {
-		return nil, err
-	}
-	var eligible []*jsjson.Object
-	for _, receipt := range list {
-		if before[receipt.String("id")].Outcome == "pass" {
-			eligible = append(eligible, receipt)
-		}
-	}
-	after, err := replayAt(repo, headSHA, eligible, false)
+	before, after, _, err := replayReview(repo, baseSHA, headSHA, active, false)
 	if err != nil {
 		return nil, err
 	}
