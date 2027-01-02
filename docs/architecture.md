@@ -36,7 +36,7 @@ Goal setting, scope checks, stats, export, dashboard generation, mapping, handof
 
 ## Life of a decision
 
-The [gate](../internal/gate/gate.go) screens the patch and runs the submitted `node:test` proof in clean worktrees. Before running proof code, [`internal/gate/dependencies.go`](../internal/gate/dependencies.go) compares `package.json` blobs against `HEAD` (including `npm:` aliases) and appends an advisory `detail` warning for any new dependency one edit from 12 hardcoded popular npm names, never blocking admission. A steady proof must fail by assertion on all three base runs. A flaky proof must fail on at least one of twenty seeds. Every patched run must pass. The gate also checks for regressions in previously passing test files.
+The [gate](../internal/gate/gate.go) screens the patch and runs the submitted `node:test` proof in clean worktrees. Before running proof code, [`internal/gate/dependencies.go`](../internal/gate/dependencies.go) compares `package.json` blobs against `baseSha` (including `npm:` aliases) and appends an advisory `detail` warning for any new dependency one edit from 12 hardcoded popular npm names, never blocking admission. A steady proof must fail by assertion on all three base runs. A flaky proof must fail on at least one of twenty seeds. Every patched run must pass. The gate also checks for regressions in previously passing test files.
 
 ```mermaid
 stateDiagram-v2
