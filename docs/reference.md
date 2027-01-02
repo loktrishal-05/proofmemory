@@ -312,7 +312,7 @@ proofmemory mcp-config
 
 Copy the printed `mcpServers.proofmemory` entry (absolute executable path and `["mcp"]`) into your client's stdio MCP config.
 
-> A Go test (`test/parity/plugin_test.go`) checks the plugin manifests, shared skill, hook command and the `proofmemory` MCP server launch together (not the `meko` entry). A full session with an installed plugin and a real model is unverified.
+> A Go test (`test/parity/plugin_test.go`) checks the plugin manifests, shared skill, hook command and the `proofmemory` MCP server launch together (not the `meko` entry). A [session on 2 January](../results/plugin/README.md) loaded the Claude Code plugin from the folder with a real model. A marketplace-installed plugin has not been run.
 
 ## MCP tools
 

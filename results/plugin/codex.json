@@ -1,0 +1,31 @@
+{
+  "date": "2027-01-02",
+  "client": "codex-cli 0.180.0",
+  "how": "Fresh clone, headless, read-only sandbox. Meko and ProofMemory MCP servers given on the command line; the Codex plugin was not installed.",
+  "calls": [
+    "proofmemory.recall_decisions",
+    "proofmemory.get_brief",
+    "meko.knowledgebase_search",
+    "proofmemory.recall_decisions",
+    "meko.knowledgebase_search",
+    "proofmemory.recall_decisions"
+  ],
+  "recall": {
+    "source": "caller",
+    "rules": [
+      "PM-8906035620947ef7",
+      "PM-573ada7cc5c867e5"
+    ],
+    "notTrueHere": [],
+    "couldNotCheck": [],
+    "missingReceiptIds": []
+  },
+  "answer": "Two verified rules apply to the payouts endpoint in `showcase/src/api`:\n\n- **`PM-8906035620947ef7`** — Trim surrounding whitespace from IDs the handler accepts. Treat an ID that is blank after trimming as missing.\n- **`PM-573ada7cc5c867e5`** — Return errors as `{ error: { code, message } }`. Clients rely on `error.code`.\n\nDirect recall lacked Meko credentials, so I searched the requested datapack through the connected Meko account and passed the complete result to ProofMemory. Both receipts passed at `HEAD`. Recall reported no missing receipts or incomplete checks. The endpoint and test layout advice was returned as unverified guidance.\n\nNo files were edited, and no conversation messages or memories were added.",
+  "usage": {
+    "input_tokens": 189818,
+    "cached_input_tokens": 169672,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 858,
+    "reasoning_output_tokens": 0
+  }
+}

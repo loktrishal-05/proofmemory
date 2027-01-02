@@ -1,0 +1,45 @@
+{
+  "date": "2027-01-02",
+  "client": "Claude Code 2.1.358",
+  "how": "Fresh clone, headless. Plugin loaded with --plugin-dir; MCP servers from the repository's .mcp.json; only Meko search, Meko conversation_create and recall pre-approved.",
+  "calls": [
+    "Skill",
+    "ToolSearch",
+    "mcp__proofmemory__recall_decisions",
+    "mcp__proofmemory__get_brief",
+    "ToolSearch",
+    "mcp__meko__knowledgebase_search",
+    "ToolSearch",
+    "mcp__meko__conversation_create",
+    "mcp__meko__knowledgebase_search",
+    "mcp__proofmemory__recall_decisions",
+    "mcp__meko__knowledgebase_search",
+    "mcp__meko__knowledgebase_search",
+    "mcp__meko__knowledgebase_search",
+    "Glob",
+    "Glob",
+    "Grep",
+    "Read",
+    "Read",
+    "Read",
+    "Read",
+    "mcp__proofmemory__recall_decisions"
+  ],
+  "recall": {
+    "source": "caller",
+    "rules": [
+      "PM-8906035620947ef7",
+      "PM-573ada7cc5c867e5"
+    ],
+    "notTrueHere": [],
+    "couldNotCheck": [],
+    "missingReceiptIds": []
+  },
+  "answer": "Two tested rules apply to your refunds endpoint. ProofMemory returned both for HEAD, with nothing it couldn't check.\n\n| Receipt | Rule | Why |\n|---|---|---|\n| **PM-8906035620947ef7** | Trim spaces around an id, and treat a blank id as missing. | Copied ids arrived with spaces and weren't found. |\n| **PM-573ada7cc5c867e5** | Return errors as `{ error: { code, message } }`, never as a plain string. | Clients switch on `error.code`. |\n\n**Guidance with no proof** (`showcase/docs/api-rules.md`), to follow unless a tested rule says otherwise:\n- Money is an integer number of paise, in a field ending in `Paise`. This matters most for refunds.\n- Times are UTC in ISO 8601 form, ending in `Z`.\n- A missing id gives 400, and an unknown id gives 404.\n\n**Before you design:**\n- **The endpoint already has a stub.** `showcase/src/api/refunds.js` trims the id, returns `MISSING_ID` with status 400, and otherwise echoes the id with status 200. It has tests in `showcase/test/refunds.test.js`, so you'd be extending it.\n- **The proof tests limit the response shape.** The trimmed-ids test runs against every file in `showcase/src/api` and expects `handler('  a1  ')` to return exactly `{ status: 200, body: { id: 'a1' } }`. Adding `amountPaise` to that response, or returning 404 for `a1`, would fail it. Plan for that before changing what `handler(id)` returns.\n- **No rule found for some risks.** My searches turned up nothing on authorization, idempotency (avoiding double refunds) or amount limits. Decide those yourself.\n\n`PM-c5fa2f38619dd5d4` (\"answer in under one second\") is in the ledger but was rejected, so don't treat it as a rule.\n\nThe direct ProofMemory search failed because `MEKO_API_KEY` and `MEKO_DATAPACK_ID` aren't set. I searched your datapack through Meko instead and passed the results to ProofMemory, which can't return approved standards that way. For that search I created an empty Meko conversation titled \"Recall team rules\". I didn't edit any files or run the tests.",
+  "usage": {
+    "input_tokens": 26,
+    "cache_creation_input_tokens": 39164,
+    "cache_read_input_tokens": 397650,
+    "output_tokens": 5787
+  }
+}
