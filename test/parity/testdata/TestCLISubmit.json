@@ -243,9 +243,9 @@
         "claim": "API handlers return errors as { error: { code, message } }, never as a plain string.",
         "detail": "The test is flaky without the change. Submit it with flaky set to true",
         "hash": "<HASH_1>",
-        "id": "PM-1461335eccce9f5b",
+        "id": "PM-4b2f98589d279a4c",
         "node": "<NODE>",
-        "patchHash": "d1008c785f748ee955d9c0e118c928fddc96b7917727c6961c1cd39fe5e9af39",
+        "patchHash": "2698f20ca601a695c17cc16c5afa52b0439c1ad0fe6410e5a3138481c3b1ad76",
         "paths": [
           "src/api"
         ],
@@ -436,9 +436,9 @@
         },
         "flaky": true,
         "hash": "<HASH_2>",
-        "id": "PM-7325e9bc586be65b",
+        "id": "PM-7d2d7f542c0568bc",
         "node": "<NODE>",
-        "patchHash": "d1008c785f748ee955d9c0e118c928fddc96b7917727c6961c1cd39fe5e9af39",
+        "patchHash": "2698f20ca601a695c17cc16c5afa52b0439c1ad0fe6410e5a3138481c3b1ad76",
         "paths": [
           "src/api"
         ],
@@ -450,7 +450,7 @@
         "seq": 2,
         "tests": [
           {
-            "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { existsSync } from 'node:fs';\ntest('order does not matter', () => {\n  const fixed = existsSync(new URL('../src/api/seed.js', import.meta.url));\n  assert.ok(fixed || Number(process.env.FLAKE_SEED) % 2 === 0);\n});\n",
+            "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { existsSync } from 'node:fs';\ntest('order does not matter', async () => {\n  const moduleURL = new URL('../src/api/seed.js', import.meta.url);\n  const fixed = existsSync(moduleURL) && (await import(moduleURL)).fixed();\n  assert.ok(fixed || Number(process.env.FLAKE_SEED) % 2 === 0);\n});\n",
             "path": "test/seed.test.js"
           }
         ],
@@ -530,9 +530,9 @@
         "claim": "API handlers return errors as { error: { code, message } }, never as a plain string.",
         "detail": "The test is flaky without the change. Submit it with flaky set to true",
         "hash": "<HASH_1>",
-        "id": "PM-1461335eccce9f5b",
+        "id": "PM-4b2f98589d279a4c",
         "node": "<NODE>",
-        "patchHash": "d1008c785f748ee955d9c0e118c928fddc96b7917727c6961c1cd39fe5e9af39",
+        "patchHash": "2698f20ca601a695c17cc16c5afa52b0439c1ad0fe6410e5a3138481c3b1ad76",
         "paths": [
           "src/api"
         ],
@@ -723,9 +723,9 @@
         },
         "flaky": true,
         "hash": "<HASH_2>",
-        "id": "PM-7325e9bc586be65b",
+        "id": "PM-7d2d7f542c0568bc",
         "node": "<NODE>",
-        "patchHash": "d1008c785f748ee955d9c0e118c928fddc96b7917727c6961c1cd39fe5e9af39",
+        "patchHash": "2698f20ca601a695c17cc16c5afa52b0439c1ad0fe6410e5a3138481c3b1ad76",
         "paths": [
           "src/api"
         ],
@@ -737,7 +737,7 @@
         "seq": 2,
         "tests": [
           {
-            "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { existsSync } from 'node:fs';\ntest('order does not matter', () => {\n  const fixed = existsSync(new URL('../src/api/seed.js', import.meta.url));\n  assert.ok(fixed || Number(process.env.FLAKE_SEED) % 2 === 0);\n});\n",
+            "content": "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { existsSync } from 'node:fs';\ntest('order does not matter', async () => {\n  const moduleURL = new URL('../src/api/seed.js', import.meta.url);\n  const fixed = existsSync(moduleURL) && (await import(moduleURL)).fixed();\n  assert.ok(fixed || Number(process.env.FLAKE_SEED) % 2 === 0);\n});\n",
             "path": "test/seed.test.js"
           }
         ],
@@ -756,9 +756,9 @@
         "claim": "API handlers return errors as { error: { code, message } }, never as a plain string.",
         "detail": "The test is flaky without the change. Submit it with flaky set to true",
         "hash": "<HASH_1>",
-        "id": "PM-1461335eccce9f5b",
+        "id": "PM-4b2f98589d279a4c",
         "node": "<NODE>",
-        "patchHash": "d1008c785f748ee955d9c0e118c928fddc96b7917727c6961c1cd39fe5e9af39",
+        "patchHash": "2698f20ca601a695c17cc16c5afa52b0439c1ad0fe6410e5a3138481c3b1ad76",
         "paths": [
           "src/api"
         ],
@@ -783,7 +783,7 @@
   "flaky-20-seeds-and-crlf-patch/cli-flaky-with-flag": {
     "exit": 0,
     "files": {},
-    "stdout": "{\n  \"type\": \"receipt\",\n  \"id\": \"PM-7325e9bc586be65b\",\n  \"baseSha\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"claim\": \"API handlers return errors as { error: { code, message } }, never as a plain string.\",\n  \"flaky\": true,\n  \"paths\": [\n    \"src/api\"\n  ],\n  \"reason\": \"Clients switch on error.code.\",\n  \"ruleKey\": \"api.error-envelope\",\n  \"agent\": \"claude_code\",\n  \"policy\": 1,\n  \"patchHash\": \"d1008c785f748ee955d9c0e118c928fddc96b7917727c6961c1cd39fe5e9af39\",\n  \"node\": \"<NODE>\",\n  \"platform\": \"<PLATFORM>\",\n  \"at\": \"<TIMESTAMP>\",\n  \"verdict\": \"verified\",\n  \"detail\": \"\",\n  \"evidence\": {\n    \"withoutChange\": [\n      {\n        \"seed\": 1,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 2,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 3,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 4,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 5,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 6,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 7,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 8,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 9,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 10,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 11,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 12,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 13,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 14,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 15,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 16,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 17,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 18,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 19,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 20,\n        \"outcome\": \"pass\"\n      }\n    ],\n    \"withChange\": [\n      {\n        \"seed\": 1,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 2,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 3,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 4,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 5,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 6,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 7,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 8,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 9,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 10,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 11,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 12,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 13,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 14,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 15,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 16,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 17,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 18,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 19,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 20,\n        \"outcome\": \"pass\"\n      }\n    ],\n    \"failure\": \"The expression evaluated to a falsy value: assert.ok(fixed || Number(process.env.FLAKE_SEED) % 2 === 0)\",\n    \"suiteFiles\": 1,\n    \"alreadyFailing\": []\n  },\n  \"seq\": 2,\n  \"prevHash\": \"<HASH_1>\",\n  \"hash\": \"<HASH_2>\",\n  \"tests\": [\n    \"test/seed.test.js\"\n  ]\n}\n",
+    "stdout": "{\n  \"type\": \"receipt\",\n  \"id\": \"PM-7d2d7f542c0568bc\",\n  \"baseSha\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"claim\": \"API handlers return errors as { error: { code, message } }, never as a plain string.\",\n  \"flaky\": true,\n  \"paths\": [\n    \"src/api\"\n  ],\n  \"reason\": \"Clients switch on error.code.\",\n  \"ruleKey\": \"api.error-envelope\",\n  \"agent\": \"claude_code\",\n  \"policy\": 1,\n  \"patchHash\": \"2698f20ca601a695c17cc16c5afa52b0439c1ad0fe6410e5a3138481c3b1ad76\",\n  \"node\": \"<NODE>\",\n  \"platform\": \"<PLATFORM>\",\n  \"at\": \"<TIMESTAMP>\",\n  \"verdict\": \"verified\",\n  \"detail\": \"\",\n  \"evidence\": {\n    \"withoutChange\": [\n      {\n        \"seed\": 1,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 2,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 3,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 4,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 5,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 6,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 7,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 8,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 9,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 10,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 11,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 12,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 13,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 14,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 15,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 16,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 17,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 18,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 19,\n        \"outcome\": \"fail\"\n      },\n      {\n        \"seed\": 20,\n        \"outcome\": \"pass\"\n      }\n    ],\n    \"withChange\": [\n      {\n        \"seed\": 1,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 2,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 3,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 4,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 5,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 6,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 7,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 8,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 9,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 10,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 11,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 12,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 13,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 14,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 15,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 16,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 17,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 18,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 19,\n        \"outcome\": \"pass\"\n      },\n      {\n        \"seed\": 20,\n        \"outcome\": \"pass\"\n      }\n    ],\n    \"failure\": \"The expression evaluated to a falsy value: assert.ok(fixed || Number(process.env.FLAKE_SEED) % 2 === 0)\",\n    \"suiteFiles\": 1,\n    \"alreadyFailing\": []\n  },\n  \"seq\": 2,\n  \"prevHash\": \"<HASH_1>\",\n  \"hash\": \"<HASH_2>\",\n  \"tests\": [\n    \"test/seed.test.js\"\n  ]\n}\n",
     "stderr": ""
   },
   "flaky-20-seeds-and-crlf-patch/cli-flaky-without-flag": {
@@ -791,7 +791,7 @@
     "files": {
       ".proofmemory/": ""
     },
-    "stdout": "{\n  \"type\": \"receipt\",\n  \"id\": \"PM-1461335eccce9f5b\",\n  \"baseSha\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"claim\": \"API handlers return errors as { error: { code, message } }, never as a plain string.\",\n  \"paths\": [\n    \"src/api\"\n  ],\n  \"reason\": \"Clients switch on error.code.\",\n  \"ruleKey\": \"api.error-envelope\",\n  \"agent\": \"claude_code\",\n  \"policy\": 1,\n  \"patchHash\": \"d1008c785f748ee955d9c0e118c928fddc96b7917727c6961c1cd39fe5e9af39\",\n  \"node\": \"<NODE>\",\n  \"platform\": \"<PLATFORM>\",\n  \"at\": \"<TIMESTAMP>\",\n  \"verdict\": \"rejected\",\n  \"detail\": \"The test is flaky without the change. Submit it with flaky set to true\",\n  \"seq\": 1,\n  \"prevHash\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"hash\": \"<HASH_1>\",\n  \"tests\": []\n}\n",
+    "stdout": "{\n  \"type\": \"receipt\",\n  \"id\": \"PM-4b2f98589d279a4c\",\n  \"baseSha\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"claim\": \"API handlers return errors as { error: { code, message } }, never as a plain string.\",\n  \"paths\": [\n    \"src/api\"\n  ],\n  \"reason\": \"Clients switch on error.code.\",\n  \"ruleKey\": \"api.error-envelope\",\n  \"agent\": \"claude_code\",\n  \"policy\": 1,\n  \"patchHash\": \"2698f20ca601a695c17cc16c5afa52b0439c1ad0fe6410e5a3138481c3b1ad76\",\n  \"node\": \"<NODE>\",\n  \"platform\": \"<PLATFORM>\",\n  \"at\": \"<TIMESTAMP>\",\n  \"verdict\": \"rejected\",\n  \"detail\": \"The test is flaky without the change. Submit it with flaky set to true\",\n  \"seq\": 1,\n  \"prevHash\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n  \"hash\": \"<HASH_1>\",\n  \"tests\": []\n}\n",
     "stderr": ""
   },
   "inconclusive-retry-and-revoke/chain-inconclusive-first-ledger": {
@@ -1993,9 +1993,9 @@
         "claim": "API handlers return errors as { error: { code, message } }, never as a plain string.",
         "detail": "The test fails with the change in 3 of 3 runs",
         "hash": "<HASH_13>",
-        "id": "PM-2609911d45c341d5",
+        "id": "PM-c41c351a704322c7",
         "node": "<NODE>",
-        "patchHash": "e081cadb13977ae20247beb71a64740f4b8d50d84eb4d943efe8839ec7c7007a",
+        "patchHash": "8c7534c230ee0927aeef96631f4c48abb671950ba3fe441f0f5a77edaf7a477a",
         "paths": [
           "src/api"
         ],
@@ -2418,9 +2418,9 @@
         "claim": "API handlers return errors as { error: { code, message } }, never as a plain string.",
         "detail": "The test fails with the change in 3 of 3 runs",
         "hash": "<HASH_13>",
-        "id": "PM-2609911d45c341d5",
+        "id": "PM-c41c351a704322c7",
         "node": "<NODE>",
-        "patchHash": "e081cadb13977ae20247beb71a64740f4b8d50d84eb4d943efe8839ec7c7007a",
+        "patchHash": "8c7534c230ee0927aeef96631f4c48abb671950ba3fe441f0f5a77edaf7a477a",
         "paths": [
           "src/api"
         ],
@@ -2797,9 +2797,9 @@
         "claim": "API handlers return errors as { error: { code, message } }, never as a plain string.",
         "detail": "The test fails with the change in 3 of 3 runs",
         "hash": "<HASH_13>",
-        "id": "PM-2609911d45c341d5",
+        "id": "PM-c41c351a704322c7",
         "node": "<NODE>",
-        "patchHash": "e081cadb13977ae20247beb71a64740f4b8d50d84eb4d943efe8839ec7c7007a",
+        "patchHash": "8c7534c230ee0927aeef96631f4c48abb671950ba3fe441f0f5a77edaf7a477a",
         "paths": [
           "src/api"
         ],
@@ -3602,9 +3602,9 @@
         "claim": "API handlers return errors as { error: { code, message } }, never as a plain string.",
         "detail": "The test fails with the change in 3 of 3 runs",
         "hash": "<HASH_13>",
-        "id": "PM-2609911d45c341d5",
+        "id": "PM-c41c351a704322c7",
         "node": "<NODE>",
-        "patchHash": "e081cadb13977ae20247beb71a64740f4b8d50d84eb4d943efe8839ec7c7007a",
+        "patchHash": "8c7534c230ee0927aeef96631f4c48abb671950ba3fe441f0f5a77edaf7a477a",
         "paths": [
           "src/api"
         ],
@@ -3623,7 +3623,7 @@
   "rejections/proof-fails-with-change/cli-proof-fails-with-change": {
     "exit": 3,
     "files": {},
-    "stdout": "{\n  \"type\": \"receipt\",\n  \"id\": \"PM-2609911d45c341d5\",\n  \"baseSha\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"claim\": \"API handlers return errors as { error: { code, message } }, never as a plain string.\",\n  \"paths\": [\n    \"src/api\"\n  ],\n  \"reason\": \"Clients switch on error.code.\",\n  \"ruleKey\": \"api.error-envelope\",\n  \"agent\": \"claude_code\",\n  \"policy\": 1,\n  \"patchHash\": \"e081cadb13977ae20247beb71a64740f4b8d50d84eb4d943efe8839ec7c7007a\",\n  \"node\": \"<NODE>\",\n  \"platform\": \"<PLATFORM>\",\n  \"at\": \"<TIMESTAMP>\",\n  \"verdict\": \"rejected\",\n  \"detail\": \"The test fails with the change in 3 of 3 runs\",\n  \"seq\": 13,\n  \"prevHash\": \"<HASH_12>\",\n  \"hash\": \"<HASH_13>\",\n  \"tests\": []\n}\n",
+    "stdout": "{\n  \"type\": \"receipt\",\n  \"id\": \"PM-c41c351a704322c7\",\n  \"baseSha\": \"71a3eb1c309d998d0d532d92ed9a440af8a04cd3\",\n  \"claim\": \"API handlers return errors as { error: { code, message } }, never as a plain string.\",\n  \"paths\": [\n    \"src/api\"\n  ],\n  \"reason\": \"Clients switch on error.code.\",\n  \"ruleKey\": \"api.error-envelope\",\n  \"agent\": \"claude_code\",\n  \"policy\": 1,\n  \"patchHash\": \"8c7534c230ee0927aeef96631f4c48abb671950ba3fe441f0f5a77edaf7a477a\",\n  \"node\": \"<NODE>\",\n  \"platform\": \"<PLATFORM>\",\n  \"at\": \"<TIMESTAMP>\",\n  \"verdict\": \"rejected\",\n  \"detail\": \"The test fails with the change in 3 of 3 runs\",\n  \"seq\": 13,\n  \"prevHash\": \"<HASH_12>\",\n  \"hash\": \"<HASH_13>\",\n  \"tests\": []\n}\n",
     "stderr": ""
   },
   "rejections/proof-skips-cases/chain-proof-skips-cases-ledger": {
@@ -4199,9 +4199,9 @@
         "claim": "API handlers return errors as { error: { code, message } }, never as a plain string.",
         "detail": "The test fails with the change in 3 of 3 runs",
         "hash": "<HASH_13>",
-        "id": "PM-2609911d45c341d5",
+        "id": "PM-c41c351a704322c7",
         "node": "<NODE>",
-        "patchHash": "e081cadb13977ae20247beb71a64740f4b8d50d84eb4d943efe8839ec7c7007a",
+        "patchHash": "8c7534c230ee0927aeef96631f4c48abb671950ba3fe441f0f5a77edaf7a477a",
         "paths": [
           "src/api"
         ],
@@ -4864,9 +4864,9 @@
         "claim": "API handlers return errors as { error: { code, message } }, never as a plain string.",
         "detail": "The test fails with the change in 3 of 3 runs",
         "hash": "<HASH_13>",
-        "id": "PM-2609911d45c341d5",
+        "id": "PM-c41c351a704322c7",
         "node": "<NODE>",
-        "patchHash": "e081cadb13977ae20247beb71a64740f4b8d50d84eb4d943efe8839ec7c7007a",
+        "patchHash": "8c7534c230ee0927aeef96631f4c48abb671950ba3fe441f0f5a77edaf7a477a",
         "paths": [
           "src/api"
         ],

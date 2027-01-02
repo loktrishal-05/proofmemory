@@ -7,7 +7,7 @@ Commands, design and full results. Start with the [README](../README.md).
 ProofMemory gives coding agents two things:
 
 1. **A shared local task brief** stored across linked worktrees of one Git clone (`internal/brief/brief.go`). It holds the goal, declared file scope, constraints, progress, open steps, and questions. The goal, paths and each displayed note are labeled `[unproven]`.
-2. **Proof-checked team decisions** stored in `.proofmemory/ledger.jsonl` (`internal/store/store.go`). A decision is admitted only when its `node:test` proof fails by assertion without the patch and passes with it (`internal/gate/gate.go`). At recall, Meko finds candidate memories and ProofMemory reruns each matching local proof test at the requested commit before returning the rule (`internal/memory/memory.go`). Tested rules take precedence over working notes and document excerpts.
+2. **Proof-checked team decisions** stored in `.proofmemory/ledger.jsonl` (`internal/store/store.go`). A decision is admitted only when its `node:test` proof fails by assertion without the patch and passes with it (`internal/gate/gate.go`). New submissions need a changed JavaScript source module to finish evaluating during the proof, which excludes patches limited to deletions or non-JavaScript changes. A proof can still evaluate a changed module without using it in an assertion. At recall, Meko finds candidate memories and ProofMemory reruns each matching local proof test at the requested commit before returning the rule (`internal/memory/memory.go`). Tested rules take precedence over working notes and document excerpts.
 
 The Go CLI (`cmd/proofmemory/main.go`, `internal/`) is the ProofMemory binary. Local rule discovery, `resume`, and `stats` are built in.
 

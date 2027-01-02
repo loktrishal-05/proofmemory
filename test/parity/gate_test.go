@@ -187,7 +187,7 @@ func TestProofGateParity(t *testing.T) {
 			{"already-passes", makePatch(t, repo, base, map[string]string{
 				"src/value.mjs": fixedSource,
 				proofPath:       testHeader + "test('always', () => assert.ok(true));\n",
-			}), "passes without the change"},
+			}), "adds a constant assertion"},
 			{"no-test", makePatch(t, repo, base, map[string]string{"src/value.mjs": fixedSource}), "has no test"},
 			{"bad-patch", "invalid patch", "does not apply"},
 			{"regression", makePatch(t, repo, base, map[string]string{
@@ -218,7 +218,7 @@ func TestProofGateParity(t *testing.T) {
 			{"skips-cases", makePatch(t, repo, base, map[string]string{
 				"src/value.mjs": fixedSource,
 				proofPath:       testHeader + "test('s', (t) => { const k = 'sk' + 'ip'; t[k]('reason'); assert.equal(1, 1); });\n",
-			}), "The proof test skips cases"},
+			}), "adds a constant assertion"},
 			{"fails-with-change", makePatch(t, repo, base, map[string]string{
 				"src/value.mjs": fixedSource,
 				proofPath:       testHeader + valueImport + "test('value', () => assert.equal(value, 99, 'never matches'));\n",
@@ -534,7 +534,7 @@ func TestExtraGateCounterParity(t *testing.T) {
 			"src/value.mjs": "export const value = 3;\n",
 			proofPath:       testHeader + "test('always', () => assert.ok(true));\n",
 		})
-		submit(t, makeDecision("extra.flaky-pass", allPass, true), "rejected", "The test passes without the change, so it proves nothing")
+		submit(t, makeDecision("extra.flaky-pass", allPass, true), "rejected", "adds a constant assertion")
 		failsAfter := makePatch(t, repo, base, map[string]string{
 			"src/value.mjs": "export const value = 3;\n",
 			proofPath:       testHeader + valueImport + "test('half', () => assert.ok(Number(process.env.FLAKE_SEED) % 2 === 0 || value === 99));\n",

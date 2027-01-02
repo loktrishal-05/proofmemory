@@ -6,7 +6,7 @@ ProofMemory helps a team notice broken rules, misleading search results and inco
 
 The [Claude Code plugin](../.claude-plugin/plugin.json) starts ProofMemory, and [`.mcp.json`](../.mcp.json) in the repo root registers the remote Meko server and ProofMemory. Review that endpoint before signing in. The [Codex plugin](../.codex-plugin/plugin.json) provides only the [skill](../skills/proofmemory/SKILL.md). [Register ProofMemory separately](../README.md#plugin-setup) in Codex. Check which Git repository the client starts in and trust the binary and Node executable it launches. `proofmemory mcp-config` prints an absolute executable path that may identify your account or directory layout. It changes no client settings and grants no Meko access.
 
-A Go test (`test/parity/plugin_test.go`) checks the plugin manifests, shared skill, hook command and MCP servers together. A session with an installed plugin and a real model remains unverified. A connected agent can read local receipts and submit patches that run code and write verdicts. Keep repository credentials out of untrusted worktrees.
+A Go test (`test/parity/plugin_test.go`) checks the plugin manifests, shared skill, hook command and MCP servers together. On 2 January 2027, sessions with the locally installed Claude Code and Codex plugins retrieved both shared rules. Claude Code initially used the clone's MCP configuration, and the plugin's own server connected when that file was moved away. Codex used a separately registered MCP server with the clone's Codex configuration moved away. The marketplace runs are summarized without session logs ([record](../results/plugin/README.md)). A connected agent can read local receipts and submit patches that run code and write verdicts. Keep repository credentials out of untrusted worktrees.
 
 ## Environment, HTTP and path boundaries
 
@@ -32,7 +32,7 @@ Meko controls relevance and ranking. A memory can name a real receipt or omit on
 
 `recall --explain` (MCP `explain: true`) takes distinct IDs from `chunk_text` in first-hit order and adds `events` to the response budget. Default matching also considers metadata. Untrusted text can still mention a real ID. The SHA identifies the tested code. Ledger transitions reflect the final local read and may postdate that commit. Only sharing creates a successor edge. A `successor` may differ from the `current` receipt. Neither link triggers replay. Never act on an untested successor or mistake an omission for an assertion failure. These events establish neither search completeness, ranking, deletion nor equivalence between versions.
 
-Recall labels an excerpt `approvedStandards` only when it is a substring of a file in `.proofmemory/standards/` after collapsing whitespace in both. It skips linked files and files over 1 MiB. Other excerpts appear in `unverifiedGuidance`. Approval checks local text, and neither path tests standards.
+Recall labels an excerpt `approvedStandards` only when it is a substring of a file in `.proofmemory/standards/` after collapsing whitespace in both. It skips linked files and files over 1 MiB. Other excerpts appear in `unverifiedGuidance`. Approval checks local text, and neither path tests standards. On 2 January 2027, the owner used an API key to publish one receipt with `proofmemory share --confirm`, and direct recall returned both shared rules with no unchecked or missing receipts ([record](../results/publish/2027-01-02.json)). Automated tests use a stand-in HTTP server.
 
 Treat raw search text as data. The CLI accepts the whole JSON response on stdin with `recall --meko-answer -`. A caller can omit results or supply an old answer. Validation of structure and counts cannot establish provenance. Never rebuild missing receipts from remote text. Synchronize the trusted ledger. Search failure leaves the rules unknown.
 
@@ -77,7 +77,7 @@ Publication rechecks audit and status before each mutation and the full preview 
 A review added these defences:
 
 - A checkout with a tracked symbolic link runs no proof; the check reports that it could not run.
-- Proof checkouts and patch application ignore global and system Git configuration, so filter programs set there do not run.
+- Proof checkouts and patch application ignore global and system Git configuration and disable filter drivers from the repository configuration.
 - A test that times out, prints too much or is killed by a signal is never evidence.
 - A ledger event is refused if redaction would change one of its fields, so a `.env` value cannot alter a revocation.
 - The Meko key is scrubbed from remote error messages.

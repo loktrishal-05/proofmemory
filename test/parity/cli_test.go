@@ -1290,12 +1290,13 @@ func TestCLISubmit(t *testing.T) {
 	t.Run("flaky-20-seeds-and-crlf-patch", func(t *testing.T) {
 		p := cliNewFixture(t)
 		seeded := map[string]*string{
-			"src/api/seed.js": cliStrPtr("export const fixed = true;\n"),
+			"src/api/seed.js": cliStrPtr("export function fixed() { return true; }\n"),
 			"test/seed.test.js": cliStrPtr(`import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-test('order does not matter', () => {
-  const fixed = existsSync(new URL('../src/api/seed.js', import.meta.url));
+test('order does not matter', async () => {
+  const moduleURL = new URL('../src/api/seed.js', import.meta.url);
+  const fixed = existsSync(moduleURL) && (await import(moduleURL)).fixed();
   assert.ok(fixed || Number(process.env.FLAKE_SEED) % 2 === 0);
 });
 `),
@@ -1464,7 +1465,8 @@ test('skipped', t => t.skip());
 					"src/api/orders.js": cliStrPtr(cliNewOrders),
 					"test/fail.test.js": cliStrPtr(`import { test } from 'node:test';
 import assert from 'node:assert/strict';
-test('always fails', () => assert.ok(false));
+import { handler } from '../src/api/orders.js';
+test('always fails', () => assert.equal(handler().status, 404));
 `),
 				},
 			},

@@ -55,22 +55,39 @@ func TestProofGitIgnoresGlobalAndSystemFilters(t *testing.T) {
 	if err := os.WriteFile(config, []byte("[filter \"fixture\"]\nrequired = true\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	for _, variable := range []string{"GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM"} {
+	for _, variable := range []string{"GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "local"} {
 		t.Run(variable, func(t *testing.T) {
 			t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 			t.Setenv("GIT_CONFIG_SYSTEM", os.DevNull)
 			t.Setenv("GIT_CONFIG_NOSYSTEM", "0")
-			t.Setenv(variable, config)
+			if variable == "local" {
+				gitOK("config", "filter.fixture.required", "true")
+				gitOK("config", "filter.fixture.clean", "git version")
+				gitOK("config", "filter.fixture.smudge", "git version")
+			} else {
+				t.Setenv(variable, config)
+			}
 			if got := gitOK("config", "--get", "filter.fixture.required"); got != "true" {
 				t.Fatalf("expected synthetic config outside proof commands, got %q", got)
 			}
 			_, err := WithWorktree(repo, commit, func(dir string) (string, error) {
+				content, err := os.ReadFile(filepath.Join(dir, "sample"))
+				if err != nil || string(content) != "before\n" {
+					t.Fatalf("unfiltered checkout: %q, %v", content, err)
+				}
 				patch := "diff --git a/sample b/sample\n--- a/sample\n+++ b/sample\n@@ -1 +1 @@\n-before\n+after\n"
 				file := filepath.Join(t.TempDir(), "fixture.patch")
 				if err := os.WriteFile(file, []byte(patch), 0600); err != nil {
 					return "", err
 				}
-				return Git(dir, []string{"apply", "--index", "--", file}, os.Environ())
+				if _, err := Git(dir, []string{"apply", "--index", "--", file}, os.Environ()); err != nil {
+					return "", err
+				}
+				staged, err := Git(dir, []string{"show", ":sample"}, nil)
+				if err == nil && staged != "after\n" {
+					t.Errorf("unfiltered patch result: %q", staged)
+				}
+				return staged, err
 			})
 			if err != nil {
 				t.Fatal(err)
